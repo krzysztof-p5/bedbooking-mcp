@@ -46,6 +46,7 @@ Grupy narzędzi: `reservations`, `calendars`, `rooms`, `amenities`, `objects`, `
 2. Serwer uruchomiony bez żadnej konfiguracji trybu udostępnia wyłącznie narzędzia odczytu.
 3. Hasło nie występuje w żadnym pliku, logu, argumencie procesu ani wyniku narzędzia.
 4. Testy przechodzą w CI na Windows i Linux; odczyty zweryfikowane ręcznie na prawdziwym koncie.
+   Konta testowego nie ma — zapisy weryfikujemy według protokołu z [TESTING.md](TESTING.md#praca-na-koncie-produkcyjnym).
 5. Instrukcja instalacji dla Claude Desktop i Claude Code.
 
 ## Otwarte pytania

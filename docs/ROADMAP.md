@@ -52,7 +52,9 @@ Kolejność według wartości dla użytkownika:
 - [ ] `prices`: ceny, restrykcje, podatki, wyżywienie
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
-- [ ] Weryfikacja zapisów na koncie testowym (nie produkcyjnym)
+- [ ] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu
+- [ ] Weryfikacja zapisów na koncie produkcyjnym według protokołu z TESTING.md (ręcznie, za zgodą właściciela)
+- [ ] Oznaczenie w dokumentacji narzędzi, których nie dało się bezpiecznie zweryfikować na żywo
 - [ ] **Wydanie 0.2.0**
 
 ## M5 — Utwardzenie i dystrybucja
@@ -67,12 +69,13 @@ Kolejność według wartości dla użytkownika:
 
 | # | Pytanie | Kiedy rozstrzygnąć |
 |---|---|---|
-| 1 | Czy dostępne jest konto testowe BedBooking do weryfikacji zapisów? Bez niego M4 opiera się wyłącznie na specyfikacji. | przed M4 |
+| 1 | ~~Czy dostępne jest konto testowe?~~ **Rozstrzygnięte 2026-11-11: nie.** API działa tylko dla kont premium; jedyne dostępne konto to produkcyjne konto właściciela z rzeczywistymi danymi. Skutki: TESTING.md, sekcja „Praca na koncie produkcyjnym". | — |
 | 2 | Jak API traktuje pominięte opcjonalne segmenty ścieżki? | M3 |
 | 3 | W jakiej strefie czasowej są znaczniki `start_time` / `end_time` / `modify_date`? | M3 |
 | 4 | Który wariant edycji rezerwacji zostaje: `PUT reservation/index` czy `POST reservation/update`? | M4 |
 | 5 | Czy API ma limity żądań? Specyfikacja ich nie opisuje. | M2 |
-| 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? | M3 |
+| 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. | M3 |
+| 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. | przed M4 |
 | 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
 
 ## Dziennik decyzji
@@ -84,3 +87,4 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-11 | W magazynie systemowym zapisujemy login i `sha1(hasła)`, nie hasło jawne |
 | 2026-11-11 | Poziom dostępu przypisywany ręcznie każdej operacji, nie z metody HTTP |
 | 2026-11-11 | Endpointy rejestracji, resetu i zmiany hasła/e-maila trwale wykluczone |
+| 2026-11-11 | Brak konta testowego: żadnych automatycznych zapisów na żywym API; tryb „na sucho" wchodzi do v1; zapisy weryfikowane ręcznie, pojedynczo, za zgodą właściciela |

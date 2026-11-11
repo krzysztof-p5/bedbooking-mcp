@@ -91,7 +91,9 @@ export function validatePolicy(spec, policy) {
         errors.push(`${op.key}: nazwa narzedzia dluzsza niz ${MAX_TOOL_NAME_LENGTH} znakow`);
       }
       if (toolOwners.has(entry.tool)) {
-        errors.push(`${op.key}: nazwa narzedzia "${entry.tool}" uzyta juz przez ${toolOwners.get(entry.tool)}`);
+        errors.push(
+          `${op.key}: nazwa narzedzia "${entry.tool}" uzyta juz przez ${toolOwners.get(entry.tool)}`,
+        );
       }
       toolOwners.set(entry.tool, op.key);
     }
@@ -152,7 +154,13 @@ export function renderCatalog(spec, policy) {
   for (const group of Object.keys(policy.groups)) {
     const members = active.filter((op) => op.group === group);
     if (members.length === 0) continue;
-    lines.push('', `## ${group}`, '', '| Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |', '|---|---|---|---|---|');
+    lines.push(
+      '',
+      `## ${group}`,
+      '',
+      '| Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |',
+      '|---|---|---|---|---|',
+    );
     for (const op of members) {
       lines.push(
         `| \`${op.tool}\` | ${ACCESS_LABEL[op.access]} | \`${op.method} ${cell(op.path)}\` | ${STATUS_LABEL[op.status]} | ${cell(op.note ?? op.summary)} |`,

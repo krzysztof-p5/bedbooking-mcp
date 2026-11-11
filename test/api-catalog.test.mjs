@@ -1,4 +1,4 @@
-import { test, describe } from 'node:test';
+import { test, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -63,7 +63,10 @@ describe('validatePolicy', () => {
   });
 
   test('rejects a GET classified as anything other than read', () => {
-    const errors = validatePolicy(spec, { groups, operations: { 'GET /rooms': planned({ access: 'write' }) } });
+    const errors = validatePolicy(spec, {
+      groups,
+      operations: { 'GET /rooms': planned({ access: 'write' }) },
+    });
     assert.match(errors[0], /GET musi miec access read/);
   });
 
@@ -84,7 +87,10 @@ describe('validatePolicy', () => {
 
   test('rejects duplicate and malformed tool names', () => {
     const twoOps = specOf({ '/a': { get: {} }, '/b': { get: {} } });
-    const duplicate = validatePolicy(twoOps, { groups, operations: { 'GET /a': planned(), 'GET /b': planned() } });
+    const duplicate = validatePolicy(twoOps, {
+      groups,
+      operations: { 'GET /a': planned(), 'GET /b': planned() },
+    });
     assert.match(duplicate[0], /uzyta juz przez GET \/a/);
 
     for (const tool of ['rooms_list', 'bedbooking_Rooms', 'bedbooking_', undefined]) {
@@ -103,7 +109,11 @@ describe('validatePolicy', () => {
     const errors = validatePolicy(credSpec, {
       groups,
       operations: {
-        'POST /api/v2/user/password/': planned({ group: 'account', access: 'write', tool: 'bedbooking_account_password' }),
+        'POST /api/v2/user/password/': planned({
+          group: 'account',
+          access: 'write',
+          tool: 'bedbooking_account_password',
+        }),
       },
     });
     assert.match(errors[0], /musi byc excluded/);

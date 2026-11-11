@@ -1,6 +1,7 @@
 # Roadmapa i postęp prac
 
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
+Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-11:** M0 ukończone, implementacja nierozpoczęta (0 / 67 narzędzi).
 
@@ -11,7 +12,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 - [x] Generator i walidator katalogu z testami (`scripts/api-catalog.mjs`, `test/api-catalog.test.mjs`)
 - [x] Dokumentacja: zakres, architektura, bezpieczeństwo, tryby dostępu, strategia testów
 - [x] Lokalne repozytorium git
-- [ ] Prywatne repozytorium na GitHubie, kamienie milowe i zgłoszenia
+- [x] Prywatne repozytorium na GitHubie (<https://github.com/krzysztof-p5/bedbooking-mcp>), kamienie milowe M1–M5 i zgłoszenia #1–#25
 
 ## M1 — Fundament
 

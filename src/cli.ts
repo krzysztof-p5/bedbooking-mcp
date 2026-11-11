@@ -3,6 +3,11 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { runAuth } from './auth/cli.js';
+import { createKeyringStore, resolveCredentials, type CredentialStore } from './auth/credentials.js';
+import { describeAuthentication } from './auth/status.js';
+import { prompt, promptSecret, readStdin, TerminalError } from './auth/terminal.js';
+import { createTokenManager } from './auth/token-manager.js';
 import { ConfigError, parseConfig } from './config.js';
 import { createLogger } from './logging.js';
 import { loadOperationPolicy } from './operation-policy.js';
@@ -12,6 +17,9 @@ const HELP = `bedbooking-mcp — MCP server for the BedBooking API
 
 Usage:
   bedbooking-mcp [options]      start the server on stdio
+  bedbooking-mcp auth login     save BedBooking credentials in the system credential store
+  bedbooking-mcp auth status    show whether credentials are configured
+  bedbooking-mcp auth logout    remove saved credentials
 
 Options (each has an environment variable equivalent):
   --mode <read-only|read-write>   BEDBOOKING_MODE               default: read-only
@@ -29,6 +37,11 @@ export interface CliIo {
   /** stderr. All diagnostics go here. */
   err: (text: string) => void;
   createTransport: () => Transport;
+  store: CredentialStore;
+  fetch: typeof fetch;
+  prompt: (question: string) => Promise<string>;
+  promptSecret: (question: string) => Promise<string>;
+  readStdin: () => Promise<string>;
 }
 
 export const EXIT_OK = 0;
@@ -51,6 +64,15 @@ export async function run(
   env: Readonly<Record<string, string | undefined>>,
   io: CliIo,
 ): Promise<number | null> {
+  if (argv[0] === 'auth') {
+    try {
+      return await runAuth(argv.slice(1), { ...io, env });
+    } catch (error) {
+      if (!(error instanceof TerminalError)) throw error;
+      io.err(`bedbooking-mcp: ${error.message}\n`);
+      return EXIT_FAILURE;
+    }
+  }
   if (argv.includes('--help') || argv.includes('-h')) {
     io.out(HELP);
     return EXIT_OK;
@@ -58,10 +80,6 @@ export async function run(
   if (argv.includes('--version')) {
     io.out(`${readVersion()}\n`);
     return EXIT_OK;
-  }
-  if (argv[0] === 'auth') {
-    io.err('bedbooking-mcp: the "auth" command is not implemented yet.\n');
-    return EXIT_FAILURE;
   }
 
   const logger = createLogger({ write: io.err });
@@ -80,7 +98,15 @@ export async function run(
     return EXIT_CONFIG_ERROR;
   }
 
-  const server = createServer({ config, policy, version: readVersion() });
+  const tokenManager = createTokenManager({
+    // Read on demand, so "auth login" run while the server is up takes effect without a restart.
+    getCredentials: () => resolveCredentials({ store: io.store, env }).resolved?.credentials ?? null,
+    fetch: io.fetch,
+    logger,
+  });
+  const authentication = () => describeAuthentication({ store: io.store, env, tokenManager });
+
+  const server = createServer({ config, policy, version: readVersion(), authentication });
   await server.connect(io.createTransport());
   logger.info('server started', {
     mode: config.mode,
@@ -88,6 +114,9 @@ export async function run(
     dryRun: config.dryRun,
     groups: [...config.groups.keys()],
   });
+  const auth = authentication();
+  logger.info('credentials', { state: auth.state, source: auth.source });
+  if (auth.state === 'not-configured' || auth.state === 'error') logger.warn(auth.detail);
   return null;
 }
 
@@ -104,6 +133,11 @@ if (isMain) {
     out: (text) => void process.stdout.write(text),
     err: (text) => void process.stderr.write(text),
     createTransport: () => new StdioServerTransport(),
+    store: createKeyringStore(),
+    fetch: globalThis.fetch,
+    prompt,
+    promptSecret,
+    readStdin,
   }).then(
     (code) => {
       if (code !== null) process.exitCode = code;

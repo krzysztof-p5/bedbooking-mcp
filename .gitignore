@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tgz
+
+# Sekrety — nigdy do repozytorium
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# Lokalne ustawienia narzedzi
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

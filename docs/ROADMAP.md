@@ -1,0 +1,86 @@
+# Roadmapa i postęp prac
+
+Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
+
+**Stan na 2026-11-11:** M0 ukończone, implementacja nierozpoczęta (0 / 67 narzędzi).
+
+## M0 — Planowanie
+
+- [x] Analiza API (75 operacji, schemat autoryzacji), migawka `docs/api/swagger.json`
+- [x] Klasyfikacja wszystkich operacji: grupa, poziom dostępu, nazwa narzędzia (`docs/api/operation-policy.json`)
+- [x] Generator i walidator katalogu z testami (`scripts/api-catalog.mjs`, `test/api-catalog.test.mjs`)
+- [x] Dokumentacja: zakres, architektura, bezpieczeństwo, tryby dostępu, strategia testów
+- [x] Lokalne repozytorium git
+- [ ] Prywatne repozytorium na GitHubie, kamienie milowe i zgłoszenia
+
+## M1 — Fundament
+
+- [ ] Szkielet TypeScript: `tsconfig`, lint, formatowanie, `vitest`; przeniesienie testów z `node:test`
+- [ ] CI w GitHub Actions (Windows + Linux, Node 20 i 22), `catalog:check`, `npm audit`, Dependabot
+- [ ] `config`: parsowanie zmiennych i flag, błędy konfiguracji zatrzymują start
+- [ ] `policy`: algorytm z ACCESS-MODES.md + testy macierzowe
+- [ ] `logging`: stderr, redakcja sekretów + testy wycieku
+- [ ] Pusty serwer MCP na stdio z narzędziem `bedbooking_server_info`; test integracyjny przez `InMemoryTransport`
+
+## M2 — Poświadczenia i klient API
+
+- [ ] Wybór i weryfikacja biblioteki magazynu poświadczeń na Windows, macOS, Linux
+- [ ] `credentials`: magazyn systemowy + zmienne środowiskowe, kolejność źródeł
+- [ ] CLI `auth login` / `status` / `logout`
+- [ ] `TokenManager`: logowanie, odświeżanie, single-flight, powtórka po 401
+- [ ] `api-client`: builder ścieżek, kodowanie form/JSON, koperta odpowiedzi, mapowanie błędów, strażnik polityki
+- [ ] Weryfikacja logowania na prawdziwym koncie
+
+## M3 — Narzędzia odczytu (34)
+
+Kolejność według wartości dla użytkownika:
+
+- [ ] `reservations` (4): lista, szczegóły, wycena, PDF
+- [ ] `rooms` (3): lista, szczegóły, wolne pokoje
+- [ ] `calendars` (4)
+- [ ] `prices` (4)
+- [ ] `objects` (2), `account` (1)
+- [ ] `dictionaries` (7)
+- [ ] `invoices` (2), `notifications` (2), `templates` (3), `amenities` (2)
+- [ ] Testy live (tylko odczyt) i rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md
+- [ ] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku**
+
+## M4 — Narzędzia zapisu (28) i destrukcyjne (5)
+
+- [ ] `reservations`: utworzenie, edycja, usunięcie
+- [ ] `calendars`: dni oznaczone, nowy kalendarz
+- [ ] `prices`: ceny, restrykcje, podatki, wyżywienie
+- [ ] `rooms`, `amenities`, `objects`
+- [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
+- [ ] Weryfikacja zapisów na koncie testowym (nie produkcyjnym)
+- [ ] **Wydanie 0.2.0**
+
+## M5 — Utwardzenie i dystrybucja
+
+- [ ] Instrukcje instalacji: Claude Desktop, Claude Code
+- [ ] Przegląd bezpieczeństwa całości (`/security-review`)
+- [ ] Decyzja: publikacja npm / paczka `.mcpb`
+- [ ] Ograniczenie do wybranych kalendarzy (`BEDBOOKING_CALENDARS`)
+- [ ] **Wydanie 1.0.0**
+
+## Otwarte pytania
+
+| # | Pytanie | Kiedy rozstrzygnąć |
+|---|---|---|
+| 1 | Czy dostępne jest konto testowe BedBooking do weryfikacji zapisów? Bez niego M4 opiera się wyłącznie na specyfikacji. | przed M4 |
+| 2 | Jak API traktuje pominięte opcjonalne segmenty ścieżki? | M3 |
+| 3 | W jakiej strefie czasowej są znaczniki `start_time` / `end_time` / `modify_date`? | M3 |
+| 4 | Który wariant edycji rezerwacji zostaje: `PUT reservation/index` czy `POST reservation/update`? | M4 |
+| 5 | Czy API ma limity żądań? Specyfikacja ich nie opisuje. | M2 |
+| 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? | M3 |
+| 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
+
+## Dziennik decyzji
+
+| Data | Decyzja |
+|---|---|
+| 2026-11-11 | TypeScript + oficjalny SDK MCP, transport stdio |
+| 2026-11-11 | Domyślny tryb read-only; operacje destrukcyjne za osobną flagą |
+| 2026-11-11 | W magazynie systemowym zapisujemy login i `sha1(hasła)`, nie hasło jawne |
+| 2026-11-11 | Poziom dostępu przypisywany ręcznie każdej operacji, nie z metody HTTP |
+| 2026-11-11 | Endpointy rejestracji, resetu i zmiany hasła/e-maila trwale wykluczone |

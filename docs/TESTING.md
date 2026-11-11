@@ -8,7 +8,7 @@ ani testów powtarzających implementację.
 
 | Poziom | Co sprawdza | Jak |
 |---|---|---|
-| Polityka operacji | Każda operacja API jest sklasyfikowana; niezmienniki bezpieczeństwa klasyfikacji | `test/api-catalog.test.mjs` na migawce `swagger.json` — **istnieje** |
+| Polityka operacji | Każda operacja API jest sklasyfikowana; niezmienniki bezpieczeństwa klasyfikacji | `test/api-catalog.test.mjs` na migawce `swagger.json` |
 | Jednostkowe | Konfiguracja, algorytm polityki, budowa ścieżek i ciał żądań, redakcja logów, TokenManager | Czyste funkcje, bez sieci |
 | Kontraktowe | Żądanie zbudowane przez każde narzędzie zgadza się ze specyfikacją: metoda, ścieżka, nazwy i położenie parametrów, pola wymagane | Tabelarycznie, na podstawie `swagger.json` |
 | Integracyjne MCP | Prawdziwy serwer i klient MCP połączone w pamięci, API zastąpione atrapą HTTP | `InMemoryTransport` z SDK + atrapa `fetch` |
@@ -86,5 +86,6 @@ jest ograniczony:
 
 ## CI
 
-GitHub Actions na `push` i `pull_request`: Node 20 i 22, Windows i Linux — lint, kontrola typów, testy,
-`npm run catalog:check`, `npm audit`. Planowane w M1.
+GitHub Actions (`.github/workflows/ci.yml`) na `push` i `pull_request`: Node 22 i 24, Windows i Linux — lint,
+formatowanie, kontrola typów, testy, `npm run catalog:check`, build, `npm audit --omit=dev`.
+Lokalnie to samo uruchamia `npm run check`.

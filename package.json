@@ -5,11 +5,37 @@
   "description": "MCP server for the BedBooking API (https://api.bed-booking.com/docs/)",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
+  "bin": {
+    "bedbooking-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "docs/api/operation-policy.json"
+  ],
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write src test scripts \"*.{js,ts,json}\"",
+    "format:check": "prettier --check src test scripts \"*.{js,ts,json}\"",
+    "test": "node scripts/run-vitest.mjs run",
     "catalog": "node scripts/api-catalog.mjs",
     "catalog:check": "node scripts/api-catalog.mjs --check",
-    "test": "node --test \"test/**/*.test.mjs\""
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run catalog:check && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.14.0",
+    "prettier": "^3.10.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0"
   }
 }

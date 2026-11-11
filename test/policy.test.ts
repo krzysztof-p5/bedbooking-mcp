@@ -1,0 +1,165 @@
+import { describe, expect, test } from 'vitest';
+import { parseConfig, type Config, type GroupCap } from '../src/config.js';
+import {
+  loadOperationPolicy,
+  parseOperationPolicy,
+  type AccessLevel,
+  type Operation,
+} from '../src/operation-policy.js';
+import { allowedOperations, decide, groupLimit } from '../src/policy.js';
+
+const operation = (
+  access: AccessLevel,
+  group = 'rooms',
+  tool = `bedbooking_${group}_${access}`,
+): Operation => ({
+  key: `POST /${group}/${access}`,
+  method: 'POST',
+  path: `/${group}/${access}`,
+  group,
+  access,
+  tool,
+  status: 'planned',
+});
+
+type ConfigOverrides = Partial<Omit<Config, 'groups'>> & { groups?: Record<string, GroupCap> };
+
+const config = (overrides: ConfigOverrides = {}): Config => ({
+  mode: 'read-only',
+  allowDestructive: false,
+  dryRun: false,
+  denyTools: new Set(),
+  ...overrides,
+  groups: new Map(Object.entries(overrides.groups ?? { rooms: 'ro' })),
+});
+
+describe('decide: mode x group cap x operation level', () => {
+  const R = true;
+  const cases: [
+    Config['mode'],
+    boolean,
+    GroupCap,
+    { read: boolean; write: boolean; destructive: boolean },
+  ][] = [
+    ['read-only', false, 'ro', { read: R, write: false, destructive: false }],
+    ['read-write', false, 'rw', { read: R, write: true, destructive: false }],
+    ['read-write', true, 'rw', { read: R, write: true, destructive: true }],
+    // a :ro group stays read-only whatever the global mode allows
+    ['read-write', false, 'ro', { read: R, write: false, destructive: false }],
+    ['read-write', true, 'ro', { read: R, write: false, destructive: false }],
+    // defence in depth: an inconsistent config (rw cap under read-only) must still deny writes
+    ['read-only', false, 'rw', { read: R, write: false, destructive: false }],
+    ['read-only', true, 'rw', { read: R, write: false, destructive: false }],
+  ];
+
+  test.each(cases)('mode=%s destructive=%s cap=%s', (mode, allowDestructive, cap, expected) => {
+    const cfg = config({ mode, allowDestructive, groups: { rooms: cap } });
+    for (const level of ['read', 'write', 'destructive'] as const) {
+      expect(decide(operation(level), cfg).allowed, level).toBe(expected[level]);
+    }
+  });
+});
+
+describe('decide: groups and deny list', () => {
+  test('an operation in a group that is not enabled is denied, even a read', () => {
+    const decision = decide(operation('read', 'prices'), config({ groups: { rooms: 'ro' } }));
+    expect(decision).toEqual({ allowed: false, reason: 'group "prices" is not enabled' });
+  });
+
+  test('a denied tool stays denied even with full access', () => {
+    const cfg = config({
+      mode: 'read-write',
+      allowDestructive: true,
+      groups: { rooms: 'rw' },
+      denyTools: new Set(['bedbooking_rooms_read']),
+    });
+    expect(decide(operation('read'), cfg).allowed).toBe(false);
+    expect(decide(operation('write'), cfg).allowed).toBe(true);
+  });
+
+  test('the denial reason names the tool and the limit, to be shown to the user', () => {
+    const decision = decide(operation('write'), config());
+    expect(decision.allowed).toBe(false);
+    expect(decision).toHaveProperty(
+      'reason',
+      expect.stringMatching(/bedbooking_rooms_write.*write.*limited to read/),
+    );
+  });
+
+  test('groupLimit reports null for disabled groups', () => {
+    expect(groupLimit('prices', config())).toBeNull();
+    expect(groupLimit('rooms', config())).toBe('read');
+  });
+});
+
+describe('parseOperationPolicy', () => {
+  const groups = { rooms: 'Rooms' };
+  const entry = { group: 'rooms', access: 'read', tool: 'bedbooking_rooms_list', status: 'planned' };
+
+  test('drops excluded operations so they cannot reach the rest of the server', () => {
+    const policy = parseOperationPolicy({
+      groups,
+      operations: { 'GET /rooms': entry, 'POST /user/password/': { access: 'excluded', reason: 'never' } },
+    });
+    expect(policy.operations.map((op) => op.key)).toEqual(['GET /rooms']);
+    expect(policy.operations[0]).toMatchObject({ method: 'GET', path: '/rooms' });
+  });
+
+  test.each([
+    ['unknown access', { ...entry, access: 'admin' }],
+    ['unknown group', { ...entry, group: 'nope' }],
+    ['missing tool', { ...entry, tool: undefined }],
+    ['unknown status', { ...entry, status: 'done' }],
+  ])('rejects an entry with %s', (_name, bad) => {
+    expect(() => parseOperationPolicy({ groups, operations: { 'GET /rooms': bad } })).toThrow(
+      /operation policy/,
+    );
+  });
+});
+
+describe('repository policy under real configurations', () => {
+  const policy = loadOperationPolicy();
+  const knownGroups = Object.keys(policy.groups);
+  const knownTools = policy.operations.map((op) => op.tool);
+  const allowed = (argv: string[]) =>
+    allowedOperations(policy.operations, parseConfig({ argv, env: {}, knownGroups, knownTools }));
+  const levels = (ops: Operation[]) => new Set(ops.map((op) => op.access));
+
+  test('no excluded or credential operation is loaded', () => {
+    expect(policy.operations).toHaveLength(67);
+    const paths = policy.operations.map((op) => `${op.method} ${op.path}`);
+    for (const forbidden of ['/user/register', '/user/reset', '/user/password', '/authorize']) {
+      expect(paths.filter((path) => path.includes(forbidden))).toEqual([]);
+    }
+    expect(paths).not.toContain('PUT /api/v2/user/index/');
+  });
+
+  test('an unconfigured server permits reads only', () => {
+    const ops = allowed([]);
+    expect(levels(ops)).toEqual(new Set(['read']));
+    expect(ops).toHaveLength(34);
+    expect(ops.some((op) => op.method === 'DELETE')).toBe(false);
+  });
+
+  test('read-write adds writes but nothing destructive', () => {
+    const ops = allowed(['--mode', 'read-write']);
+    expect(levels(ops)).toEqual(new Set(['read', 'write']));
+    expect(ops).toHaveLength(62);
+    expect(ops.map((op) => op.tool)).not.toContain('bedbooking_reservations_delete');
+  });
+
+  test('destructive operations need the explicit flag', () => {
+    const ops = allowed(['--mode', 'read-write', '--allow-destructive']);
+    expect(ops).toHaveLength(67);
+    expect(ops.map((op) => op.tool)).toContain('bedbooking_reservations_delete');
+  });
+
+  test('a front-desk setup can change reservations but only read rooms, and sees nothing else', () => {
+    const ops = allowed(['--mode', 'read-write', '--groups', 'reservations,rooms:ro']);
+    expect(new Set(ops.map((op) => op.group))).toEqual(new Set(['reservations', 'rooms']));
+    expect(levels(ops.filter((op) => op.group === 'rooms'))).toEqual(new Set(['read']));
+    expect(ops.map((op) => op.tool)).toContain('bedbooking_reservations_create');
+    expect(ops.map((op) => op.tool)).not.toContain('bedbooking_rooms_update');
+    expect(ops.map((op) => op.tool)).not.toContain('bedbooking_prices_get_matrix');
+  });
+});

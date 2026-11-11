@@ -3,7 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-11:** M0 ukończone, implementacja nierozpoczęta (0 / 67 narzędzi).
+**Stan na 2026-11-11:** M0 i M1 ukończone. Serwer startuje i egzekwuje tryby dostępu; następne jest M2
+(poświadczenia i klient API). Narzędzia API: 0 / 67.
 
 ## M0 — Planowanie
 
@@ -16,12 +17,12 @@ Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w
 
 ## M1 — Fundament
 
-- [ ] Szkielet TypeScript: `tsconfig`, lint, formatowanie, `vitest`; przeniesienie testów z `node:test`
-- [ ] CI w GitHub Actions (Windows + Linux, Node 20 i 22), `catalog:check`, `npm audit`, Dependabot
-- [ ] `config`: parsowanie zmiennych i flag, błędy konfiguracji zatrzymują start
-- [ ] `policy`: algorytm z ACCESS-MODES.md + testy macierzowe
-- [ ] `logging`: stderr, redakcja sekretów + testy wycieku
-- [ ] Pusty serwer MCP na stdio z narzędziem `bedbooking_server_info`; test integracyjny przez `InMemoryTransport`
+- [x] Szkielet TypeScript: `tsconfig`, lint, formatowanie, `vitest`; przeniesienie testów z `node:test` (#1)
+- [x] CI w GitHub Actions (Windows + Linux, Node 22 i 24), `catalog:check`, `npm audit`, Dependabot (#2)
+- [x] `config`: parsowanie zmiennych i flag, błędy konfiguracji zatrzymują start (#3)
+- [x] `policy`: algorytm z ACCESS-MODES.md + testy macierzowe (#4)
+- [x] `logging`: stderr, redakcja sekretów + testy wycieku (#5)
+- [x] Pusty serwer MCP na stdio z narzędziem `bedbooking_server_info`; test integracyjny przez `InMemoryTransport` (#6)
 
 ## M2 — Poświadczenia i klient API
 
@@ -88,4 +89,6 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-11 | W magazynie systemowym zapisujemy login i `sha1(hasła)`, nie hasło jawne |
 | 2026-11-11 | Poziom dostępu przypisywany ręcznie każdej operacji, nie z metody HTTP |
 | 2026-11-11 | Endpointy rejestracji, resetu i zmiany hasła/e-maila trwale wykluczone |
+| 2026-11-11 | Minimalna wersja Node.js to 22.12 (wymóg vitest 5; Node 20 nie jest już wspierany) |
+| 2026-11-11 | CI blokuje tylko podatności zależności produkcyjnych (`npm audit --omit=dev`); narzędzia deweloperskie aktualizuje Dependabot |
 | 2026-11-11 | Brak konta testowego: żadnych automatycznych zapisów na żywym API; tryb „na sucho" wchodzi do v1; zapisy weryfikowane ręcznie, pojedynczo, za zgodą właściciela |

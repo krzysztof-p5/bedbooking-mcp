@@ -22,7 +22,7 @@ Odbiorcy: Claude Desktop, Claude Code oraz dowolny inny klient zgodny z MCP.
 | Poświadczenia | Bezpieczne przechowywanie loginu i hasła, CLI do logowania — [SECURITY.md](SECURITY.md) |
 | Tryby pracy | read-only (domyślny), read-write, osobna zgoda na operacje destrukcyjne, ograniczenie do grup — [ACCESS-MODES.md](ACCESS-MODES.md) |
 | Transport | stdio (uruchamianie lokalne przez klienta MCP) |
-| Platformy | Windows, macOS, Linux; Node.js 20+ |
+| Platformy | Windows, macOS, Linux; Node.js 22.12+ |
 | Jakość | Testy jednostkowe, kontraktowe i integracyjne MCP, CI — [TESTING.md](TESTING.md) |
 
 Grupy narzędzi: `reservations`, `calendars`, `rooms`, `amenities`, `objects`, `prices`, `invoices`,

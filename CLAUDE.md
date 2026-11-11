@@ -22,13 +22,17 @@ Serwer MCP dla API BedBooking. Projekt jest prowadzony według dokumentacji w `d
 ## Polecenia
 
 ```sh
+npm run check          # wszystko, co sprawdza CI — uruchom przed commitem
 npm test
-npm run catalog
-npm run catalog:check
+npm run catalog        # po zmianie operation-policy.json
+npm run build
 ```
 
 ## Konwencje
 
+- Node.js 22.12+ (wymóg vitest). Testy uruchamiaj przez `npm test`, nie `npx vitest` — wrapper
+  `scripts/run-vitest.mjs` omija błąd vitest przy małej literze dysku w ścieżce na Windows.
+- Formatowanie: `npm run format` (prettier).
 - Dokumentacja po polsku; kod, identyfikatory, nazwy narzędzi i komunikaty commitów po angielsku.
 - Nazwy narzędzi: `bedbooking_<grupa>_<akcja>`, snake_case.
 - `docs/api/swagger.json` to migawka specyfikacji dostawcy — nie edytuj ręcznie, tylko podmieniaj całość.

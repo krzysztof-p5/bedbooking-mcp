@@ -3,7 +3,8 @@
 Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.in. Claude Desktop i Claude Code)
 [API BedBooking](https://api.bed-booking.com/docs/) — rezerwacje, kalendarze, pokoje, cenniki, faktury.
 
-> **Status: faza projektowa.** Kod serwera jeszcze nie istnieje. Zakres i postęp śledzi
+> **Status: wczesna implementacja.** Serwer startuje i egzekwuje tryby dostępu, ale nie łączy się jeszcze
+> z BedBooking i nie ma narzędzi API (0 / 67). Zakres i postęp śledzi
 > [docs/ROADMAP.md](docs/ROADMAP.md) oraz [docs/API-CATALOG.md](docs/API-CATALOG.md).
 
 ## Założenia w skrócie
@@ -28,10 +29,14 @@ Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.
 
 ## Praca z repozytorium
 
-Wymagany Node.js 20+.
+Wymagany Node.js 22.12+.
 
 ```sh
+npm install
 npm test               # testy
+npm run check          # lint, formatowanie, typy, testy, katalog, build — to samo co CI
+npm run build          # kompilacja do dist/
+node dist/cli.js --help
 npm run catalog        # regeneracja docs/API-CATALOG.md po zmianie docs/api/operation-policy.json
 npm run catalog:check  # weryfikacja polityki i aktualności katalogu
 ```

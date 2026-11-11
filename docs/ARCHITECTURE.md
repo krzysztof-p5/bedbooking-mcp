@@ -4,12 +4,12 @@
 
 | Element | Wybór | Uzasadnienie |
 |---|---|---|
-| Język | TypeScript, Node.js 20+ | Oficjalny SDK MCP, uruchamianie przez `npx` w Claude Desktop i Claude Code bez instalowania środowiska |
+| Język | TypeScript, Node.js 22.12+ | Oficjalny SDK MCP, uruchamianie przez `npx` w Claude Desktop i Claude Code bez instalowania środowiska |
 | MCP | `@modelcontextprotocol/sdk` | Implementacja referencyjna; transport stdio |
 | Walidacja | `zod` | Schematy wejścia narzędzi; SDK generuje z nich JSON Schema |
 | HTTP | wbudowany `fetch` | Brak dodatkowej zależności |
 | Poświadczenia | `@napi-rs/keyring` (do potwierdzenia w M2) | Dostęp do magazynu systemowego |
-| Testy | `vitest` | Szybkie, dobre mocki; obecne testy na `node:test` zostaną przeniesione w M1 |
+| Testy | `vitest` | Szybkie, dobre mocki, testy tabelaryczne |
 
 Zależności produkcyjne ograniczamy do tych trzech bibliotek.
 
@@ -33,21 +33,22 @@ klient MCP (Claude)
 https://api.bed-booking.com/api/v2
 ```
 
-Planowany układ katalogów:
+Układ katalogów (pliki oznaczone ✅ istnieją):
 
 ```
 src/
-  cli.ts              punkt wejścia: serwer albo podkomenda `auth`
-  server.ts
-  config.ts           parsowanie i walidacja konfiguracji
-  policy.ts           algorytm z ACCESS-MODES.md
+  cli.ts              ✅ punkt wejścia: serwer albo podkomenda `auth`
+  server.ts           ✅ serwer MCP, narzędzie bedbooking_server_info
+  config.ts           ✅ parsowanie i walidacja konfiguracji
+  policy.ts           ✅ algorytm z ACCESS-MODES.md
+  operation-policy.ts ✅ wczytanie docs/api/operation-policy.json (bez operacji excluded)
   catalog/            deklaratywne definicje operacji, po pliku na grupę
   tools/              budowanie narzędzi MCP z katalogu
   api/client.ts       wykonanie operacji
   api/encoding.ts     ścieżki, form-urlencoded, JSON
   auth/credentials.ts
   auth/token-manager.ts
-  logging.ts
+  logging.ts          ✅ stderr + redakcja sekretów
 test/
 docs/
 ```

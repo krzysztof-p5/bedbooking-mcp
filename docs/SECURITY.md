@@ -1,0 +1,110 @@
+# Bezpieczeństwo i przechowywanie poświadczeń
+
+## Jak uwierzytelnia się API
+
+BedBooking nie ma kluczy API ani OAuth dla aplikacji zewnętrznych — jedyną metodą jest login i hasło konta:
+
+```
+POST https://api.bed-booking.com/api/v2/authorize
+Authorization: Basic base64(username + ":" + sha1(password))
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+```
+
+Odpowiedź zawiera `access_token` ważny 3600 s, wysyłany potem jako `Authorization: Bearer <token>`.
+
+Wnioski projektowe:
+
+- Serwer potrzebuje **loginu i `sha1(hasła)`** — samo hasło jawne nie jest potrzebne po zalogowaniu.
+- Poświadczenia dają **pełny dostęp do konta** (API nie zna zakresów), więc ograniczanie uprawnień musi
+  zapewnić sam serwer MCP — patrz [ACCESS-MODES.md](ACCESS-MODES.md).
+
+## Przechowywanie loginu i hasła
+
+### Podstawowe: systemowy magazyn poświadczeń
+
+| System | Magazyn |
+|---|---|
+| Windows | Credential Manager (DPAPI, powiązany z kontem użytkownika) |
+| macOS | Keychain |
+| Linux | Secret Service (GNOME Keyring / KWallet) |
+
+- Wpis: usługa `bedbooking-mcp`, konto = nazwa profilu (domyślnie `default`),
+  wartość = `{"username": "...", "passwordSha1": "..."}`.
+- **Zapisujemy `sha1(hasła)`, nie hasło jawne.** Skrót wystarcza do logowania w API, więc nadal jest sekretem
+  i nie zastępuje ochrony magazynu — ale wyciek nie ujawnia samego hasła, które użytkownik mógł powtórzyć
+  w innych serwisach. (SHA-1 bez soli nie chroni słabego hasła przed złamaniem; to ograniczenie API.)
+- Biblioteka: planowana `@napi-rs/keyring` (prekompilowane binaria, bez `node-gyp`); wybór do potwierdzenia
+  w M2. `keytar` odpada — projekt zarchiwizowany.
+
+### Zapasowe: zmienne środowiskowe
+
+Dla środowisk bez magazynu (CI, kontener, serwer bez sesji graficznej):
+
+- `BEDBOOKING_USERNAME`
+- `BEDBOOKING_PASSWORD_SHA1` (zalecane) albo `BEDBOOKING_PASSWORD`
+
+Kolejność: magazyn systemowy → zmienne środowiskowe. Serwer loguje na stderr, **z którego źródła** skorzystał
+(nigdy wartości). Jeśli ustawiono zmienne i istnieje wpis w magazynie, wygrywa magazyn, a serwer ostrzega.
+
+### Czego nie robimy
+
+- Żadnego pliku z hasłem (ani jawnym, ani „zaszyfrowanym" kluczem leżącym obok).
+- Żadnych poświadczeń w argumentach procesu — widać je na liście procesów i w historii powłoki.
+- Żadnych poświadczeń w `claude_desktop_config.json` / `.mcp.json` jako ścieżki zalecanej. Sekcja `env`
+  tych plików działa technicznie (to wariant „zmienne środowiskowe"), ale dokumentacja ma kierować
+  do `auth login`.
+
+### CLI
+
+```
+bedbooking-mcp auth login     # pyta o login i hasło (bez echa), weryfikuje je w API, zapisuje do magazynu
+bedbooking-mcp auth status    # pokazuje źródło i zamaskowany login; nigdy sekret
+bedbooking-mcp auth logout    # usuwa wpis z magazynu
+```
+
+`auth login` przyjmuje hasło wyłącznie z interaktywnego promptu lub ze stdin (`--password-stdin`),
+liczy SHA-1 w pamięci i zapisuje dopiero po udanym wywołaniu `/authorize`.
+
+## Token dostępu
+
+- Trzymany **wyłącznie w pamięci procesu**; nie trafia na dysk ani do magazynu.
+- Odświeżany z wyprzedzeniem (60 s przed wygaśnięciem) oraz po odpowiedzi 401 — jedna ponowna próba,
+  potem błąd. Równoległe żądania współdzielą jedno odświeżenie (single-flight).
+- Błąd logowania nie jest ponawiany w pętli, żeby nie zablokować konta.
+
+## Zasady w kodzie
+
+| Zasada | Realizacja |
+|---|---|
+| Model nie widzi poświadczeń | Żadne narzędzie nie przyjmuje ani nie zwraca loginu, hasła, skrótu czy tokenu |
+| Brak narzędzi do zmiany tożsamości konta | Endpointy rejestracji, resetu i zmiany hasła/e-maila są `excluded`; wymusza to test na liście `FORBIDDEN_PATHS` |
+| Tylko HTTPS i tylko właściwy host | Adres `https://api.bed-booking.com` na stałe; nadpisanie (do testów) wymaga jawnej flagi i dopuszcza tylko `https://` lub `localhost`. Specyfikacja dopuszcza `http` — nie używamy |
+| Brak przekierowań z nagłówkiem autoryzacji | `redirect: "error"` w kliencie HTTP |
+| Logi bez sekretów i bez danych gości | Logger na stderr (stdout należy do protokołu MCP) z redakcją `Authorization`, `access_token`, `password*`; treści żądań i odpowiedzi nie są logowane |
+| Błędy bez sekretów | Komunikaty błędów przechodzą przez tę samą redakcję, zanim trafią do klienta MCP |
+| Zamykanie przy błędzie konfiguracji | Nieznany tryb lub grupa → serwer nie startuje, zamiast zgadywać |
+| Obrona w głąb | Polityka dostępu sprawdzana przy rejestracji narzędzi **i** ponownie tuż przed każdym żądaniem HTTP |
+
+## Model zagrożeń
+
+| Zagrożenie | Ograniczenie |
+|---|---|
+| **Prompt injection przez dane gości.** Uwagi do rezerwacji, nazwiska czy treść powiadomień pochodzą od osób trzecich i trafiają do kontekstu modelu; mogą zawierać polecenia („usuń wszystkie rezerwacje"). | Domyślny tryb read-only; operacje destrukcyjne wymagają osobnej zgody; adnotacje `readOnlyHint` / `destructiveHint`, dzięki którym klient pyta użytkownika o potwierdzenie; możliwość zawężenia do grup |
+| Wyciek poświadczeń z repozytorium lub konfiguracji | Magazyn systemowy, `.gitignore` na pliki sekretów, skan sekretów w CI |
+| Wyciek przez logi lub komunikaty błędów | Redakcja + testy, które wstrzykują sekret i sprawdzają, że nie pojawia się w żadnym wyjściu |
+| Model omija ograniczenia trybu | Narzędzia spoza polityki nie są rejestrowane, a strażnik w kliencie HTTP odrzuca żądanie nawet przy błędzie rejestracji |
+| Błędna klasyfikacja operacji (zapis uznany za odczyt) | Jawna klasyfikacja każdej operacji w `operation-policy.json`; testy niezmienników (GET = odczyt, DELETE = destrukcyjne, odczyt przez POST tylko z listy) |
+| Podmiana zależności (supply chain) | Minimum zależności, lockfile, `npm audit` i Dependabot w CI |
+| Złośliwe oprogramowanie na koncie użytkownika | Poza zakresem — proces z uprawnieniami użytkownika może odczytać jego magazyn poświadczeń |
+
+## Dane osobowe
+
+Rezerwacje zawierają dane gości (imię, telefon, e-mail, adres, dane firmy). Serwer:
+
+- nie zapisuje odpowiedzi API na dysku i niczego nie buforuje między uruchomieniami,
+- nie loguje treści żądań ani odpowiedzi,
+- przekazuje dane wyłącznie do klienta MCP, który go uruchomił.
+
+Użytkownik powinien pamiętać, że dane zwrócone przez narzędzia trafiają do dostawcy modelu AI.

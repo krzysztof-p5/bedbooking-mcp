@@ -1,0 +1,15 @@
+{
+  "name": "bedbooking-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MCP server for the BedBooking API (https://api.bed-booking.com/docs/)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "catalog": "node scripts/api-catalog.mjs",
+    "catalog:check": "node scripts/api-catalog.mjs --check",
+    "test": "node --test \"test/**/*.test.mjs\""
+  }
+}

@@ -1,0 +1,31 @@
+# bedbooking-mcp — wskazówki dla Claude
+
+Serwer MCP dla API BedBooking. Projekt jest prowadzony według dokumentacji w `docs/` — przed pracą przeczytaj
+`docs/ROADMAP.md` (co jest następne) i dokument dotyczący zmienianego obszaru.
+
+## Zasady
+
+- **Zawsze pisz sensowne testy.** Każda zmiana zachowania ma test, który by ją wykrył, gdyby się zepsuła.
+  Bez testów-wydmuszek sprawdzających tylko, że kod się uruchamia. Szczegóły: `docs/TESTING.md`.
+- **Źródłem prawdy o zakresie jest `docs/api/operation-policy.json`.** Każda operacja API ma tam grupę,
+  poziom dostępu (`read` / `write` / `destructive` / `excluded`) i status. Po zmianie: `npm run catalog`.
+  Po zaimplementowaniu narzędzia zmień jego status na `implemented`.
+- **Postęp odnotowuj w `docs/ROADMAP.md`** (checkboxy) w tym samym commicie co pracę.
+- **Bezpieczeństwo ma pierwszeństwo przed wygodą** (`docs/SECURITY.md`): żadnych sekretów w repo, logach,
+  wynikach narzędzi ani argumentach procesu; endpointy konta i hasła pozostają `excluded`.
+- Poziomu dostępu nie wolno wyprowadzać z metody HTTP — API ma odczyty przez `POST`.
+- Testy nie łączą się z prawdziwym API, chyba że jawnie włączono testy „live" (tylko odczyt).
+
+## Polecenia
+
+```sh
+npm test
+npm run catalog
+npm run catalog:check
+```
+
+## Konwencje
+
+- Dokumentacja po polsku; kod, identyfikatory, nazwy narzędzi i komunikaty commitów po angielsku.
+- Nazwy narzędzi: `bedbooking_<grupa>_<akcja>`, snake_case.
+- `docs/api/swagger.json` to migawka specyfikacji dostawcy — nie edytuj ręcznie, tylko podmieniaj całość.

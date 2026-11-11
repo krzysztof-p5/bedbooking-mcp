@@ -1,0 +1,37 @@
+# bedbooking-mcp
+
+Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.in. Claude Desktop i Claude Code)
+[API BedBooking](https://api.bed-booking.com/docs/) — rezerwacje, kalendarze, pokoje, cenniki, faktury.
+
+> **Status: faza projektowa.** Kod serwera jeszcze nie istnieje. Zakres i postęp śledzi
+> [docs/ROADMAP.md](docs/ROADMAP.md) oraz [docs/API-CATALOG.md](docs/API-CATALOG.md).
+
+## Założenia w skrócie
+
+- **Dane logowania poza konfiguracją** — login i skrót hasła trzymane w systemowym magazynie poświadczeń
+  (Windows Credential Manager / macOS Keychain / Secret Service), nigdy w pliku konfiguracyjnym klienta MCP.
+- **Domyślnie tylko odczyt** — zapis i operacje destrukcyjne trzeba włączyć jawnie.
+- **Ograniczanie do grup** — serwer można zawęzić np. do samych rezerwacji i pokoi.
+- **Model nigdy nie widzi poświadczeń** i nie ma narzędzi do zmiany hasła ani konta.
+
+## Dokumentacja
+
+| Dokument | Zawartość |
+|---|---|
+| [docs/SCOPE.md](docs/SCOPE.md) | Cel, zakres v1, co jest poza zakresem |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stos technologiczny, warstwy, specyfika API |
+| [docs/SECURITY.md](docs/SECURITY.md) | Przechowywanie loginu i hasła, model zagrożeń |
+| [docs/ACCESS-MODES.md](docs/ACCESS-MODES.md) | Tryby read-only / read-write, grupy, konfiguracja |
+| [docs/TESTING.md](docs/TESTING.md) | Strategia testów |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Kamienie milowe i postęp prac |
+| [docs/API-CATALOG.md](docs/API-CATALOG.md) | Każda operacja API: narzędzie, poziom dostępu, status (generowany) |
+
+## Praca z repozytorium
+
+Wymagany Node.js 20+.
+
+```sh
+npm test               # testy
+npm run catalog        # regeneracja docs/API-CATALOG.md po zmianie docs/api/operation-policy.json
+npm run catalog:check  # weryfikacja polityki i aktualności katalogu
+```

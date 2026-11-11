@@ -12,7 +12,7 @@ ani testów powtarzających implementację.
 | Jednostkowe | Konfiguracja, algorytm polityki, budowa ścieżek i ciał żądań, redakcja logów, TokenManager | Czyste funkcje, bez sieci |
 | Kontraktowe | Żądanie zbudowane przez każde narzędzie zgadza się ze specyfikacją: metoda, ścieżka, nazwy i położenie parametrów, pola wymagane | Tabelarycznie, na podstawie `swagger.json` |
 | Integracyjne MCP | Prawdziwy serwer i klient MCP połączone w pamięci, API zastąpione atrapą HTTP | `InMemoryTransport` z SDK + atrapa `fetch` |
-| Live (opcjonalne) | Zgodność z prawdziwym API | Tylko odczyt, tylko lokalnie, włączane zmienną `BEDBOOKING_LIVE_TESTS=1` |
+| Live (opcjonalne) | Zgodność z prawdziwym API | Tylko odczyt, tylko lokalnie, włączane zmienną `BEDBOOKING_LIVE_TESTS=1`; zasady niżej, w sekcji „Praca na koncie produkcyjnym" |
 
 ## Co musi być pokryte
 
@@ -52,6 +52,37 @@ Punkty 1, 2 i 4 realizujemy testami tabelarycznymi generowanymi z katalogu, a ni
 - Dane testowe są zmyślone; żadnych prawdziwych danych gości ani zrzutów z konta produkcyjnego w repozytorium.
 - Testy live nigdy nie wykonują zapisu i nie są uruchamiane w CI.
 - Poprawka błędu zaczyna się od testu, który ten błąd odtwarza.
+
+## Praca na koncie produkcyjnym
+
+Nie istnieje konto testowe. API działa tylko dla kont premium, a jedyne dostępne konto jest używane w bieżącej
+działalności właściciela: zawiera prawdziwe rezerwacje i dane gości, a błędny zapis ma realne skutki
+(zablokowany termin, zmienione ceny w kanałach sprzedaży, wiadomość wysłana do gościa).
+
+Dlatego podstawą pewności co do zapisów są testy kontraktowe względem specyfikacji, a kontakt z żywym API
+jest ograniczony:
+
+**Odczyt (testy live, M3)**
+
+- Uruchamiane wyłącznie ręcznie, lokalnie, w trybie `read-only` — strażnik polityki uniemożliwia zapis
+  nawet przy błędzie w teście.
+- Sprawdzają kształt odpowiedzi (pola, typy), nie konkretne wartości.
+- Odpowiedzi z prawdziwego konta **nie trafiają do repozytorium** — ani jako fixtures, ani w logach, ani
+  w opisach zgłoszeń. Dane do testów piszemy ręcznie na wzór struktury.
+
+**Zapis (M4)**
+
+- Żadnego automatycznego testu, który wykonuje zapis na żywym API. Nigdy.
+- Najpierw tryb „na sucho": narzędzie pokazuje żądanie, które zostałoby wysłane; porównujemy je ze specyfikacją.
+- Weryfikacja na żywo jest ręczna, pojedynczymi operacjami, każdorazowo po wyraźnej zgodzie właściciela
+  na konkretne żądanie, w jego obecności.
+- Wyłącznie na rekordach utworzonych do tego celu (np. rezerwacja w odległym terminie z danymi właściciela),
+  nigdy na istniejących danych gości. Po weryfikacji rekord jest usuwany, a stan sprawdzany odczytem.
+- Przed weryfikacją danej operacji ustalamy, czy wywołuje skutki poza kontem (e-mail/SMS, synchronizacja
+  z booking.com / iCalendar). Jeśli tak i nie da się ich wyłączyć — nie weryfikujemy na żywo.
+- Operacji hurtowych i nieodwracalnych (`calendar_days_replace`, `templates_reset`, `prices_set_batch`,
+  edycja profilu obiektu) nie weryfikujemy na żywo bez osobnej decyzji; w dokumentacji narzędzia zaznaczamy
+  „niezweryfikowane na żywym API".
 
 ## CI
 

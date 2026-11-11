@@ -24,6 +24,7 @@ a `POST /calendar/days/` nadpisuje cały zestaw dni i jest destrukcyjne.
 | `BEDBOOKING_ALLOW_DESTRUCTIVE` | `--allow-destructive` | `true`, `false` | `false` |
 | `BEDBOOKING_GROUPS` | `--groups` | lista grup po przecinku, opcjonalnie z sufiksem `:ro` / `:rw` | wszystkie grupy |
 | `BEDBOOKING_DENY_TOOLS` | `--deny-tools` | lista nazw narzędzi po przecinku | brak |
+| `BEDBOOKING_DRY_RUN` | `--dry-run` | `true`, `false` | `false` |
 
 Flaga CLI ma pierwszeństwo przed zmienną środowiskową.
 
@@ -122,7 +123,16 @@ Pełny dostęp właściciela:
 
 W żadnym z przykładów nie ma loginu ani hasła — pochodzą z magazynu systemowego ([SECURITY.md](SECURITY.md)).
 
+## Tryb „na sucho"
+
+`BEDBOOKING_DRY_RUN=true` (flaga `--dry-run`): narzędzia `write` i `destructive` są widoczne zgodnie z trybem
+i grupami, ale zamiast wysłać żądanie zwracają jego opis — metodę, ścieżkę i ciało — z wyraźnym oznaczeniem,
+że nic nie zostało zmienione. Odczyty działają normalnie.
+
+Tryb służy do sprawdzenia, co asystent zrobiłby na koncie, bez ryzyka dla prawdziwych danych. Jest wymagany
+przed pierwszym narzędziem zapisu, bo projekt nie ma konta testowego ([TESTING.md](TESTING.md)).
+Blokada działa w strażniku klienta HTTP, czyli w tym samym miejscu co kontrola polityki.
+
 ## Rozszerzenia po v1
 
 - Lista dozwolonych kalendarzy/obiektów (`BEDBOOKING_CALENDARS`) dla kont z wieloma obiektami.
-- Tryb „na sucho" dla zapisów: narzędzie zwraca żądanie, które zostałoby wysłane.

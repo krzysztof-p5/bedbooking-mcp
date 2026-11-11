@@ -15,6 +15,9 @@ Serwer MCP dla API BedBooking. Projekt jest prowadzony według dokumentacji w `d
   wynikach narzędzi ani argumentach procesu; endpointy konta i hasła pozostają `excluded`.
 - Poziomu dostępu nie wolno wyprowadzać z metody HTTP — API ma odczyty przez `POST`.
 - Testy nie łączą się z prawdziwym API, chyba że jawnie włączono testy „live" (tylko odczyt).
+- **Jedyne dostępne konto BedBooking jest produkcyjne** (prawdziwe rezerwacje i dane gości, brak konta
+  testowego). Nigdy nie wykonuj zapisu ani usunięcia na żywym API bez wyraźnej zgody właściciela na to
+  konkretne żądanie. Danych z konta nie zapisuj w repo, fixtures ani zgłoszeniach.
 
 ## Polecenia
 

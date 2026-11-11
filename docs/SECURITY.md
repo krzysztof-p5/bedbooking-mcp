@@ -35,8 +35,9 @@ Wnioski projektowe:
 - **Zapisujemy `sha1(hasła)`, nie hasło jawne.** Skrót wystarcza do logowania w API, więc nadal jest sekretem
   i nie zastępuje ochrony magazynu — ale wyciek nie ujawnia samego hasła, które użytkownik mógł powtórzyć
   w innych serwisach. (SHA-1 bez soli nie chroni słabego hasła przed złamaniem; to ograniczenie API.)
-- Biblioteka: planowana `@napi-rs/keyring` (prekompilowane binaria, bez `node-gyp`); wybór do potwierdzenia
-  w M2. `keytar` odpada — projekt zarchiwizowany.
+- Biblioteka: `@napi-rs/keyring` (prekompilowane binaria, bez `node-gyp`); sprawdzona na Windows, na macOS
+  i Linuksie jeszcze nie. Ładowana dopiero przy pierwszym użyciu, więc jej brak nie blokuje pracy ze zmiennymi
+  środowiskowymi. `keytar` odpada — projekt zarchiwizowany.
 
 ### Zapasowe: zmienne środowiskowe
 
@@ -65,14 +66,16 @@ bedbooking-mcp auth logout    # usuwa wpis z magazynu
 ```
 
 `auth login` przyjmuje hasło wyłącznie z interaktywnego promptu lub ze stdin (`--password-stdin`),
-liczy SHA-1 w pamięci i zapisuje dopiero po udanym wywołaniu `/authorize`.
+liczy SHA-1 w pamięci i zapisuje dopiero po udanym wywołaniu `/authorize`. Login można podać flagą
+`--username`; flagi na hasło nie ma.
 
 ## Token dostępu
 
 - Trzymany **wyłącznie w pamięci procesu**; nie trafia na dysk ani do magazynu.
 - Odświeżany z wyprzedzeniem (60 s przed wygaśnięciem) oraz po odpowiedzi 401 — jedna ponowna próba,
   potem błąd. Równoległe żądania współdzielą jedno odświeżenie (single-flight).
-- Błąd logowania nie jest ponawiany w pętli, żeby nie zablokować konta.
+- Błąd logowania nie jest ponawiany: poświadczenia odrzucone przez API nie są wysyłane ponownie, dopóki
+  nie zostaną zmienione — kolejne nieudane próby mogłyby zablokować konto.
 
 ## Zasady w kodzie
 
@@ -80,7 +83,7 @@ liczy SHA-1 w pamięci i zapisuje dopiero po udanym wywołaniu `/authorize`.
 |---|---|
 | Model nie widzi poświadczeń | Żadne narzędzie nie przyjmuje ani nie zwraca loginu, hasła, skrótu czy tokenu |
 | Brak narzędzi do zmiany tożsamości konta | Endpointy rejestracji, resetu i zmiany hasła/e-maila są `excluded`; wymusza to test na liście `FORBIDDEN_PATHS` |
-| Tylko HTTPS i tylko właściwy host | Adres `https://api.bed-booking.com` na stałe; nadpisanie (do testów) wymaga jawnej flagi i dopuszcza tylko `https://` lub `localhost`. Specyfikacja dopuszcza `http` — nie używamy |
+| Tylko HTTPS i tylko właściwy host | Adres `https://api.bed-booking.com` jest stałą w kodzie i nie da się go zmienić konfiguracją (testy wstrzykują `fetch`). Specyfikacja dopuszcza `http` — nie używamy |
 | Brak przekierowań z nagłówkiem autoryzacji | `redirect: "error"` w kliencie HTTP |
 | Logi bez sekretów i bez danych gości | Logger na stderr (stdout należy do protokołu MCP) z redakcją `Authorization`, `access_token`, `password*`; treści żądań i odpowiedzi nie są logowane |
 | Błędy bez sekretów | Komunikaty błędów przechodzą przez tę samą redakcję, zanim trafią do klienta MCP |

@@ -3,8 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-11:** M0 i M1 ukończone. Serwer startuje i egzekwuje tryby dostępu; następne jest M2
-(poświadczenia i klient API). Narzędzia API: 0 / 67.
+**Stan na 2026-11-11:** M0 i M1 ukończone, M2 zaimplementowane — do zamknięcia brakuje pierwszego logowania
+na prawdziwym koncie (wykonuje właściciel). Następne jest M3 (narzędzia odczytu). Narzędzia API: 0 / 67.
 
 ## M0 — Planowanie
 
@@ -26,12 +26,13 @@ Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w
 
 ## M2 — Poświadczenia i klient API
 
-- [ ] Wybór i weryfikacja biblioteki magazynu poświadczeń na Windows, macOS, Linux
-- [ ] `credentials`: magazyn systemowy + zmienne środowiskowe, kolejność źródeł
-- [ ] CLI `auth login` / `status` / `logout`
-- [ ] `TokenManager`: logowanie, odświeżanie, single-flight, powtórka po 401
-- [ ] `api-client`: builder ścieżek, kodowanie form/JSON, koperta odpowiedzi, mapowanie błędów, strażnik polityki
-- [ ] Weryfikacja logowania na prawdziwym koncie
+- [x] Wybór biblioteki magazynu poświadczeń: `@napi-rs/keyring` — zapis, odczyt i usunięcie sprawdzone na Windows;
+      macOS i Linux niezweryfikowane (#7)
+- [x] `credentials`: magazyn systemowy + zmienne środowiskowe, kolejność źródeł (#7)
+- [x] CLI `auth login` / `status` / `logout` (#8)
+- [x] `TokenManager`: logowanie, odświeżanie, single-flight, powtórka po 401 (#9)
+- [x] `api-client`: builder ścieżek, kodowanie form/JSON, koperta odpowiedzi, mapowanie błędów, strażnik polityki (#10)
+- [ ] Weryfikacja logowania na prawdziwym koncie — `bedbooking-mcp auth login` uruchamia właściciel
 
 ## M3 — Narzędzia odczytu (34)
 
@@ -91,4 +92,6 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-11 | Endpointy rejestracji, resetu i zmiany hasła/e-maila trwale wykluczone |
 | 2026-11-11 | Minimalna wersja Node.js to 22.12 (wymóg vitest 5; Node 20 nie jest już wspierany) |
 | 2026-11-11 | CI blokuje tylko podatności zależności produkcyjnych (`npm audit --omit=dev`); narzędzia deweloperskie aktualizuje Dependabot |
+| 2026-11-11 | Adres API jest stałą w kodzie; nie ma opcji jego nadpisania (testy wstrzykują `fetch`) |
+| 2026-11-11 | Odrzucone poświadczenia nie są wysyłane ponownie, dopóki się nie zmienią — ochrona przed blokadą konta |
 | 2026-11-11 | Brak konta testowego: żadnych automatycznych zapisów na żywym API; tryb „na sucho" wchodzi do v1; zapisy weryfikowane ręcznie, pojedynczo, za zgodą właściciela |

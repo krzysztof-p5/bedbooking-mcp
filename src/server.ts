@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { AuthenticationInfo } from './auth/status.js';
 import type { Config } from './config.js';
 import type { OperationPolicy } from './operation-policy.js';
 import { allowedOperations, groupLimit } from './policy.js';
@@ -9,6 +10,8 @@ export interface ServerOptions {
   config: Config;
   policy: OperationPolicy;
   version: string;
+  /** Reports sign-in readiness. Called on demand, must not perform network requests. */
+  authentication: () => AuthenticationInfo;
 }
 
 export interface ServerInfo {
@@ -24,11 +27,11 @@ export interface ServerInfo {
     /** Operations the configuration permits, including ones not implemented yet. */
     permittedByPolicy: number;
   };
-  authentication: { state: 'not-implemented'; detail: string };
+  authentication: AuthenticationInfo;
 }
 
 /** Describes the running server. Must never contain credentials or account data. */
-export function describeServer({ config, policy, version }: ServerOptions): ServerInfo {
+export function describeServer({ config, policy, version, authentication }: ServerOptions): ServerInfo {
   const permitted = allowedOperations(policy.operations, config);
   const groups: Record<string, string> = {};
   for (const group of Object.keys(policy.groups)) {
@@ -45,10 +48,7 @@ export function describeServer({ config, policy, version }: ServerOptions): Serv
       available: permitted.filter((operation) => operation.status === 'implemented').length,
       permittedByPolicy: permitted.length,
     },
-    authentication: {
-      state: 'not-implemented',
-      detail: 'Signing in to BedBooking is not implemented yet; no API tools are available.',
-    },
+    authentication: authentication(),
   };
 }
 

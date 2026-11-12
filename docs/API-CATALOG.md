@@ -6,7 +6,7 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **67**, wykluczone: **8**
-- Postep implementacji: **11 / 67**
+- Postep implementacji: **17 / 67**
 - Poziomy dostepu: odczyt 34, zapis 28, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
@@ -15,8 +15,8 @@
 | `calendars` | Kalendarze i oznaczone dni | 4 | 3 | 1 | 4/8 |
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 3/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 0/5 |
-| `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 0/4 |
-| `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 0/10 |
+| `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 2/4 |
+| `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 4/10 |
 | `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 0/3 |
 | `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 0/5 |
 | `templates` | Szablony e-mail/SMS | 3 | 1 | 1 | 0/5 |
@@ -74,21 +74,21 @@
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_objects_list` | odczyt | `GET /api/v2/object/index/` | ⬜ planowane | Get all user objects |
+| `bedbooking_objects_list` | odczyt | `GET /api/v2/object/index/` | ✅ gotowe | Get all user objects |
 | `bedbooking_objects_update` | zapis | `PUT /api/v2/object/index/` | ⬜ planowane | Update user object |
 | `bedbooking_objects_create` | zapis | `POST /api/v2/object/index/` | ⬜ planowane | Add a new user object |
-| `bedbooking_objects_get` | odczyt | `GET /api/v2/object/index/id_calendar/{id_calendar}` | ⬜ planowane | Get one object |
+| `bedbooking_objects_get` | odczyt | `GET /api/v2/object/index/id_calendar/{id_calendar}` | ✅ gotowe | Get one object |
 
 ## prices
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_prices_list_rooms` | odczyt | `GET /api/v2/pricemulti/rooms/id_calendar/{id_calendar}` | ⬜ planowane | Get rooms with integration settings |
-| `bedbooking_prices_get_room` | odczyt | `GET /api/v2/pricemulti/room/id_calendar/{id_calendar}/id_room/{id_room}` | ⬜ planowane | Get room with integration settings |
-| `bedbooking_prices_get_matrix` | odczyt | `GET /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}/start/{start}/end/{end}/id_room/{id_room}/` | ⬜ planowane | Get prices matrix |
+| `bedbooking_prices_list_rooms` | odczyt | `GET /api/v2/pricemulti/rooms/id_calendar/{id_calendar}` | ✅ gotowe | Get rooms with integration settings |
+| `bedbooking_prices_get_room` | odczyt | `GET /api/v2/pricemulti/room/id_calendar/{id_calendar}/id_room/{id_room}` | ✅ gotowe | Get room with integration settings |
+| `bedbooking_prices_get_matrix` | odczyt | `GET /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}/start/{start}/end/{end}/id_room/{id_room}/` | ✅ gotowe | Get prices matrix |
 | `bedbooking_prices_set` | zapis | `POST /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Prices |
 | `bedbooking_prices_set_batch` | zapis | `POST /api/v2/pricemulti/batch/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Prices batch |
-| `bedbooking_prices_get_settings` | odczyt | `GET /api/v2/pricemulti/settings/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | Get prices settings |
+| `bedbooking_prices_get_settings` | odczyt | `GET /api/v2/pricemulti/settings/id_object/{id_object}/id_calendar/{id_calendar}` | ✅ gotowe | Get prices settings |
 | `bedbooking_prices_update_price_settings` | zapis | `POST /api/v2/pricemulti/prices/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Prices settings |
 | `bedbooking_prices_update_restrictions` | zapis | `POST /api/v2/pricemulti/restrictions/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Restrictions settings |
 | `bedbooking_prices_update_taxes` | zapis | `POST /api/v2/pricemulti/taxes/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Taxes settings |

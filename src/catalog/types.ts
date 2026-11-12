@@ -110,6 +110,26 @@ export function compact(value: unknown): unknown {
   return value;
 }
 
+/** Field names that hold credentials (tokens, keys, secrets) wherever they appear. */
+const SECRET_FIELD = /secret|token|password|passwd|api_?key|signature|posauth/i;
+
+/**
+ * Removes credential-like fields at every depth. Used where the API returns
+ * integration settings whose exact shape is not documented, so that a channel
+ * or payment key never reaches the model even if it shows up in a new field.
+ */
+export function withoutSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutSecrets);
+  if (value !== null && typeof value === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (!SECRET_FIELD.test(key)) result[key] = withoutSecrets(item);
+    }
+    return result;
+  }
+  return value;
+}
+
 /** The API marks dates as UTC-midnight timestamps; this turns one back into YYYY-MM-DD. */
 export function timestampToDate(value: unknown): string | undefined {
   const seconds = Number(value);

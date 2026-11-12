@@ -81,6 +81,9 @@ danych). Pozycje oznaczone ⚠ nadal wymagają potwierdzenia.
 | Wszystkie wartości w odpowiedziach to napisy (`"id": "12"`, `"capacity": "4"`) | Narzędzia przyjmują liczby, a w wynikach zostawiają napisy z API |
 | Obiekty mają dziesiątki pustych pól | Wyniki są kompaktowane (bez `null`, `""`, pustych tablic) — mniej tokenów dla modelu |
 | Pokój zawiera `ical_token` — klucz do publicznego kanału iCal | Usuwany z każdego wyniku: to poświadczenie, nie dane pokoju |
+| Obiekt zawiera poświadczenia PayU (`payu_posid`, `payu_posauth`, `payu_clientid`, `payu_secret`, `payu_signature`) | Usuwane z każdego wyniku. Dodatkowo `withoutSecrets` usuwa na każdej głębokości pola o nazwach typu `*secret*`, `*token*`, `*api_key*`, `*password*`, `*signature*` z wyników obiektów i ustawień integracji cenników |
+| ⚠ Kształt odpowiedzi `pricemulti` (macierz, ustawienia, integracje) nieopisany w specyfikacji | Wyniki zwracane po kompaktowaniu, bez przekształceń, do czasu sprawdzenia na żywym API |
+| ⚠ `id_room` w macierzy cen przyjmuje według specyfikacji „id lub tablicę id" — format tablicy w ścieżce nieznany | Narzędzie przyjmuje jeden pokój albo żaden (wszystkie). Okres ograniczony do 93 dni, żeby odpowiedź była czytelna |
 | Ciało `application/x-www-form-urlencoded` z tablicami (`days[]`, `rooms[]`, `kidsAge[]`) | Enkoder powtarzający klucz z `[]` |
 | `pricemulti/index` i `pricemulti/batch` przyjmują JSON | Kodowanie wybierane per operacja |
 | Odpowiedzi w kopercie `{ "messages": [...], "items": [...] }` | Jednolite rozpakowanie; `messages` przekazywane modelowi |

@@ -1,0 +1,91 @@
+import {
+  asArray,
+  calendarId,
+  compact,
+  defineTool,
+  id,
+  InputError,
+  isoDate,
+  withoutSecrets,
+} from './types.js';
+
+export const objectId = id('Object (property) ID (id_object); get it from bedbooking_objects_list.');
+
+const PLAN_NOTE =
+  'Price tools depend on the subscription plan: HTTP 403 means the plan does not include them, not that prices are missing.';
+
+/** Longest period the matrix tool asks for at once, to keep responses readable. */
+export const MAX_MATRIX_DAYS = 93;
+
+const daysBetween = (from: string, to: string) =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+
+export const priceTools = [
+  defineTool({
+    operation: 'GET /api/v2/pricemulti/rooms/id_calendar/{id_calendar}',
+    title: 'List rooms with price settings',
+    description: `Lists the rooms of a calendar together with their price settings (pricing model, channel price integration). ${PLAN_NOTE}`,
+    input: { id_calendar: calendarId },
+    request: (args) => ({
+      pathParams: { id_calendar: args.id_calendar },
+      requiredPathParams: ['id_calendar'],
+    }),
+    output: (result) => ({ rooms: compact(withoutSecrets(asArray(result.data))) }),
+  }),
+
+  defineTool({
+    operation: 'GET /api/v2/pricemulti/room/id_calendar/{id_calendar}/id_room/{id_room}',
+    title: 'Get room price settings',
+    description: `Returns one room with its price settings (pricing model, channel price integration). ${PLAN_NOTE}`,
+    input: { id_calendar: calendarId, id_room: id('Room ID') },
+    request: (args) => ({
+      pathParams: { id_calendar: args.id_calendar, id_room: args.id_room },
+      requiredPathParams: ['id_calendar', 'id_room'],
+    }),
+    output: (result) => compact(withoutSecrets(asArray(result.data)[0] ?? result.data)),
+  }),
+
+  defineTool({
+    operation:
+      'GET /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}/start/{start}/end/{end}/id_room/{id_room}/',
+    title: 'Get price matrix',
+    description:
+      'Returns the price list day by day for a period: prices and restrictions (such as minimum stay) per room. ' +
+      `Use it to see what a night costs on given dates; for the total of a specific stay use bedbooking_reservations_quote_price. ` +
+      `Periods are limited to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
+    input: {
+      id_object: objectId,
+      id_calendar: calendarId,
+      date_from: isoDate('First day of the period'),
+      date_to: isoDate('Last day of the period'),
+      id_room: id('Only this room; all rooms when omitted').optional(),
+    },
+    request: (args) => {
+      if (args.date_from > args.date_to) throw new InputError('date_from must not be after date_to');
+      if (daysBetween(args.date_from, args.date_to) + 1 > MAX_MATRIX_DAYS) {
+        throw new InputError(`the period can span at most ${MAX_MATRIX_DAYS} days; ask for it in parts`);
+      }
+      return {
+        pathParams: {
+          id_object: args.id_object,
+          id_calendar: args.id_calendar,
+          start: args.date_from,
+          end: args.date_to,
+          id_room: args.id_room,
+        },
+        requiredPathParams: ['id_object', 'id_calendar', 'start', 'end'],
+      };
+    },
+  }),
+
+  defineTool({
+    operation: 'GET /api/v2/pricemulti/settings/id_object/{id_object}/id_calendar/{id_calendar}',
+    title: 'Get price settings',
+    description: `Returns the price settings of an object: default restrictions, taxes (e.g. local tourist tax) and board (meal) prices. ${PLAN_NOTE}`,
+    input: { id_object: objectId, id_calendar: calendarId },
+    request: (args) => ({
+      pathParams: { id_object: args.id_object, id_calendar: args.id_calendar },
+      requiredPathParams: ['id_object', 'id_calendar'],
+    }),
+  }),
+];

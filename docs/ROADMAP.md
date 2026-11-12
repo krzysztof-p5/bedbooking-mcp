@@ -3,8 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-12:** M0–M2 ukończone. M3 w toku: 11 z 34 narzędzi odczytu działa na prawdziwym koncie
-(rezerwacje, pokoje, kalendarze). Narzędzia API: 11 / 67.
+**Stan na 2026-11-12:** M0–M2 ukończone. M3 w toku: 17 z 34 narzędzi odczytu zaimplementowanych (rezerwacje,
+pokoje, kalendarze, cenniki, obiekty); 11 z nich sprawdzonych na prawdziwym koncie. Narzędzia API: 17 / 67.
 
 ## M0 — Planowanie
 
@@ -41,8 +41,9 @@ Kolejność według wartości dla użytkownika:
 - [x] `reservations` (4): lista, szczegóły, wycena, PDF (#12)
 - [x] `rooms` (3): lista, szczegóły, wolne pokoje (#12)
 - [x] `calendars` (4)
-- [ ] `prices` (4)
-- [ ] `objects` (2), `account` (1)
+- [x] `prices` (4) — razem z `objects`, bo wszystkie wymagają `id_object`; niesprawdzone na żywo
+- [x] `objects` (2) — poświadczenia PayU usuwane z wyników; niesprawdzone na żywo
+- [ ] `account` (1)
 - [ ] `dictionaries` (7)
 - [ ] `invoices` (2), `notifications` (2), `templates` (3), `amenities` (2)
 - [ ] Testy live (tylko odczyt) i rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md — 11 gotowych narzędzi

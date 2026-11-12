@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { toolDefinitions } from '../src/catalog/index.js';
-import { compact, defineTool, timestampToDate } from '../src/catalog/types.js';
+import { compact, defineTool, timestampToDate, withoutSecrets } from '../src/catalog/types.js';
 import { parseConfig } from '../src/config.js';
 import { SERVER_INFO_TOOL } from '../src/server.js';
 import { annotationsFor, selectTools } from '../src/tools.js';
@@ -38,6 +38,18 @@ const RESERVATION = {
   company: { id: '1', company_name: '', vat_number: '' },
   roommates: [],
   additional_services: [],
+};
+const OBJECT = {
+  id: '3',
+  id_calendar: '12',
+  name: 'Pensjonat Testowy',
+  city: 'Zakopane',
+  payu_posid: '300746',
+  payu_posauth: 'POS-AUTH-SECRET',
+  payu_clientid: 'PAYU-CLIENT-ID',
+  payu_secret: 'PAYU-OAUTH-SECRET',
+  payu_signature: 'PAYU-SIGNATURE-KEY',
+  iban: '',
 };
 const ROOM = {
   id: '7',
@@ -99,6 +111,17 @@ describe('which tools a client sees', () => {
       'bedbooking_rooms_find_free',
       'bedbooking_rooms_get',
       'bedbooking_rooms_list',
+      SERVER_INFO_TOOL,
+    ]);
+  });
+
+  test('the prices group offers its four read tools', async () => {
+    const { toolNames } = await startServer({ argv: ['--groups', 'prices'] });
+    expect((await toolNames()).sort()).toEqual([
+      'bedbooking_prices_get_matrix',
+      'bedbooking_prices_get_room',
+      'bedbooking_prices_get_settings',
+      'bedbooking_prices_list_rooms',
       SERVER_INFO_TOOL,
     ]);
   });
@@ -297,6 +320,35 @@ describe('requests built by each tool', () => {
         body: 'date_from=2027-07-01&date_to=2027-07-05&adults=1&kids=0&food=FB',
       },
     ],
+    ['bedbooking_objects_list', {}, { path: '/api/v2/object/index/' }],
+    ['bedbooking_objects_get', { id_calendar: 12 }, { path: '/api/v2/object/index/id_calendar/12' }],
+    [
+      'bedbooking_prices_list_rooms',
+      { id_calendar: 12 },
+      { path: '/api/v2/pricemulti/rooms/id_calendar/12' },
+    ],
+    [
+      'bedbooking_prices_get_room',
+      { id_calendar: 12, id_room: 7 },
+      { path: '/api/v2/pricemulti/room/id_calendar/12/id_room/7' },
+    ],
+    [
+      'bedbooking_prices_get_matrix',
+      { id_object: 3, id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-31' },
+      { path: '/api/v2/pricemulti/index/id_object/3/id_calendar/12/start/2027-07-01/end/2027-07-31/' },
+    ],
+    [
+      'bedbooking_prices_get_matrix',
+      { id_object: 3, id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-01', id_room: 7 },
+      {
+        path: '/api/v2/pricemulti/index/id_object/3/id_calendar/12/start/2027-07-01/end/2027-07-01/id_room/7/',
+      },
+    ],
+    [
+      'bedbooking_prices_get_settings',
+      { id_object: 3, id_calendar: 12 },
+      { path: '/api/v2/pricemulti/settings/id_object/3/id_calendar/12' },
+    ],
   ];
 
   test.each(cases)('%s %j', async (tool, args, expected) => {
@@ -383,6 +435,24 @@ describe('input validation', () => {
       { id_calendar: 12, since: 'yesterday' },
       /./,
     ],
+    [
+      'a reversed price period',
+      'bedbooking_prices_get_matrix',
+      { id_object: 3, id_calendar: 12, date_from: '2027-08-01', date_to: '2027-07-01' },
+      /must not be after/,
+    ],
+    [
+      'a price period longer than the limit',
+      'bedbooking_prices_get_matrix',
+      { id_object: 3, id_calendar: 12, date_from: '2027-01-01', date_to: '2027-04-04' },
+      /at most 93 days/,
+    ],
+    [
+      'a price matrix without an object',
+      'bedbooking_prices_get_matrix',
+      { id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-31' },
+      /./,
+    ],
   ];
 
   test.each(invalid)('rejects %s without calling the API', async (_name, tool, args, message) => {
@@ -455,6 +525,76 @@ describe('results', () => {
     expect(outcome.text).toContain('Apartament 7');
     expect(outcome.text).not.toContain('ICAL-FEED-SECRET-TOKEN');
     expect(outcome.text).not.toContain('ical_token');
+  });
+
+  test('a price period of exactly the limit is accepted', async () => {
+    const { call, apiCalls } = await startServer({ responders: [ok([])] });
+    // 2027-01-01 .. 2027-04-03 is 93 days counting both ends.
+    const outcome = await call('bedbooking_prices_get_matrix', {
+      id_object: 3,
+      id_calendar: 12,
+      date_from: '2027-01-01',
+      date_to: '2027-04-03',
+    });
+    expect(outcome.isError).toBe(false);
+    expect(apiCalls()).toHaveLength(1);
+  });
+
+  test.each([
+    ['bedbooking_objects_list', {}],
+    ['bedbooking_objects_get', { id_calendar: 12 }],
+  ])('%s never returns the PayU payment credentials of an object', async (tool, args) => {
+    const { call } = await startServer({ responders: [ok([OBJECT])] });
+    const outcome = await call(tool, args);
+    expect(outcome.isError).toBe(false);
+    expect(outcome.text).toContain('Pensjonat Testowy');
+    for (const leaked of [
+      '300746',
+      'POS-AUTH-SECRET',
+      'PAYU-CLIENT-ID',
+      'PAYU-OAUTH-SECRET',
+      'PAYU-SIGNATURE-KEY',
+      'payu_',
+    ])
+      expect(outcome.text).not.toContain(leaked);
+  });
+
+  test('the object list is wrapped and the single object is returned on its own', async () => {
+    const list = await startServer({ responders: [ok([OBJECT])] });
+    expect((await list.call('bedbooking_objects_list')).json).toEqual({
+      objects: [{ id: '3', id_calendar: '12', name: 'Pensjonat Testowy', city: 'Zakopane' }],
+    });
+    const one = await startServer({ responders: [ok([OBJECT])] });
+    expect((await one.call('bedbooking_objects_get', { id_calendar: 12 })).json).toEqual({
+      id: '3',
+      id_calendar: '12',
+      name: 'Pensjonat Testowy',
+      city: 'Zakopane',
+    });
+  });
+
+  test.each([
+    ['bedbooking_prices_list_rooms', { id_calendar: 12 }],
+    ['bedbooking_prices_get_room', { id_calendar: 12, id_room: 7 }],
+  ])('%s keeps price settings but drops channel credentials', async (tool, args) => {
+    const room = {
+      id: '7',
+      name: 'Apartament 7',
+      price_type: 'person',
+      integration: {
+        channel: 'booking',
+        api_key: 'CHANNEL-API-KEY',
+        access_token: 'CHANNEL-TOKEN',
+        markup: '10',
+      },
+    };
+    const { call } = await startServer({ responders: [ok([room])] });
+    const outcome = await call(tool, args);
+    expect(outcome.isError).toBe(false);
+    expect(outcome.text).toContain('person');
+    expect(outcome.text).toContain('markup');
+    expect(outcome.text).not.toContain('CHANNEL-API-KEY');
+    expect(outcome.text).not.toContain('CHANNEL-TOKEN');
   });
 
   test('marked days come back as a sorted list of dates', async () => {
@@ -592,6 +732,19 @@ describe('output helpers', () => {
         m: { n: { o: '' } },
       }),
     ).toEqual({ e: 0, f: false, g: '0', h: { j: [{}, { l: 1 }] } });
+  });
+
+  test('withoutSecrets drops credential-like keys at every depth and keeps the rest', () => {
+    expect(
+      withoutSecrets({
+        name: 'x',
+        payu_secret: 's',
+        nested: [{ access_token: 't', ApiKey: 'k', api_key: 'k', password: 'p', keep: 1 }],
+        signature: 'sig',
+        tokens_used: 'also dropped',
+        count: 0,
+      }),
+    ).toEqual({ name: 'x', nested: [{ keep: 1 }], count: 0 });
   });
 
   test('timestampToDate reads UTC-midnight timestamps and ignores missing ones', () => {

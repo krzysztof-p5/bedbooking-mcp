@@ -349,6 +349,20 @@ describe('requests built by each tool', () => {
       { id_object: 3, id_calendar: 12 },
       { path: '/api/v2/pricemulti/settings/id_object/3/id_calendar/12' },
     ],
+    ['bedbooking_account_get', {}, { path: '/api/v2/user/index' }],
+    ['bedbooking_dict_currencies', {}, { path: '/api/v2/misc/currency/' }],
+    ['bedbooking_dict_countries', {}, { path: '/api/v2/misc/country/lang/pl' }],
+    ['bedbooking_dict_countries', { lang: 'pt_BR' }, { path: '/api/v2/misc/country/lang/pt_BR' }],
+    ['bedbooking_dict_object_types', { lang: 'en' }, { path: '/api/v2/misc/objecttype/lang/en' }],
+    ['bedbooking_dict_room_types', { lang: 'de' }, { path: '/api/v2/misc/roomtypes/lang/de/' }],
+    ['bedbooking_dict_services', {}, { path: '/api/v2/service/index/lang/pl' }],
+    ['bedbooking_provenances_list', {}, { path: '/api/v2/provenances/index/modify_date/0' }],
+    [
+      'bedbooking_provenances_list',
+      { modified_since: '2027-03-01T00:00:00Z' },
+      { path: `/api/v2/provenances/index/modify_date/${Date.UTC(2027, 2, 1) / 1000}` },
+    ],
+    ['bedbooking_payment_types_list', {}, { path: '/api/v2/typeofpaymentdictionary/index/modify_date/0' }],
   ];
 
   test.each(cases)('%s %j', async (tool, args, expected) => {
@@ -453,6 +467,13 @@ describe('input validation', () => {
       { id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-31' },
       /./,
     ],
+    [
+      'a language code that could change the path',
+      'bedbooking_dict_countries',
+      { lang: 'pl/../../user' },
+      /language code/,
+    ],
+    ['a language code in the wrong case', 'bedbooking_dict_room_types', { lang: 'PL' }, /language code/],
   ];
 
   test.each(invalid)('rejects %s without calling the API', async (_name, tool, args, message) => {
@@ -635,6 +656,68 @@ describe('results', () => {
       restriction_min_stay: '1',
       localtax_adults: '3.00',
       integrations: { booking: { active: 1, rates: { '111': 1 }, ratesNames: { '111': 'Standard' } } },
+    });
+  });
+
+  test.each([
+    ['bedbooking_provenances_list', {}, 'sources'],
+    ['bedbooking_payment_types_list', {}, 'payment_types'],
+    ['bedbooking_dict_services', {}, 'services'],
+  ])('%s hides deleted entries unless asked for them', async (tool, args, key) => {
+    const entries = [
+      { id: '1', name: 'Telefon', deleted: '0' },
+      { id: '2', name: 'Stara pozycja', deleted: '1' },
+      { id: '3', name: 'Bez flagi' },
+    ];
+    const active = await startServer({ responders: [ok(entries)] });
+    expect(
+      ((await active.call(tool, args)).json as Record<string, { id: string }[]>)[key]!.map((e) => e.id),
+    ).toEqual(['1', '3']);
+    const all = await startServer({ responders: [ok(entries)] });
+    expect(
+      ((await all.call(tool, { ...args, include_deleted: true })).json as Record<string, { id: string }[]>)[
+        key
+      ]!.map((e) => e.id),
+    ).toEqual(['1', '2', '3']);
+  });
+
+  test('a dictionary comes back as a named list', async () => {
+    const { call } = await startServer({
+      responders: [ok([{ id: '29', name: 'Afghanistan', code: 'AF', is_european: '0' }])],
+    });
+    expect((await call('bedbooking_dict_countries', { lang: 'en' })).json).toEqual({
+      countries: [{ id: '29', name: 'Afghanistan', code: 'AF', is_european: '0' }],
+    });
+  });
+
+  test('the account keeps identifying fields, gives times in ISO and drops tracking data', async () => {
+    const { call } = await startServer({
+      responders: [
+        ok([
+          {
+            id: '1687',
+            email: 'owner@example.com',
+            create_date: '1404108085',
+            last_login: 1814400000,
+            active: '1',
+            saved_lang: 'pl',
+            date_format: 'yyyy-MM-dd',
+            utm_source: 'newsletter',
+            initial_referrer: 'https://referrer.example/',
+            cookies_information: { analytics: true },
+            debug_mode: '0',
+          },
+        ]),
+      ],
+    });
+    expect((await call('bedbooking_account_get')).json).toEqual({
+      id: '1687',
+      email: 'owner@example.com',
+      active: '1',
+      saved_lang: 'pl',
+      date_format: 'yyyy-MM-dd',
+      created_at: '2014-06-30T06:01:25.000Z',
+      last_login_at: '2027-07-01T00:00:00.000Z',
     });
   });
 

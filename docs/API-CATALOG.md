@@ -6,7 +6,7 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **67**, wykluczone: **8**
-- Postep implementacji: **17 / 67**
+- Postep implementacji: **25 / 67**
 - Poziomy dostepu: odczyt 34, zapis 28, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
@@ -20,8 +20,8 @@
 | `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 0/3 |
 | `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 0/5 |
 | `templates` | Szablony e-mail/SMS | 3 | 1 | 1 | 0/5 |
-| `dictionaries` | Slowniki: waluty, kraje, typy obiektow/pokoi, uslugi, zrodla rezerwacji, formy platnosci | 7 | 4 | 0 | 0/11 |
-| `account` | Dane konta uzytkownika (bez zmiany e-maila i hasla) | 1 | 1 | 0 | 0/2 |
+| `dictionaries` | Slowniki: waluty, kraje, typy obiektow/pokoi, uslugi, zrodla rezerwacji, formy platnosci | 7 | 4 | 0 | 7/11 |
+| `account` | Dane konta uzytkownika (bez zmiany e-maila i hasla) | 1 | 1 | 0 | 1/2 |
 
 ## reservations
 
@@ -126,15 +126,15 @@
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_dict_currencies` | odczyt | `GET /api/v2/misc/currency/` | ⬜ planowane | get currency dictionary |
-| `bedbooking_dict_countries` | odczyt | `GET /api/v2/misc/country/lang/{lang}` | ⬜ planowane | get country dictionary |
-| `bedbooking_dict_object_types` | odczyt | `GET /api/v2/misc/objecttype/lang/{lang}` | ⬜ planowane | get types of object |
-| `bedbooking_dict_room_types` | odczyt | `GET /api/v2/misc/roomtypes/lang/{lang}/` | ⬜ planowane | Get list of room types |
-| `bedbooking_provenances_list` | odczyt | `GET /api/v2/provenances/index/modify_date/{modify_date}` | ⬜ planowane | Get the provenances list |
+| `bedbooking_dict_currencies` | odczyt | `GET /api/v2/misc/currency/` | ✅ gotowe | get currency dictionary |
+| `bedbooking_dict_countries` | odczyt | `GET /api/v2/misc/country/lang/{lang}` | ✅ gotowe | get country dictionary |
+| `bedbooking_dict_object_types` | odczyt | `GET /api/v2/misc/objecttype/lang/{lang}` | ✅ gotowe | get types of object |
+| `bedbooking_dict_room_types` | odczyt | `GET /api/v2/misc/roomtypes/lang/{lang}/` | ✅ gotowe | Get list of room types |
+| `bedbooking_provenances_list` | odczyt | `GET /api/v2/provenances/index/modify_date/{modify_date}` | ✅ gotowe | Get the provenances list |
 | `bedbooking_provenances_create` | zapis | `POST /api/v2/provenances/index` | ⬜ planowane | Add a new provenances |
 | `bedbooking_provenances_update` | zapis | `POST /api/v2/provenances/update/id/{id}` | ⬜ planowane | Update a single provenances |
-| `bedbooking_dict_services` | odczyt | `GET /api/v2/service/index/lang/{lang}` | ⬜ planowane | Get user additional services |
-| `bedbooking_payment_types_list` | odczyt | `GET /api/v2/typeofpaymentdictionary/index/modify_date/{modify_date}` | ⬜ planowane | Get the list type of payment dictionary |
+| `bedbooking_dict_services` | odczyt | `GET /api/v2/service/index/lang/{lang}` | ✅ gotowe | Get user additional services |
+| `bedbooking_payment_types_list` | odczyt | `GET /api/v2/typeofpaymentdictionary/index/modify_date/{modify_date}` | ✅ gotowe | Get the list type of payment dictionary |
 | `bedbooking_payment_types_create` | zapis | `POST /api/v2/typeofpaymentdictionary/index` | ⬜ planowane | Add a new type of payment dictionary |
 | `bedbooking_payment_types_update` | zapis | `POST /api/v2/typeofpaymentdictionary/update/id/{id}` | ⬜ planowane | Update a single type of payment |
 
@@ -143,7 +143,7 @@
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
 | `bedbooking_account_update_preferences` | zapis | `PUT /api/v2/user/update` | ⬜ planowane | Update user data |
-| `bedbooking_account_get` | odczyt | `GET /api/v2/user/index` | ⬜ planowane | Get user data |
+| `bedbooking_account_get` | odczyt | `GET /api/v2/user/index` | ✅ gotowe | Get user data |
 
 ## Wykluczone
 

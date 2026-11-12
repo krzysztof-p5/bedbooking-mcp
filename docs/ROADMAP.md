@@ -3,8 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-12:** M0–M2 ukończone. M3 w toku: 17 z 34 narzędzi odczytu zaimplementowanych (rezerwacje,
-pokoje, kalendarze, cenniki, obiekty); 11 z nich sprawdzonych na prawdziwym koncie. Narzędzia API: 17 / 67.
+**Stan na 2026-11-12:** M0–M2 ukończone. M3 w toku: 17 z 34 narzędzi odczytu działa na prawdziwym koncie
+(rezerwacje, pokoje, kalendarze, cenniki, obiekty). Narzędzia API: 17 / 67.
 
 ## M0 — Planowanie
 
@@ -41,12 +41,12 @@ Kolejność według wartości dla użytkownika:
 - [x] `reservations` (4): lista, szczegóły, wycena, PDF (#12)
 - [x] `rooms` (3): lista, szczegóły, wolne pokoje (#12)
 - [x] `calendars` (4)
-- [x] `prices` (4) — razem z `objects`, bo wszystkie wymagają `id_object`; niesprawdzone na żywo
-- [x] `objects` (2) — poświadczenia PayU usuwane z wyników; niesprawdzone na żywo
+- [x] `prices` (4) — razem z `objects`, bo wszystkie wymagają `id_object`
+- [x] `objects` (2) — poświadczenia PayU usuwane z wyników
 - [ ] `account` (1)
 - [ ] `dictionaries` (7)
 - [ ] `invoices` (2), `notifications` (2), `templates` (3), `amenities` (2)
-- [ ] Testy live (tylko odczyt) i rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md — 11 gotowych narzędzi
+- [ ] Testy live (tylko odczyt) i rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md — 17 gotowych narzędzi
       sprawdzonych ręcznie przez MCP na koncie właściciela (2026-11-12), pozostałe grupy czekają
 - [ ] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku**
 
@@ -79,7 +79,7 @@ Kolejność według wartości dla użytkownika:
 | 3 | W jakiej strefie czasowej są znaczniki `start_time` / `end_time` / `modify_date`? | M3 |
 | 4 | Który wariant edycji rezerwacji zostaje: `PUT reservation/index` czy `POST reservation/update`? | M4 |
 | 5 | Czy API ma limity żądań? Specyfikacja ich nie opisuje. | M2 |
-| 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. | M3 |
+| 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. Na planie właściciela odczyty `pricemulti` działają (2026-11-12). | M3 |
 | 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. | przed M4 |
 | 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
 

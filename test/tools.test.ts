@@ -444,8 +444,8 @@ describe('input validation', () => {
     [
       'a price period longer than the limit',
       'bedbooking_prices_get_matrix',
-      { id_object: 3, id_calendar: 12, date_from: '2027-01-01', date_to: '2027-04-04' },
-      /at most 93 days/,
+      { id_object: 3, id_calendar: 12, date_from: '2027-01-01', date_to: '2028-01-02' },
+      /at most 366 days/,
     ],
     [
       'a price matrix without an object',
@@ -529,12 +529,12 @@ describe('results', () => {
 
   test('a price period of exactly the limit is accepted', async () => {
     const { call, apiCalls } = await startServer({ responders: [ok([])] });
-    // 2027-01-01 .. 2027-04-03 is 93 days counting both ends.
+    // 2027-01-01 .. 2028-01-01 is 366 days counting both ends.
     const outcome = await call('bedbooking_prices_get_matrix', {
       id_object: 3,
       id_calendar: 12,
       date_from: '2027-01-01',
-      date_to: '2027-04-03',
+      date_to: '2028-01-01',
     });
     expect(outcome.isError).toBe(false);
     expect(apiCalls()).toHaveLength(1);
@@ -595,6 +595,47 @@ describe('results', () => {
     expect(outcome.text).toContain('markup');
     expect(outcome.text).not.toContain('CHANNEL-API-KEY');
     expect(outcome.text).not.toContain('CHANNEL-TOKEN');
+  });
+
+  test('the price matrix is returned per room, with its channels and periods intact', async () => {
+    const period = {
+      external_pricing_id: 0,
+      standard: { '1': '150.00', '2': '220.00' },
+      price_day_from: '2027-07-01',
+      price_day_to: '2027-08-31',
+    };
+    const { call } = await startServer({
+      responders: [ok([{ id_room: '7', prices: { bedbooking: [period], booking: [], airbnb: [] } }])],
+    });
+    const outcome = await call('bedbooking_prices_get_matrix', {
+      id_object: 3,
+      id_calendar: 12,
+      date_from: '2027-07-01',
+      date_to: '2027-07-14',
+    });
+    expect(outcome.json).toEqual({ rooms: [{ id_room: '7', prices: { bedbooking: [period] } }] });
+  });
+
+  test('price settings come back as one object, not a one-element list', async () => {
+    const { call } = await startServer({
+      responders: [
+        ok([
+          {
+            id_object: '3',
+            restriction_min_stay: '1',
+            localtax_adults: '3.00',
+            integrations: { booking: { active: 1, rates: { '111': 1 }, ratesNames: { '111': 'Standard' } } },
+          },
+        ]),
+      ],
+    });
+    const outcome = await call('bedbooking_prices_get_settings', { id_object: 3, id_calendar: 12 });
+    expect(outcome.json).toEqual({
+      id_object: '3',
+      restriction_min_stay: '1',
+      localtax_adults: '3.00',
+      integrations: { booking: { active: 1, rates: { '111': 1 }, ratesNames: { '111': 'Standard' } } },
+    });
   });
 
   test('marked days come back as a sorted list of dates', async () => {

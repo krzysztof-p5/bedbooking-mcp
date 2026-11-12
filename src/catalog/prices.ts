@@ -14,8 +14,8 @@ export const objectId = id('Object (property) ID (id_object); get it from bedboo
 const PLAN_NOTE =
   'Price tools depend on the subscription plan: HTTP 403 means the plan does not include them, not that prices are missing.';
 
-/** Longest period the matrix tool asks for at once, to keep responses readable. */
-export const MAX_MATRIX_DAYS = 93;
+/** Longest period the matrix tool asks for at once (one year). */
+export const MAX_MATRIX_DAYS = 366;
 
 const daysBetween = (from: string, to: string) =>
   (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
@@ -50,8 +50,11 @@ export const priceTools = [
       'GET /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}/start/{start}/end/{end}/id_room/{id_room}/',
     title: 'Get price matrix',
     description:
-      'Returns the price list day by day for a period: prices and restrictions (such as minimum stay) per room. ' +
-      `Use it to see what a night costs on given dates; for the total of a specific stay use bedbooking_reservations_quote_price. ` +
+      'Returns the price periods that overlap the given dates, per room and per sales channel ' +
+      '(bedbooking = own price list, booking = Booking.com rate plans, airbnb). ' +
+      'Each period has price_day_from, price_day_to and "standard": the nightly price keyed by the number of guests. ' +
+      'Restrictions (minimum stay etc.) are not here — see bedbooking_prices_get_settings. ' +
+      `For the total of a specific stay use bedbooking_reservations_quote_price. ` +
       `Periods are limited to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
     input: {
       id_object: objectId,
@@ -76,16 +79,18 @@ export const priceTools = [
         requiredPathParams: ['id_object', 'id_calendar', 'start', 'end'],
       };
     },
+    output: (result) => ({ rooms: compact(withoutSecrets(asArray(result.data))) }),
   }),
 
   defineTool({
     operation: 'GET /api/v2/pricemulti/settings/id_object/{id_object}/id_calendar/{id_calendar}',
     title: 'Get price settings',
-    description: `Returns the price settings of an object: default restrictions, taxes (e.g. local tourist tax) and board (meal) prices. ${PLAN_NOTE}`,
+    description: `Returns the price settings of an object: default restrictions, taxes (e.g. local tourist tax) and board (meal) prices, child age bands and channel rate plans. Flags such as restrictions or localtax_included are "1"/"0". ${PLAN_NOTE}`,
     input: { id_object: objectId, id_calendar: calendarId },
     request: (args) => ({
       pathParams: { id_object: args.id_object, id_calendar: args.id_calendar },
       requiredPathParams: ['id_object', 'id_calendar'],
     }),
+    output: (result) => compact(withoutSecrets(asArray(result.data)[0] ?? result.data)),
   }),
 ];

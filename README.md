@@ -3,8 +3,8 @@
 Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.in. Claude Desktop i Claude Code)
 [API BedBooking](https://api.bed-booking.com/docs/) — rezerwacje, kalendarze, pokoje, cenniki, faktury.
 
-> **Status: wczesna implementacja.** Serwer startuje i egzekwuje tryby dostępu, ale nie łączy się jeszcze
-> z BedBooking i nie ma narzędzi API (0 / 67). Zakres i postęp śledzi
+> **Status: wczesna implementacja.** Działa 11 narzędzi odczytu (rezerwacje, pokoje, kalendarze) z 67
+> planowanych; zapisu jeszcze nie ma. Zakres i postęp śledzi
 > [docs/ROADMAP.md](docs/ROADMAP.md) oraz [docs/API-CATALOG.md](docs/API-CATALOG.md).
 
 ## Założenia w skrócie

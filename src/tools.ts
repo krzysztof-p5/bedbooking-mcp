@@ -1,0 +1,89 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { ApiClient } from './api/client.js';
+import type { ToolContent, ToolDefinition } from './catalog/types.js';
+import { compact } from './catalog/types.js';
+import type { Config } from './config.js';
+import type { Logger } from './logging.js';
+import type { AccessLevel, Operation } from './operation-policy.js';
+import { decide } from './policy.js';
+
+export interface ToolRegistration {
+  definitions: readonly ToolDefinition[];
+  operations: readonly Operation[];
+  config: Config;
+  api: ApiClient;
+  logger: Logger;
+}
+
+/** MCP hints clients use to decide whether to ask the user before running a tool. */
+export function annotationsFor(access: AccessLevel) {
+  return {
+    readOnlyHint: access === 'read',
+    destructiveHint: access === 'destructive',
+    // The tools talk to an external service whose data other people also change.
+    openWorldHint: true,
+  };
+}
+
+/**
+ * Pairs every tool definition with its operation and keeps those the access
+ * policy allows. A definition without a catalogued operation is a programming
+ * error and fails loudly instead of being skipped.
+ */
+export function selectTools({ definitions, operations, config }: Omit<ToolRegistration, 'api' | 'logger'>) {
+  const byKey = new Map(operations.map((operation) => [operation.key, operation]));
+  const selected: { definition: ToolDefinition; operation: Operation }[] = [];
+  for (const definition of definitions) {
+    const operation = byKey.get(definition.operation);
+    if (operation === undefined) {
+      throw new Error(`tool definition refers to an unknown or excluded operation: ${definition.operation}`);
+    }
+    if (decide(operation, config).allowed) selected.push({ definition, operation });
+  }
+  return selected;
+}
+
+/** Registers the permitted tools on the server and returns their names. */
+export function registerTools(server: McpServer, registration: ToolRegistration): string[] {
+  const { api, logger } = registration;
+  const names: string[] = [];
+
+  for (const { definition, operation } of selectTools(registration)) {
+    names.push(operation.tool);
+    server.registerTool(
+      operation.tool,
+      {
+        title: definition.title,
+        description: definition.description,
+        inputSchema: definition.input,
+        annotations: annotationsFor(operation.access),
+      },
+      async (args: Record<string, unknown>) => {
+        try {
+          const result = await api.execute(operation.key, definition.request(args as never));
+          let content: ToolContent[];
+          if (definition.content) {
+            content = definition.content(result, args as never);
+          } else {
+            const output = definition.output
+              ? definition.output(result, args as never)
+              : compact(result.data);
+            const payload =
+              result.messages.length > 0 ? { messages: result.messages, result: output } : output;
+            content = [{ type: 'text', text: JSON.stringify(payload, null, 2) }];
+          }
+          return { content };
+        } catch (error) {
+          // Whatever went wrong, the text shown to the model passes through redaction.
+          const message = logger.redact(error instanceof Error ? error.message : String(error));
+          logger.warn('tool failed', {
+            tool: operation.tool,
+            error: error instanceof Error ? error.name : 'unknown',
+          });
+          return { isError: true, content: [{ type: 'text' as const, text: message }] };
+        }
+      },
+    );
+  }
+  return names;
+}

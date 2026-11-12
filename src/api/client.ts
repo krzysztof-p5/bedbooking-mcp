@@ -42,6 +42,8 @@ export interface ApiResult {
   messages: string[];
   /** `items` of the envelope, or the whole body when the response is not an envelope. */
   data: unknown;
+  /** Other top-level fields of the envelope, e.g. next_page, max_page and count of paginated lists. */
+  meta: Record<string, unknown>;
 }
 
 export interface ApiClient {
@@ -157,10 +159,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         );
       }
       if (body !== null && typeof body === 'object' && !Array.isArray(body) && 'items' in body) {
-        const envelope = body as { items: unknown; messages?: unknown };
-        return { status: response.status, messages: asMessages(envelope.messages), data: envelope.items };
+        const { items, messages, ...meta } = body as Record<string, unknown>;
+        return { status: response.status, messages: asMessages(messages), data: items, meta };
       }
-      return { status: response.status, messages: [], data: body ?? text };
+      return { status: response.status, messages: [], data: body ?? text, meta: {} };
     },
   };
 }

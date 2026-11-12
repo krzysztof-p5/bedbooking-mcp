@@ -3,8 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-11:** M0 i M1 ukończone, M2 zaimplementowane — do zamknięcia brakuje pierwszego logowania
-na prawdziwym koncie (wykonuje właściciel). Następne jest M3 (narzędzia odczytu). Narzędzia API: 0 / 67.
+**Stan na 2026-11-12:** M0–M2 ukończone. M3 w toku: 11 z 34 narzędzi odczytu działa na prawdziwym koncie
+(rezerwacje, pokoje, kalendarze). Narzędzia API: 11 / 67.
 
 ## M0 — Planowanie
 
@@ -32,20 +32,21 @@ na prawdziwym koncie (wykonuje właściciel). Następne jest M3 (narzędzia odcz
 - [x] CLI `auth login` / `status` / `logout` (#8)
 - [x] `TokenManager`: logowanie, odświeżanie, single-flight, powtórka po 401 (#9)
 - [x] `api-client`: builder ścieżek, kodowanie form/JSON, koperta odpowiedzi, mapowanie błędów, strażnik polityki (#10)
-- [ ] Weryfikacja logowania na prawdziwym koncie — `bedbooking-mcp auth login` uruchamia właściciel
+- [x] Weryfikacja logowania na prawdziwym koncie (2026-11-12, `auth login` wykonane przez właściciela)
 
 ## M3 — Narzędzia odczytu (34)
 
 Kolejność według wartości dla użytkownika:
 
-- [ ] `reservations` (4): lista, szczegóły, wycena, PDF
-- [ ] `rooms` (3): lista, szczegóły, wolne pokoje
-- [ ] `calendars` (4)
+- [x] `reservations` (4): lista, szczegóły, wycena, PDF (#12)
+- [x] `rooms` (3): lista, szczegóły, wolne pokoje (#12)
+- [x] `calendars` (4)
 - [ ] `prices` (4)
 - [ ] `objects` (2), `account` (1)
 - [ ] `dictionaries` (7)
 - [ ] `invoices` (2), `notifications` (2), `templates` (3), `amenities` (2)
-- [ ] Testy live (tylko odczyt) i rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md
+- [ ] Testy live (tylko odczyt) i rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md — 11 gotowych narzędzi
+      sprawdzonych ręcznie przez MCP na koncie właściciela (2026-11-12), pozostałe grupy czekają
 - [ ] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku**
 
 ## M4 — Narzędzia zapisu (28) i destrukcyjne (5)

@@ -167,6 +167,29 @@ describe('responses', () => {
       status: 200,
       messages: ['2 calendars'],
       data: [{ id: 1 }, { id: 2 }],
+      meta: {},
+    });
+  });
+
+  test('keeps the other envelope fields, such as pagination, as meta', async () => {
+    const { client } = setup(
+      [],
+      [
+        json(200, {
+          messages: [],
+          next_page: '/api/v2/x/page/2',
+          prev_page: false,
+          max_page: 7,
+          count: 61,
+          items: [],
+        }),
+      ],
+    );
+    expect((await client.execute(LIST_CALENDARS)).meta).toEqual({
+      next_page: '/api/v2/x/page/2',
+      prev_page: false,
+      max_page: 7,
+      count: 61,
     });
   });
 
@@ -176,6 +199,7 @@ describe('responses', () => {
       status: 200,
       messages: [],
       data: { price: 420, currency: 'PLN' },
+      meta: {},
     });
   });
 

@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { createApiClient } from './api/client.js';
 import { runAuth } from './auth/cli.js';
 import { createKeyringStore, resolveCredentials, type CredentialStore } from './auth/credentials.js';
 import { describeAuthentication } from './auth/status.js';
@@ -106,7 +107,15 @@ export async function run(
   });
   const authentication = () => describeAuthentication({ store: io.store, env, tokenManager });
 
-  const server = createServer({ config, policy, version: readVersion(), authentication });
+  const api = createApiClient({
+    operations: policy.operations,
+    config,
+    tokenManager,
+    fetch: io.fetch,
+    logger,
+  });
+
+  const server = createServer({ config, policy, version: readVersion(), api, logger, authentication });
   await server.connect(io.createTransport());
   logger.info('server started', {
     mode: config.mode,

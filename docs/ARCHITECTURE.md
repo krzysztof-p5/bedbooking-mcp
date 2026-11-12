@@ -71,20 +71,25 @@ handlerów, a testy budowy żądań można prowadzić tabelarycznie.
 
 ## Specyfika API, którą trzeba obsłużyć
 
-Ustalone na podstawie specyfikacji; pozycje oznaczone ⚠ wymagają potwierdzenia na żywym API.
+Ustalone na podstawie specyfikacji i odczytów z żywego API (2026-11-12, tylko struktura odpowiedzi, bez zapisywania
+danych). Pozycje oznaczone ⚠ nadal wymagają potwierdzenia.
 
 | Cecha | Konsekwencja |
 |---|---|
 | Parametry w ścieżce w stylu `/klucz/wartość/` | Własny builder ścieżek z kodowaniem wartości; walidacja typów zapobiega wstrzyknięciu segmentów (`/`, `..`) |
-| Opcjonalne segmenty ścieżki (np. `date_from`, `stage` w liście rezerwacji; `id_room` w cenniku) | Builder usuwa pominięty segment razem z kluczem, a filtry spoza szablonu dopisuje jako `/klucz/wartość`. ⚠ Założenie do potwierdzenia na żywym API |
+| Opcjonalne segmenty ścieżki (np. `date_from`, `stage` w liście rezerwacji; `id_room` w cenniku) | Builder usuwa pominięty segment razem z kluczem, a filtry spoza szablonu dopisuje jako `/klucz/wartość`. Potwierdzone: filtry `date_from`+`date_to`, `id_room`, `stage` działają; samo `date_from` bez `date_to` jest po cichu ignorowane, dlatego narzędzie wymaga obu |
+| Wszystkie wartości w odpowiedziach to napisy (`"id": "12"`, `"capacity": "4"`) | Narzędzia przyjmują liczby, a w wynikach zostawiają napisy z API |
+| Obiekty mają dziesiątki pustych pól | Wyniki są kompaktowane (bez `null`, `""`, pustych tablic) — mniej tokenów dla modelu |
+| Pokój zawiera `ical_token` — klucz do publicznego kanału iCal | Usuwany z każdego wyniku: to poświadczenie, nie dane pokoju |
 | Ciało `application/x-www-form-urlencoded` z tablicami (`days[]`, `rooms[]`, `kidsAge[]`) | Enkoder powtarzający klucz z `[]` |
 | `pricemulti/index` i `pricemulti/batch` przyjmują JSON | Kodowanie wybierane per operacja |
 | Odpowiedzi w kopercie `{ "messages": [...], "items": [...] }` | Jednolite rozpakowanie; `messages` przekazywane modelowi |
 | Kody błędów 401, 403, 412 | 401 → odświeżenie tokenu i jedna powtórka; 403 → brak uprawnień lub funkcji w planie; 412 → błąd walidacji po stronie API |
 | Format błędów (sprawdzone na żywym API, bez konta) | Zły token: 401 i `{"messages":["Unauthorized"],"items":[],"error":"Unauthorized"}`. Złe dane logowania: 400 i `{"error":"invalid_client","error_description":"..."}` |
-| Daty jako znacznik czasu (`start_time`, `modify_date`) lub `YYYY-MM-DD` — zależnie od endpointu | Narzędzia przyjmują daty ISO i konwertują; ⚠ strefa czasowa znaczników |
-| Paginacja w ścieżce (`page_size` maks. 5000, `page`) | Rozsądny domyślny rozmiar strony (np. 50), żeby nie zalewać kontekstu modelu |
-| PDF rezerwacji to odpowiedź binarna | Zwracany jako zasób MCP (`resource` z `mimeType: application/pdf`) |
+| Daty jako znacznik czasu (`start_time`, `modify_date`) lub `YYYY-MM-DD` — zależnie od endpointu | Narzędzia przyjmują daty ISO i konwertują. Potwierdzone: `start_time`/`end_time` to północ UTC; wyniki dostają `start_date`/`end_date` w `YYYY-MM-DD` |
+| Paginacja w ścieżce (`page_size` maks. 5000, `page`) | Domyślnie 50 rezerwacji / 100 pokoi na stronę. Koperta listy ma `next_page`, `max_page`, `count`; narzędzia zwracają je jako `pagination`. API ignoruje `page_size` poniżej 10 |
+| PDF rezerwacji | Wbrew specyfikacji to JSON z polem `pdf` w base64 (nie odpowiedź binarna). Zwracany jako zasób MCP (`resource` z `mimeType: application/pdf`) |
+| Wycena i wolne pokoje bez zdefiniowanego cennika | Wycena: 404 „Price not found for requested params”; wolne pokoje: pusta lista. Opisane w narzędziach, żeby model nie wnioskował „brak wolnych miejsc” |
 | Formularze po kilkadziesiąt pól (rezerwacja 50, obiekt 94) | Schemat z polami wymaganymi + opcjonalnymi; opisy pól ze specyfikacji |
 | Powtórzone `operationId` w specyfikacji | Operacje identyfikujemy kluczem `METODA ścieżka` |
 

@@ -6,14 +6,14 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **67**, wykluczone: **8**
-- Postep implementacji: **0 / 67**
+- Postep implementacji: **11 / 67**
 - Poziomy dostepu: odczyt 34, zapis 28, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
-| `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 0/7 |
-| `calendars` | Kalendarze i oznaczone dni | 4 | 3 | 1 | 0/8 |
-| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 0/7 |
+| `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 4/7 |
+| `calendars` | Kalendarze i oznaczone dni | 4 | 3 | 1 | 4/8 |
+| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 3/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 0/5 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 0/4 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 0/10 |
@@ -27,37 +27,37 @@
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_reservations_get` | odczyt | `GET /api/v2/reservation/index/id_reservation/{id_reservation}` | ⬜ planowane | Get a single reservation |
+| `bedbooking_reservations_get` | odczyt | `GET /api/v2/reservation/index/id_reservation/{id_reservation}` | ✅ gotowe | Get a single reservation |
 | `bedbooking_reservations_update` | zapis | `PUT /api/v2/reservation/index/id_reservation/{id_reservation}` | ⬜ planowane | Aktualizacja czesciowa (mniej pol wymaganych niz wariant POST) |
 | `bedbooking_reservations_delete` | destrukcyjne | `DELETE /api/v2/reservation/index/id_reservation/{id_reservation}` | ⬜ planowane | Delete a single reservation |
 | `bedbooking_reservations_create` | zapis | `POST /api/v2/reservation/index/` | ⬜ planowane | Add a new reservation |
-| `bedbooking_reservations_list` | odczyt | `GET /api/v2/reservation/list/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}` | ⬜ planowane | Get a list reservation |
-| `bedbooking_reservations_quote_price` | odczyt | `GET /api/v2/reservation/price/id_room/{id_room}/date_from/{date_from}/date_to/{date_to}/persons/{persons}/kids/{kids}/kids_age/{kids_age}/service/{service}/service_persons/{service_persons}/` | ⬜ planowane | Get the price for reservation |
-| `bedbooking_reservations_get_pdf` | odczyt | `GET /api/v2/reservation/pdf/id_reservation/{id_reservation}/lang/{lang}` | ⬜ planowane | Odpowiedz binarna - zwracana jako zasob MCP |
+| `bedbooking_reservations_list` | odczyt | `GET /api/v2/reservation/list/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}` | ✅ gotowe | Get a list reservation |
+| `bedbooking_reservations_quote_price` | odczyt | `GET /api/v2/reservation/price/id_room/{id_room}/date_from/{date_from}/date_to/{date_to}/persons/{persons}/kids/{kids}/kids_age/{kids_age}/service/{service}/service_persons/{service_persons}/` | ✅ gotowe | Get the price for reservation |
+| `bedbooking_reservations_get_pdf` | odczyt | `GET /api/v2/reservation/pdf/id_reservation/{id_reservation}/lang/{lang}` | ✅ gotowe | PDF w base64 wewnatrz JSON - zwracany jako zasob MCP |
 
 ## calendars
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_calendars_list` | odczyt | `GET /api/v2/calendar/index` | ⬜ planowane | Get all calendars |
-| `bedbooking_calendars_get` | odczyt | `GET /api/v2/calendar/index/id_calendar/{id_calendar}` | ⬜ planowane | Get a single calendar |
+| `bedbooking_calendars_list` | odczyt | `GET /api/v2/calendar/index` | ✅ gotowe | Get all calendars |
+| `bedbooking_calendars_get` | odczyt | `GET /api/v2/calendar/index/id_calendar/{id_calendar}` | ✅ gotowe | Get a single calendar |
 | `bedbooking_calendars_create` | zapis | `POST /api/v2/calendar/index/` | ⬜ planowane | Add a new calendar |
-| `bedbooking_calendar_days_get` | odczyt | `GET /api/v2/calendar/days/id_calendar/{id_calendar}` | ⬜ planowane | Get marked days for calendar |
+| `bedbooking_calendar_days_get` | odczyt | `GET /api/v2/calendar/days/id_calendar/{id_calendar}` | ✅ gotowe | Get marked days for calendar |
 | `bedbooking_calendar_days_replace` | destrukcyjne | `POST /api/v2/calendar/days/` | ⬜ planowane | Nadpisuje caly zestaw oznaczonych dni |
 | `bedbooking_calendar_days_add` | zapis | `POST /api/v2/calendar/addday/` | ⬜ planowane | Add marked days for calendar |
 | `bedbooking_calendar_days_remove` | zapis | `POST /api/v2/calendar/delday/` | ⬜ planowane | Deleted marked days for calendar |
-| `bedbooking_calendars_has_changes` | odczyt | `GET /api/v2/misc/changeinfo/last_sync_date/{last_sync_date}/id_calendar/{id_calendar}/` | ⬜ planowane | Get information about changes on server |
+| `bedbooking_calendars_has_changes` | odczyt | `GET /api/v2/misc/changeinfo/last_sync_date/{last_sync_date}/id_calendar/{id_calendar}/` | ✅ gotowe | Get information about changes on server |
 
 ## rooms
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_rooms_list` | odczyt | `GET /api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}` | ⬜ planowane | Get all undeleted rooms |
-| `bedbooking_rooms_get` | odczyt | `GET /api/v2/room/index/id_room/{id_room}/id_calendar/{id_calendar}` | ⬜ planowane | Get a single room |
+| `bedbooking_rooms_list` | odczyt | `GET /api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}` | ✅ gotowe | Get all undeleted rooms |
+| `bedbooking_rooms_get` | odczyt | `GET /api/v2/room/index/id_room/{id_room}/id_calendar/{id_calendar}` | ✅ gotowe | Get a single room |
 | `bedbooking_rooms_update` | zapis | `POST /api/v2/room/update/` | ⬜ planowane | Update a room |
 | `bedbooking_rooms_create` | zapis | `POST /api/v2/room/index/` | ⬜ planowane | Add a new room |
 | `bedbooking_rooms_delete` | destrukcyjne | `DELETE /api/v2/room/index/id_room/{id_room}` | ⬜ planowane | Delete a room |
-| `bedbooking_rooms_find_free` | odczyt | `POST /api/v2/room/free` | ⬜ planowane | Odczyt mimo metody POST |
+| `bedbooking_rooms_find_free` | odczyt | `POST /api/v2/room/free` | ✅ gotowe | Odczyt mimo metody POST |
 | `bedbooking_rooms_sort` | zapis | `POST /api/v2/room/sort` | ⬜ planowane | Sort rooms |
 
 ## amenities

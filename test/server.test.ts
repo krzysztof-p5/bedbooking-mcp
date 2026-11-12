@@ -1,98 +1,33 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import type { Credentials, CredentialStore } from '../src/auth/credentials.js';
-import { describeAuthentication } from '../src/auth/status.js';
-import { createTokenManager } from '../src/auth/token-manager.js';
-import { parseConfig } from '../src/config.js';
-import { loadOperationPolicy } from '../src/operation-policy.js';
-import { createServer, SERVER_INFO_TOOL, type ServerInfo } from '../src/server.js';
-import { captureLogger, fakeFetch, json, memoryStore, tokenResponse, type Responder } from './helpers.js';
+import { SERVER_INFO_TOOL } from '../src/server.js';
+import { json, memoryStore, tokenResponse } from './helpers.js';
+import { closeServers, HASH, policy, startServer, storedCredentials, TOKEN } from './harness.js';
 
-const policy = loadOperationPolicy();
-const closers: (() => Promise<void>)[] = [];
-const HASH = '5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8';
-const TOKEN = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-const stored: Credentials = { username: 'owner@example.com', passwordSha1: HASH };
+afterEach(closeServers);
 
-interface Setup {
-  argv?: string[];
-  store?: CredentialStore;
-  env?: Record<string, string>;
-  responders?: Responder[];
-}
-
-/** Starts a real server and a real MCP client joined by an in-memory transport. */
-async function connect({ argv = [], store = memoryStore(), env = {}, responders = [] }: Setup = {}) {
-  const config = parseConfig({
-    argv,
-    env: {},
-    knownGroups: Object.keys(policy.groups),
-    knownTools: policy.operations.map((op) => op.tool),
-  });
-  const http = fakeFetch(...responders);
-  const tokenManager = createTokenManager({
-    getCredentials: () => store.get('default'),
-    fetch: http.fetch,
-    logger: captureLogger().logger,
-  });
-  const server = createServer({
-    config,
-    policy,
-    version: '9.9.9-test',
-    authentication: () => describeAuthentication({ store, env, tokenManager }),
-  });
-  const client = new Client({ name: 'test-client', version: '0.0.0' });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
-  closers.push(() => client.close());
-
-  const info = async () => {
-    const result = await client.callTool({ name: SERVER_INFO_TOOL, arguments: {} });
-    expect(result.isError).toBeFalsy();
-    const content = result.content as { type: string; text: string }[];
-    expect(content).toHaveLength(1);
-    return { parsed: JSON.parse(content[0]!.text) as ServerInfo, text: content[0]!.text };
-  };
-  return { client, info, http, tokenManager };
-}
-
-const serverInfo = async (argv: string[] = []) => (await (await connect({ argv })).info()).parsed;
-
-afterEach(async () => {
-  await Promise.all(closers.splice(0).map((close) => close()));
-});
+const serverInfo = async (argv: string[] = []) => (await (await startServer({ argv })).info()).parsed;
 
 describe('MCP server', () => {
   test('identifies itself to the client', async () => {
-    const { client } = await connect();
+    const { client } = await startServer();
     expect(client.getServerVersion()).toMatchObject({ name: 'bedbooking-mcp', version: '9.9.9-test' });
   });
 
-  test('exposes no write or destructive tool while nothing is implemented, whatever the mode', async () => {
-    for (const argv of [[], ['--mode', 'read-write', '--allow-destructive']]) {
-      const { client } = await connect({ argv });
-      const { tools } = await client.listTools();
-      expect(tools.map((tool) => tool.name)).toEqual([SERVER_INFO_TOOL]);
-    }
-  });
-
-  test('the info tool is annotated as read-only so clients need not ask for confirmation', async () => {
-    const { client } = await connect();
+  test('the info tool is always present and annotated as read-only', async () => {
+    const { client } = await startServer({ argv: ['--groups', 'account'] });
     const { tools } = await client.listTools();
-    expect(tools[0]!.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
-    expect(tools[0]!.description).toMatch(/read-only or read-write/);
+    const info = tools.find((tool) => tool.name === SERVER_INFO_TOOL);
+    expect(info?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    expect(info?.description).toMatch(/read-only or read-write/);
   });
 
-  test('calling an unregistered API tool fails instead of reaching anything', async () => {
-    const { client, http } = await connect({
+  test('calling a tool that is not registered fails without reaching BedBooking', async () => {
+    const { call, http } = await startServer({
       argv: ['--mode', 'read-write', '--allow-destructive'],
-      store: memoryStore(stored),
+      signIn: false,
     });
-    const result = await client
-      .callTool({ name: 'bedbooking_reservations_delete', arguments: { id_reservation: 1 } })
-      .catch((error: unknown) => ({ isError: true, thrown: error }));
-    expect(result.isError).toBe(true);
+    const outcome = await call('bedbooking_reservations_delete', { id_reservation: 1 });
+    expect(outcome.isError).toBe(true);
     expect(http.calls).toHaveLength(0);
   });
 });
@@ -105,10 +40,22 @@ describe('bedbooking_server_info: access', () => {
       mode: 'read-only',
       allowDestructive: false,
       dryRun: false,
-      tools: { available: 0, permittedByPolicy: 34 },
     });
+    expect(info.tools.permittedByPolicy).toBe(34);
     expect(Object.keys(info.groups)).toEqual(Object.keys(policy.groups));
     expect(new Set(Object.values(info.groups))).toEqual(new Set(['read']));
+  });
+
+  test('counts as available exactly the API tools the client can list', async () => {
+    for (const argv of [
+      [],
+      ['--groups', 'rooms'],
+      ['--groups', 'reservations,prices:ro', '--mode', 'read-write'],
+    ]) {
+      const { info, toolNames } = await startServer({ argv });
+      const apiTools = (await toolNames()).filter((name) => name !== SERVER_INFO_TOOL);
+      expect((await info()).parsed.tools.available, argv.join(' ')).toBe(apiTools.length);
+    }
   });
 
   test('reflects mode, group restrictions and dry-run', async () => {
@@ -135,31 +82,29 @@ describe('bedbooking_server_info: access', () => {
 
 describe('bedbooking_server_info: authentication', () => {
   test('tells the user how to sign in when nothing is configured', async () => {
-    const { parsed } = await (await connect()).info();
+    const { parsed } = await (await startServer({ store: memoryStore() })).info();
     expect(parsed.authentication.state).toBe('not-configured');
     expect(parsed.authentication.detail).toMatch(/bedbooking-mcp auth login/);
   });
 
   test('reports configured credentials and their source without contacting BedBooking', async () => {
-    const { info, http } = await connect({ store: memoryStore(stored) });
+    const { info, http } = await startServer({ signIn: false });
     expect((await info()).parsed.authentication).toMatchObject({ state: 'configured', source: 'keychain' });
     expect(http.calls).toHaveLength(0);
   });
 
   test('never reveals the login, the hash or the token', async () => {
-    const { info, tokenManager } = await connect({
-      store: memoryStore(stored),
-      responders: [tokenResponse(TOKEN)],
-    });
+    const { info, tokenManager } = await startServer();
     await tokenManager.getToken();
     const { parsed, text } = await info();
     expect(parsed.authentication.state).toBe('signed-in');
-    for (const secret of [stored.username, 'owner', HASH, TOKEN]) expect(text).not.toContain(secret);
+    for (const secret of [storedCredentials.username, 'owner', HASH, TOKEN])
+      expect(text).not.toContain(secret);
   });
 
   test('reports a rejected sign-in', async () => {
-    const { info, tokenManager } = await connect({
-      store: memoryStore(stored),
+    const { info, tokenManager } = await startServer({
+      signIn: false,
       responders: [json(400, { error: 'invalid_client' })],
     });
     await tokenManager.getToken().catch(() => undefined);
@@ -167,9 +112,22 @@ describe('bedbooking_server_info: authentication', () => {
   });
 
   test('reports broken environment credentials as an error instead of failing the tool', async () => {
-    const { info } = await connect({ env: { BEDBOOKING_USERNAME: 'env@example.com' } });
+    const { info } = await startServer({
+      store: memoryStore(),
+      env: { BEDBOOKING_USERNAME: 'env@example.com' },
+    });
     const { parsed, text } = await info();
     expect(parsed.authentication.state).toBe('error');
     expect(text).not.toContain('env@example.com');
+  });
+
+  test('signing in happens lazily: listing tools and reading the status send nothing', async () => {
+    const { info, toolNames, http } = await startServer({
+      signIn: false,
+      responders: [tokenResponse(TOKEN)],
+    });
+    await toolNames();
+    await info();
+    expect(http.calls).toHaveLength(0);
   });
 });

@@ -83,6 +83,16 @@ export const childrenAges = z
   .default([])
   .describe('Age of each child, at most 4. Empty when there are no children.');
 
+/** Language code: "pl", "en", "de" or a regional variant such as "pt_BR". No default. */
+export const languageCode = z
+  .string()
+  .regex(/^[a-z]{2}(_[A-Z]{2})?$/, 'expected a language code such as "pl", "en" or "pt_BR"');
+
+/** Language of translated names and texts, Polish when omitted. */
+export const dictionaryLang = languageCode
+  .default('pl')
+  .describe('Language of the names: "pl", "en", "de", or a regional variant such as "pt_BR"');
+
 export const page = z.number().int().min(1).default(1).describe('Page number, starting at 1');
 
 // ---- shared output helpers ----

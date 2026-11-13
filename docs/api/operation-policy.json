@@ -14,11 +14,11 @@
     "account": "Dane konta uzytkownika (bez zmiany e-maila i hasla)"
   },
   "operations": {
-    "GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_get", "status": "planned" },
+    "GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_get", "status": "implemented" },
     "POST /api/v2/amentity/index": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_for_object", "status": "planned" },
     "POST /api/v2/amentity/room": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_for_room", "status": "planned" },
     "POST /api/v2/amentity/batch": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_batch", "status": "planned" },
-    "GET /api/v2/amentity/list/": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_list_available", "status": "planned" },
+    "GET /api/v2/amentity/list/": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_list_available", "status": "implemented" },
 
     "GET /api/v2/calendar/index": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_list", "status": "implemented" },
     "GET /api/v2/calendar/index/id_calendar/{id_calendar}": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_get", "status": "implemented" },
@@ -29,9 +29,9 @@
     "POST /api/v2/calendar/delday/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendar_days_remove", "status": "planned" },
     "GET /api/v2/misc/changeinfo/last_sync_date/{last_sync_date}/id_calendar/{id_calendar}/": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_has_changes", "status": "implemented" },
 
-    "GET /api/v2/invoice/index/id_reservation/{id_reservation}": { "group": "invoices", "access": "read", "tool": "bedbooking_invoices_get", "status": "planned" },
+    "GET /api/v2/invoice/index/id_reservation/{id_reservation}": { "group": "invoices", "access": "read", "tool": "bedbooking_invoices_get", "status": "implemented" },
     "POST /api/v2/invoice/index/id_reservation/{id_reservation}": { "group": "invoices", "access": "write", "tool": "bedbooking_invoices_create", "status": "planned" },
-    "GET /api/v2/invoice/rates": { "group": "invoices", "access": "read", "tool": "bedbooking_invoices_list_rates", "status": "planned" },
+    "GET /api/v2/invoice/rates": { "group": "invoices", "access": "read", "tool": "bedbooking_invoices_list_rates", "status": "implemented" },
 
     "GET /api/v2/misc/currency/": { "group": "dictionaries", "access": "read", "tool": "bedbooking_dict_currencies", "status": "implemented" },
     "GET /api/v2/misc/country/lang/{lang}": { "group": "dictionaries", "access": "read", "tool": "bedbooking_dict_countries", "status": "implemented" },
@@ -47,8 +47,8 @@
 
     "GET /api/v2/misc/info/icalendar_notification_status/{icalendar_notification_status}/booking_notification_status/{booking_notification_status}/icalendar_notification_id_row/{icalendar_notification_id_row}/booking_notification_id_row/{booking_notification_id_row}/": { "access": "excluded", "reason": "Endpoint techniczny aplikacji Android, bez wartosci dla asystenta" },
 
-    "GET /api/v2/misc/numberofnotifications/": { "group": "notifications", "access": "read", "tool": "bedbooking_notifications_count", "status": "planned" },
-    "POST /api/v2/notification/index/lang/{lang}/page/{page}/modify_date/{modify_date}": { "group": "notifications", "access": "read", "tool": "bedbooking_notifications_list", "status": "planned", "note": "Odczyt mimo metody POST" },
+    "GET /api/v2/misc/numberofnotifications/": { "group": "notifications", "access": "read", "tool": "bedbooking_notifications_count", "status": "implemented" },
+    "POST /api/v2/notification/index/lang/{lang}/page/{page}/modify_date/{modify_date}": { "group": "notifications", "access": "read", "tool": "bedbooking_notifications_list", "status": "implemented", "note": "Odczyt mimo metody POST" },
     "POST /api/v2/notification/read/": { "group": "notifications", "access": "write", "tool": "bedbooking_notifications_mark_read", "status": "planned" },
     "POST /api/v2/notification/seen/": { "group": "notifications", "access": "write", "tool": "bedbooking_notifications_mark_seen", "status": "planned" },
     "POST /api/v2/notification/delete/": { "group": "notifications", "access": "destructive", "tool": "bedbooking_notifications_delete", "status": "planned" },
@@ -88,9 +88,9 @@
     "POST /api/v2/room/sort": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_sort", "status": "planned" },
     "DELETE /api/v2/room/index/id_room/{id_room}": { "group": "rooms", "access": "destructive", "tool": "bedbooking_rooms_delete", "status": "planned" },
 
-    "GET /api/v2/misc/templates/": { "group": "templates", "access": "read", "tool": "bedbooking_templates_list", "status": "planned" },
-    "GET /api/v2/template/index/id/{id}": { "group": "templates", "access": "read", "tool": "bedbooking_templates_get", "status": "planned" },
-    "GET /api/v2/template/default/lang/{lang}": { "group": "templates", "access": "read", "tool": "bedbooking_templates_get_default", "status": "planned" },
+    "GET /api/v2/misc/templates/": { "group": "templates", "access": "read", "tool": "bedbooking_templates_list", "status": "implemented" },
+    "GET /api/v2/template/index/id/{id}": { "group": "templates", "access": "read", "tool": "bedbooking_templates_get", "status": "implemented" },
+    "GET /api/v2/template/default/lang/{lang}": { "group": "templates", "access": "read", "tool": "bedbooking_templates_get_default", "status": "implemented" },
     "POST /api/v2/template/index/": { "group": "templates", "access": "write", "tool": "bedbooking_templates_update", "status": "planned" },
     "POST /api/v2/template/reset": { "group": "templates", "access": "destructive", "tool": "bedbooking_templates_reset", "status": "planned", "note": "Przywraca wszystkie szablony do domyslnych" },
 

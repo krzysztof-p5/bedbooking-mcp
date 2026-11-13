@@ -1,12 +1,13 @@
 import { z } from 'zod';
-import { asArray, asRecord, compact, defineTool, isoDateTime, toUnixSeconds } from './types.js';
-
-/** Translation language of a dictionary: "pl", "en", "de" or a regional variant such as "pt_BR". */
-export const dictionaryLang = z
-  .string()
-  .regex(/^[a-z]{2}(_[A-Z]{2})?$/, 'expected a language code such as "pl", "en" or "pt_BR"')
-  .default('pl')
-  .describe('Language of the names: "pl", "en", "de", or a regional variant such as "pt_BR"');
+import {
+  asArray,
+  asRecord,
+  compact,
+  defineTool,
+  dictionaryLang,
+  isoDateTime,
+  toUnixSeconds,
+} from './types.js';
 
 const includeDeleted = z
   .boolean()

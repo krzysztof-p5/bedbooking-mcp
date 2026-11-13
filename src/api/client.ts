@@ -30,6 +30,8 @@ export interface ApiRequest {
   requiredPathParams?: readonly string[];
   /** Filters appended to the path as "/key/value" pairs. */
   extraPathParams?: PathParams;
+  /** Query string parameters; missing values are left out. */
+  query?: PathParams;
   /** Sent as application/x-www-form-urlencoded. */
   form?: FormBody;
   /** Sent as application/json. Mutually exclusive with `form`. */
@@ -68,8 +70,11 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** String messages of an envelope; blank ones (the API sends [""] for "nothing to say") are dropped. */
 const asMessages = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : [];
 
 function errorMessages(body: unknown, fallbackText: string): string[] {
   if (body !== null && typeof body === 'object') {
@@ -127,10 +132,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (request.form !== undefined && request.json !== undefined) {
         throw new TypeError('a request cannot have both a form and a JSON body');
       }
-      const path = buildPath(operation.path, request.pathParams, {
-        required: request.requiredPathParams,
-        extra: request.extraPathParams,
-      });
+      const query = request.query === undefined ? '' : encodeForm(request.query);
+      const path =
+        buildPath(operation.path, request.pathParams, {
+          required: request.requiredPathParams,
+          extra: request.extraPathParams,
+        }) + (query === '' ? '' : `?${query}`);
 
       const startedAt = Date.now();
       let token = await tokenManager.getToken();

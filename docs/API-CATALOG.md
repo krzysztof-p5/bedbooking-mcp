@@ -6,7 +6,7 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **67**, wykluczone: **8**
-- Postep implementacji: **25 / 67**
+- Postep implementacji: **34 / 67**
 - Poziomy dostepu: odczyt 34, zapis 28, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
@@ -14,12 +14,12 @@
 | `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 4/7 |
 | `calendars` | Kalendarze i oznaczone dni | 4 | 3 | 1 | 4/8 |
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 3/7 |
-| `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 0/5 |
+| `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 2/5 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 2/4 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 4/10 |
-| `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 0/3 |
-| `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 0/5 |
-| `templates` | Szablony e-mail/SMS | 3 | 1 | 1 | 0/5 |
+| `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 2/3 |
+| `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 2/5 |
+| `templates` | Szablony e-mail/SMS | 3 | 1 | 1 | 3/5 |
 | `dictionaries` | Slowniki: waluty, kraje, typy obiektow/pokoi, uslugi, zrodla rezerwacji, formy platnosci | 7 | 4 | 0 | 7/11 |
 | `account` | Dane konta uzytkownika (bez zmiany e-maila i hasla) | 1 | 1 | 0 | 1/2 |
 
@@ -64,11 +64,11 @@
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_amenities_get` | odczyt | `GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}` | ⬜ planowane | Get list of amentities for object/room |
+| `bedbooking_amenities_get` | odczyt | `GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}` | ✅ gotowe | Get list of amentities for object/room |
 | `bedbooking_amenities_set_for_object` | zapis | `POST /api/v2/amentity/index` | ⬜ planowane | Post list of amentities for object/room |
 | `bedbooking_amenities_set_for_room` | zapis | `POST /api/v2/amentity/room` | ⬜ planowane | Post list of amentities for object/room |
 | `bedbooking_amenities_set_batch` | zapis | `POST /api/v2/amentity/batch` | ⬜ planowane | Post list of amentities for object/room |
-| `bedbooking_amenities_list_available` | odczyt | `GET /api/v2/amentity/list/` | ⬜ planowane | Get list of amentities |
+| `bedbooking_amenities_list_available` | odczyt | `GET /api/v2/amentity/list/` | ✅ gotowe | Get list of amentities |
 
 ## objects
 
@@ -98,16 +98,16 @@
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_invoices_get` | odczyt | `GET /api/v2/invoice/index/id_reservation/{id_reservation}` | ⬜ planowane | Get a single invoice from reservation |
+| `bedbooking_invoices_get` | odczyt | `GET /api/v2/invoice/index/id_reservation/{id_reservation}` | ✅ gotowe | Get a single invoice from reservation |
 | `bedbooking_invoices_create` | zapis | `POST /api/v2/invoice/index/id_reservation/{id_reservation}` | ⬜ planowane | Add a single invoice to reservation |
-| `bedbooking_invoices_list_rates` | odczyt | `GET /api/v2/invoice/rates` | ⬜ planowane | Get rates |
+| `bedbooking_invoices_list_rates` | odczyt | `GET /api/v2/invoice/rates` | ✅ gotowe | Get rates |
 
 ## notifications
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_notifications_count` | odczyt | `GET /api/v2/misc/numberofnotifications/` | ⬜ planowane | Get numbers of booking.com and icalendar notifications |
-| `bedbooking_notifications_list` | odczyt | `POST /api/v2/notification/index/lang/{lang}/page/{page}/modify_date/{modify_date}` | ⬜ planowane | Odczyt mimo metody POST |
+| `bedbooking_notifications_count` | odczyt | `GET /api/v2/misc/numberofnotifications/` | ✅ gotowe | Get numbers of booking.com and icalendar notifications |
+| `bedbooking_notifications_list` | odczyt | `POST /api/v2/notification/index/lang/{lang}/page/{page}/modify_date/{modify_date}` | ✅ gotowe | Odczyt mimo metody POST |
 | `bedbooking_notifications_mark_read` | zapis | `POST /api/v2/notification/read/` | ⬜ planowane | Read notifications |
 | `bedbooking_notifications_delete` | destrukcyjne | `POST /api/v2/notification/delete/` | ⬜ planowane | Delete notifications |
 | `bedbooking_notifications_mark_seen` | zapis | `POST /api/v2/notification/seen/` | ⬜ planowane | Seen notifications |
@@ -116,10 +116,10 @@
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_templates_list` | odczyt | `GET /api/v2/misc/templates/` | ⬜ planowane | Get templates email/sms |
-| `bedbooking_templates_get` | odczyt | `GET /api/v2/template/index/id/{id}` | ⬜ planowane | get template |
+| `bedbooking_templates_list` | odczyt | `GET /api/v2/misc/templates/` | ✅ gotowe | Get templates email/sms |
+| `bedbooking_templates_get` | odczyt | `GET /api/v2/template/index/id/{id}` | ✅ gotowe | get template |
 | `bedbooking_templates_update` | zapis | `POST /api/v2/template/index/` | ⬜ planowane | update template |
-| `bedbooking_templates_get_default` | odczyt | `GET /api/v2/template/default/lang/{lang}` | ⬜ planowane | get template |
+| `bedbooking_templates_get_default` | odczyt | `GET /api/v2/template/default/lang/{lang}` | ✅ gotowe | get template |
 | `bedbooking_templates_reset` | destrukcyjne | `POST /api/v2/template/reset` | ⬜ planowane | Przywraca wszystkie szablony do domyslnych |
 
 ## dictionaries

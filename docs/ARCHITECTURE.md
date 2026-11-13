@@ -195,6 +195,11 @@ danych). Pozycje oznaczone ⚠ nadal wymagają potwierdzenia.
 , domyślnie `pl` |
 | Źródła rezerwacji, typy płatności i usługi dodatkowe mają flagę `deleted`; usunięte pozycje API zwraca nadal (na koncie właściciela 8 z 18 źródeł) | Domyślnie ukrywane, `include_deleted: true` je pokazuje |
 | Rekord użytkownika zawiera dane marketingowe (`utm_*`, `initial_referrer`), zgody cookies i flagi interfejsu | `bedbooking_account_get` zwraca tylko pola identyfikujące konto; czasy jako ISO UTC |
+| Koperta bywa `{"messages":[""]}` — pusty komunikat | Klient odrzuca puste komunikaty, żeby nie opakowywały wyniku |
+| Lista szablonów (`misc/templates`) zwraca szablony domyślne, dopóki właściciel ich nie zmieni; ich ID daje 404 w `template/index/id` | Opisane w obu narzędziach; lista zawiera pełną treść. Lista przyjmuje `lang` w zapytaniu (`?lang=`) — klient obsługuje parametry zapytania |
+| ⚠ Faktura ma pole `link` do dokumentu; nie sprawdzono, czy otwiera fakturę bez logowania (wśród najnowszych rezerwacji właściciela nie ma faktur) | `link` usuwany z wyniku do czasu weryfikacji, jak `ical_token` |
+| ⚠ Udogodnienia: `amentity/list` i `amentity/index` zwracają na koncie właściciela puste listy | Kształt elementów niepotwierdzony; wyniki tylko kompaktowane |
+| Powiadomienia (`POST notification/index/...`) to odczyt; elementy mają zagnieżdżone `data` z tytułem, komunikatem i czasem jako znacznik Unix | Zwracane z paginacją, bez przekształceń |
 | Formularze po kilkadziesiąt pól (rezerwacja 50, obiekt 94) | Schemat z polami wymaganymi + opcjonalnymi; opisy pól ze specyfikacji |
 | Powtórzone `operationId` w specyfikacji | Operacje identyfikujemy kluczem `METODA ścieżka` |
 

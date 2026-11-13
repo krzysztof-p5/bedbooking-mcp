@@ -140,6 +140,23 @@ describe('requests', () => {
     expect(JSON.parse(call!.body!)).toEqual(payload);
   });
 
+  test('query parameters are URL-encoded and missing ones are left out', async () => {
+    const { client, apiCalls } = setup([], [json(200, { items: [] }), json(200, { items: [] })]);
+    await client.execute('GET /api/v2/misc/templates/', {
+      query: { lang: 'pt_BR', x: 'a&b=c', none: undefined },
+    });
+    await client.execute('GET /api/v2/misc/templates/', { query: { none: undefined } });
+    expect(apiCalls().map((call) => call.url)).toEqual([
+      'https://api.bed-booking.com/api/v2/misc/templates/?lang=pt_BR&x=a%26b%3Dc',
+      'https://api.bed-booking.com/api/v2/misc/templates/',
+    ]);
+  });
+
+  test('blank envelope messages are dropped, real ones kept', async () => {
+    const { client } = setup([], [json(200, { messages: ['', '  ', 'Invoice rates', 7], items: [] })]);
+    expect((await client.execute(LIST_CALENDARS)).messages).toEqual(['Invoice rates']);
+  });
+
   test('a path value that would change the endpoint is rejected before any request', async () => {
     const { http, client } = setup(FULL_ACCESS, [], { signIn: false });
     await expect(

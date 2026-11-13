@@ -46,9 +46,10 @@ Kolejność według wartości dla użytkownika:
 - [x] `account` (1) — tylko pola identyfikujące konto
 - [x] `dictionaries` (7) — usunięte pozycje domyślnie ukryte
 - [x] `invoices` (2), `notifications` (2), `templates` (3), `amenities` (2) — link faktury ukryty do weryfikacji
-- [ ] Testy live (tylko odczyt) i rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md — wszystkie 34 narzędzia
-      uruchomione ręcznie przez MCP na koncie właściciela (2026-11-12/13). Zostało: zautomatyzowane testy live
-      (tylko odczyt) oraz pozycje ⚠ (link faktury, kształt udogodnień, tablica pokoi w macierzy cen)
+- [x] Testy live (tylko odczyt): `npm run test:live` — 27 testów obejmujących wszystkie 34 narzędzia, przechodzą
+      na koncie właściciela (2026-11-13)
+- [ ] Rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md: link faktury, kształt udogodnień, tablica pokoi
+      w macierzy cen
 - [ ] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku**
 
 ## M4 — Narzędzia zapisu (28) i destrukcyjne (5)
@@ -76,8 +77,8 @@ Kolejność według wartości dla użytkownika:
 | # | Pytanie | Kiedy rozstrzygnąć |
 |---|---|---|
 | 1 | ~~Czy dostępne jest konto testowe?~~ **Rozstrzygnięte 2026-11-11: nie.** API działa tylko dla kont premium; jedyne dostępne konto to produkcyjne konto właściciela z rzeczywistymi danymi. Skutki: TESTING.md, sekcja „Praca na koncie produkcyjnym". | — |
-| 2 | Jak API traktuje pominięte opcjonalne segmenty ścieżki? | M3 |
-| 3 | W jakiej strefie czasowej są znaczniki `start_time` / `end_time` / `modify_date`? | M3 |
+| 2 | ~~Jak API traktuje pominięte opcjonalne segmenty ścieżki?~~ **Rozstrzygnięte 2026-11-12:** pominięty segment usuwamy razem z kluczem; filtry działają (ARCHITECTURE.md). | — |
+| 3 | ~~W jakiej strefie czasowej są znaczniki `start_time` / `end_time` / `modify_date`?~~ **Rozstrzygnięte 2026-11-12:** daty rezerwacji to północ UTC (ARCHITECTURE.md). | — |
 | 4 | Który wariant edycji rezerwacji zostaje: `PUT reservation/index` czy `POST reservation/update`? | M4 |
 | 5 | Czy API ma limity żądań? Specyfikacja ich nie opisuje. | M2 |
 | 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. Na planie właściciela odczyty `pricemulti` działają (2026-11-12). | M3 |

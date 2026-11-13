@@ -12,7 +12,7 @@ ani testów powtarzających implementację.
 | Jednostkowe | Konfiguracja, algorytm polityki, budowa ścieżek i ciał żądań, redakcja logów, TokenManager | Czyste funkcje, bez sieci |
 | Kontraktowe | Żądanie zbudowane przez każde narzędzie zgadza się ze specyfikacją: metoda, ścieżka, nazwy i położenie parametrów, pola wymagane | Tabelarycznie, na podstawie `swagger.json` |
 | Integracyjne MCP | Prawdziwy serwer i klient MCP połączone w pamięci, API zastąpione atrapą HTTP | `InMemoryTransport` z SDK + atrapa `fetch` |
-| Live (opcjonalne) | Zgodność z prawdziwym API | Tylko odczyt, tylko lokalnie, włączane zmienną `BEDBOOKING_LIVE_TESTS=1`; zasady niżej, w sekcji „Praca na koncie produkcyjnym" |
+| Live (opcjonalne) | Zgodność z prawdziwym API | Tylko odczyt, tylko lokalnie: `npm run test:live` (`test/live/`); zasady niżej, w sekcji „Praca na koncie produkcyjnym" |
 
 ## Co musi być pokryte
 
@@ -64,8 +64,16 @@ jest ograniczony:
 
 **Odczyt (testy live, M3)**
 
-- Uruchamiane wyłącznie ręcznie, lokalnie, w trybie `read-only` — strażnik polityki uniemożliwia zapis
-  nawet przy błędzie w teście.
+- Uruchamiane wyłącznie ręcznie, lokalnie: `npm run test:live` po `bedbooking-mcp auth login`. Pliki
+  `test/live/*.live.ts` zbiera tylko `vitest.live.config.ts` (ustawia `BEDBOOKING_LIVE_TESTS=1`, bez którego
+  testy się pomijają), więc `npm test` i CI ich nie uruchamiają.
+- Dwie niezależne bariery przed zapisem: serwer działa w trybie `read-only` (strażnik polityki), a `fetch` jest
+  owinięty przez `readOnlyFetch`, który przepuszcza tylko logowanie i żądania jednoznacznie pasujące do operacji
+  `read` z polityki — wszystko inne odrzuca, zanim opuści proces. Strażnik ma własne testy w `npm test`
+  (m.in. odrzucenie każdej operacji zapisu z polityki).
+- Asercje porównują kształt (`test/live/shape.ts`): komunikat błędu podaje ścieżkę i typy, nigdy wartości.
+- Ostatni test sprawdza, że wywołano każde zaimplementowane narzędzie odczytu — nowe narzędzie bez testu live
+  go nie przejdzie.
 - Sprawdzają kształt odpowiedzi (pola, typy), nie konkretne wartości.
 - Odpowiedzi z prawdziwego konta **nie trafiają do repozytorium** — ani jako fixtures, ani w logach, ani
   w opisach zgłoszeń. Dane do testów piszemy ręcznie na wzór struktury.

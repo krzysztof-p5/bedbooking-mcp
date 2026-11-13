@@ -683,6 +683,24 @@ describe('results', () => {
     expect(outcome.json).toEqual({ rooms: [{ id_room: '7', prices: { bedbooking: [period] } }] });
   });
 
+  test('a room without prices in the period keeps an empty prices object', async () => {
+    const { call } = await startServer({
+      responders: [ok([{ id_room: '8', prices: { bedbooking: [], booking: [] } }, { id_room: '9' }])],
+    });
+    const outcome = await call('bedbooking_prices_get_matrix', {
+      id_object: 3,
+      id_calendar: 12,
+      date_from: '2027-07-01',
+      date_to: '2027-07-14',
+    });
+    expect(outcome.json).toEqual({
+      rooms: [
+        { id_room: '8', prices: {} },
+        { id_room: '9', prices: {} },
+      ],
+    });
+  });
+
   test('price settings come back as one object, not a one-element list', async () => {
     const { call } = await startServer({
       responders: [

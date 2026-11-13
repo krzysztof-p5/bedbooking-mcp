@@ -34,6 +34,7 @@ Wymagany Node.js 22.12+.
 ```sh
 npm install
 npm test               # testy
+npm run test:live      # testy na żywym API, tylko odczyt (po `auth login`; nie w CI) — docs/TESTING.md
 npm run check          # lint, formatowanie, typy, testy, katalog, build — to samo co CI
 npm run build          # kompilacja do dist/
 node dist/cli.js --help

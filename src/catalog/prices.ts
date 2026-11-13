@@ -1,5 +1,6 @@
 import {
   asArray,
+  asRecord,
   calendarId,
   compact,
   defineTool,
@@ -16,6 +17,16 @@ const PLAN_NOTE =
 
 /** Longest period the matrix tool asks for at once (one year). */
 export const MAX_MATRIX_DAYS = 366;
+
+/**
+ * One room of the price matrix. A room without prices in the period keeps an
+ * empty "prices" object, so the model sees "no price list" instead of a room
+ * whose prices are simply absent.
+ */
+export function presentMatrixRoom(raw: unknown): unknown {
+  const room = asRecord(withoutSecrets(raw));
+  return { ...asRecord(compact(room)), prices: compact(asRecord(room.prices)) };
+}
 
 const daysBetween = (from: string, to: string) =>
   (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
@@ -53,6 +64,7 @@ export const priceTools = [
       'Returns the price periods that overlap the given dates, per room and per sales channel ' +
       '(bedbooking = own price list, booking = Booking.com rate plans, airbnb). ' +
       'Each period has price_day_from, price_day_to and "standard": the nightly price keyed by the number of guests. ' +
+      'An empty "prices" means the room has no price list for those dates. ' +
       'Restrictions (minimum stay etc.) are not here — see bedbooking_prices_get_settings. ' +
       `For the total of a specific stay use bedbooking_reservations_quote_price. ` +
       `Periods are limited to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
@@ -79,7 +91,7 @@ export const priceTools = [
         requiredPathParams: ['id_object', 'id_calendar', 'start', 'end'],
       };
     },
-    output: (result) => ({ rooms: compact(withoutSecrets(asArray(result.data))) }),
+    output: (result) => ({ rooms: asArray(result.data).map(presentMatrixRoom) }),
   }),
 
   defineTool({

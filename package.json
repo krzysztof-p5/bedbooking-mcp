@@ -21,6 +21,7 @@
     "format": "prettier --write src test scripts \"*.{js,ts,json}\"",
     "format:check": "prettier --check src test scripts \"*.{js,ts,json}\"",
     "test": "node scripts/run-vitest.mjs run",
+    "test:live": "node scripts/run-vitest.mjs run --config vitest.live.config.ts",
     "catalog": "node scripts/api-catalog.mjs",
     "catalog:check": "node scripts/api-catalog.mjs --check",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run catalog:check && npm run build"

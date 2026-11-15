@@ -3,8 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-12:** M0–M2 ukończone. M3 prawie gotowe: wszystkie 34 narzędzia odczytu zaimplementowane i uruchomione na
-prawdziwym koncie; `invoices_get` i `amenities` czekają na dane, którymi da się je potwierdzić. Narzędzia API: 34 / 67.
+**Stan na 2026-11-15:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
+działające na prawdziwym koncie. Następny etap: M4 (narzędzia zapisu, najpierw tryb „na sucho"). Narzędzia API: 34 / 67.
 
 ## M0 — Planowanie
 
@@ -50,7 +50,7 @@ Kolejność według wartości dla użytkownika:
       na koncie właściciela (2026-11-13)
 - [x] Rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md (2026-11-15): link faktury to poświadczenie (ukryty na stałe),
       udogodnienia czytane poprawnie (błąd: `items` jako obiekt), kilka pokoi w macierzy cen przez `?id_room[]=`
-- [ ] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku**
+- [x] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku** (2026-11-15, tag `v0.1.0`, [CHANGELOG](../CHANGELOG.md))
 
 ## M4 — Narzędzia zapisu (28) i destrukcyjne (5)
 
@@ -66,7 +66,7 @@ Kolejność według wartości dla użytkownika:
 
 ## M5 — Utwardzenie i dystrybucja
 
-- [ ] Instrukcje instalacji: Claude Desktop, Claude Code
+- [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia po decyzji o npm / `.mcpb`)
 - [ ] Przegląd bezpieczeństwa całości (`/security-review`)
 - [ ] Decyzja: publikacja npm / paczka `.mcpb`
 - [ ] Ograniczenie do wybranych kalendarzy (`BEDBOOKING_CALENDARS`)
@@ -99,3 +99,5 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-11 | Adres API jest stałą w kodzie; nie ma opcji jego nadpisania (testy wstrzykują `fetch`) |
 | 2026-11-11 | Odrzucone poświadczenia nie są wysyłane ponownie, dopóki się nie zmienią — ochrona przed blokadą konta |
 | 2026-11-11 | Brak konta testowego: żadnych automatycznych zapisów na żywym API; tryb „na sucho" wchodzi do v1; zapisy weryfikowane ręcznie, pojedynczo, za zgodą właściciela |
+| 2026-11-15 | Wydanie 0.1.0 instalowane z lokalnej kopii repozytorium (`node dist/cli.js`); publikacja npm / `.mcpb` pozostaje decyzją M5 |
+| 2026-11-15 | Link faktury z API traktujemy jako poświadczenie (logowanie do systemu fakturowego bez hasła) i nigdy go nie zwracamy |

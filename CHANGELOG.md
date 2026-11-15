@@ -1,0 +1,35 @@
+# Zmiany
+
+Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje według
+[Semantic Versioning](https://semver.org/lang/pl/).
+
+## [0.1.0] — 2026-11-15
+
+Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku. Instalacja: [docs/INSTALL.md](docs/INSTALL.md).
+
+### Dodane
+
+- Serwer MCP na stdio z narzędziem `bedbooking_server_info` (wersja, tryb, grupy, stan logowania).
+- Logowanie: `auth login` / `status` / `logout`; login i skrót hasła w systemowym magazynie poświadczeń,
+  token odświeżany automatycznie, odrzucone poświadczenia nie są wysyłane ponownie.
+- Kontrola dostępu: tryb `read-only` (domyślny), ograniczanie do grup (`--groups`) i wyłączanie narzędzi
+  (`--deny-tools`); polityka sprawdzana przy rejestracji narzędzi i przed każdym żądaniem.
+- 34 narzędzia odczytu:
+  - rezerwacje (4): lista z filtrami, szczegóły, wycena pobytu, potwierdzenie PDF;
+  - pokoje (3): lista, szczegóły, wyszukiwanie wolnych pokoi;
+  - kalendarze (4): lista, szczegóły, dni oznaczone, sprawdzenie zmian;
+  - cenniki (4): pokoje z ustawieniami cen, macierz cen (okresy per pokój i kanał, także dla wybranych pokoi),
+    ustawienia cennika;
+  - obiekty (2), konto (1), słowniki (7: waluty, kraje, typy obiektów i pokoi, usługi dodatkowe, źródła
+    rezerwacji, typy płatności);
+  - faktury (2), powiadomienia (2), szablony wiadomości (3), udogodnienia (2).
+- Testy na żywym API tylko do odczytu (`npm run test:live`) z blokadą wszystkich żądań innych niż odczyt.
+
+### Bezpieczeństwo
+
+- Z wyników usuwane są poświadczenia zawarte w danych API: `ical_token` pokoju, klucze PayU obiektu,
+  link faktury (loguje do systemu fakturowego bez hasła) oraz pola wyglądające na sekrety w ustawieniach integracji.
+- Narzędzia zwracające tekst wpisany przez gości lub właściciela ostrzegają model, by traktował go jako dane.
+- Logi na stderr z redakcją sekretów; treści żądań i odpowiedzi nie są logowane.
+
+[0.1.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.1.0

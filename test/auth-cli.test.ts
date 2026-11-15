@@ -16,6 +16,7 @@ function harness(
     secret?: string;
     stdin?: string;
     env?: Record<string, string>;
+    fileEnv?: Record<string, string>;
   } = {},
 ) {
   const out: string[] = [];
@@ -28,6 +29,7 @@ function harness(
     out: (text) => void out.push(text),
     err: (text) => void err.push(text),
     env: options.env ?? {},
+    fileEnv: options.fileEnv,
     store,
     fetch: http.fetch,
     prompt: async (question) => {
@@ -45,6 +47,22 @@ function harness(
 }
 
 describe('auth login', () => {
+  test('without a usable credential store it fails before asking for the password or contacting BedBooking', async () => {
+    const h = harness({ answers: ['owner@example.com'], secret: PASSWORD });
+    h.io.store = {
+      ...h.io.store,
+      probe: () => {
+        throw new CredentialError(
+          'the system credential store is unavailable: no Secret Service; use an env file',
+        );
+      },
+    };
+    expect(await runAuth(['login'], h.io)).toBe(1);
+    expect(h.err.join('')).toMatch(/no Secret Service; use an env file/);
+    expect(h.questions).toEqual([]);
+    expect(h.http.calls).toHaveLength(0);
+  });
+
   test('verifies with BedBooking, then stores the login and the password hash only', async () => {
     const h = harness({
       responders: [tokenResponse(TOKEN)],
@@ -149,6 +167,15 @@ describe('auth status', () => {
     expect(h.everything()).not.toContain(PASSWORD);
   });
 
+  test('names the env file as the source when that is where credentials come from', async () => {
+    const h = harness({
+      fileEnv: { BEDBOOKING_USERNAME: 'file@example.com', BEDBOOKING_PASSWORD_SHA1: PASSWORD_SHA1 },
+    });
+    expect(await runAuth(['status'], h.io)).toBe(0);
+    expect(h.out.join('')).toBe('Configured for fi***@example.com (source: env file).\n');
+    expect(h.everything()).not.toContain(PASSWORD_SHA1);
+  });
+
   test('a credential problem is an error message, not a crash', async () => {
     const h = harness({ env: { BEDBOOKING_USERNAME: 'env@example.com' } });
     expect(await runAuth(['status'], h.io)).toBe(1);
@@ -168,6 +195,15 @@ describe('auth logout', () => {
     const h = harness({ env: { BEDBOOKING_USERNAME: 'env@example.com', BEDBOOKING_PASSWORD: 'x' } });
     expect(await runAuth(['logout'], h.io)).toBe(0);
     expect(h.out.join('')).toMatch(/No credentials were stored[\s\S]*BEDBOOKING_USERNAME is still set/);
+  });
+
+  test('warns that credentials in the env file remain in use', async () => {
+    const h = harness({
+      initial: existing,
+      fileEnv: { BEDBOOKING_USERNAME: 'file@example.com', BEDBOOKING_PASSWORD_SHA1: PASSWORD_SHA1 },
+    });
+    expect(await runAuth(['logout'], h.io)).toBe(0);
+    expect(h.out.join('')).toMatch(/removed[\s\S]*still set in the env file/);
   });
 
   test('a failing credential store is reported cleanly', async () => {

@@ -15,6 +15,8 @@ export interface AuthCliIo {
   out: (text: string) => void;
   err: (text: string) => void;
   env: Readonly<Record<string, string | undefined>>;
+  /** Values read from the env file, if any. */
+  fileEnv?: Readonly<Record<string, string>>;
   store: CredentialStore;
   fetch: typeof fetch;
   /** Asks a question on the terminal and returns the visible answer. */
@@ -49,6 +51,9 @@ async function login(args: readonly string[], io: AuthCliIo): Promise<number> {
     return 2;
   }
 
+  // Fail before asking for anything when there is nowhere to save the result.
+  io.store.probe?.();
+
   const username = (flags.username ?? (await io.prompt('BedBooking login (e-mail): '))).trim();
   if (username === '') {
     io.err('bedbooking-mcp: the login is empty.\n');
@@ -82,13 +87,17 @@ async function login(args: readonly string[], io: AuthCliIo): Promise<number> {
 }
 
 function status(io: AuthCliIo): number {
-  const { resolved, warnings } = resolveCredentials({ store: io.store, env: io.env });
+  const { resolved, warnings } = resolveCredentials({ store: io.store, env: io.env, fileEnv: io.fileEnv });
   for (const warning of warnings) io.err(`warning: ${warning}\n`);
   if (resolved === null) {
     io.out('Not configured. Run "bedbooking-mcp auth login".\n');
     return 1;
   }
-  const where = resolved.source === 'keychain' ? 'system credential store' : 'environment variables';
+  const where = {
+    keychain: 'system credential store',
+    environment: 'environment variables',
+    'env-file': 'env file',
+  }[resolved.source];
   io.out(`Configured for ${maskUsername(resolved.credentials.username)} (source: ${where}).\n`);
   return 0;
 }
@@ -102,6 +111,8 @@ function logout(io: AuthCliIo): number {
   );
   if (io.env.BEDBOOKING_USERNAME) {
     io.out('Note: BEDBOOKING_USERNAME is still set in the environment and will be used.\n');
+  } else if (io.fileEnv?.BEDBOOKING_USERNAME) {
+    io.out('Note: BEDBOOKING_USERNAME is still set in the env file and will be used.\n');
   }
   return 0;
 }

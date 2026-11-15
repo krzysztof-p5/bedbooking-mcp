@@ -23,6 +23,8 @@ Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku
   - obiekty (2), konto (1), słowniki (7: waluty, kraje, typy obiektów i pokoi, usługi dodatkowe, źródła
     rezerwacji, typy płatności);
   - faktury (2), powiadomienia (2), szablony wiadomości (3), udogodnienia (2).
+- Plik `.env` z poświadczeniami i opcjami dla systemów bez magazynu poświadczeń (Linux bez pulpitu, kontener):
+  `--config-file <ścieżka>`, domyślnie poza Windows `~/.config/bedbooking-mcp/.env`.
 - Testy na żywym API tylko do odczytu (`npm run test:live`) z blokadą wszystkich żądań innych niż odczyt.
 
 ### Bezpieczeństwo
@@ -30,6 +32,9 @@ Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku
 - Z wyników usuwane są poświadczenia zawarte w danych API: `ical_token` pokoju, klucze PayU obiektu,
   link faktury (loguje do systemu fakturowego bez hasła) oraz pola wyglądające na sekrety w ustawieniach integracji.
 - Narzędzia zwracające tekst wpisany przez gości lub właściciela ostrzegają model, by traktował go jako dane.
+- Na Linuksie wymagany Secret Service: bez niego `auth login` zgłasza błąd przed pytaniem o hasło, zamiast
+  po cichu zapisać poświadczenia w nietrwałym keyringu jądra.
+- Plik `.env` musi należeć do użytkownika i mieć uprawnienia `600`; hasło jawne i nieznane klucze są odrzucane.
 - Logi na stderr z redakcją sekretów; treści żądań i odpowiedzi nie są logowane.
 
 [0.1.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.1.0

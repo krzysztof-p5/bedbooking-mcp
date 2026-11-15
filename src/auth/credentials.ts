@@ -13,9 +13,11 @@ export interface CredentialStore {
   set(profile: string, credentials: Credentials): void;
   /** Returns false when there was nothing to delete. */
   delete(profile: string): boolean;
+  /** Throws a CredentialError when the store cannot be used at all. */
+  probe?(): void;
 }
 
-export type CredentialSource = 'keychain' | 'environment';
+export type CredentialSource = 'keychain' | 'environment' | 'env-file';
 
 export interface ResolvedCredentials {
   credentials: Credentials;
@@ -80,15 +82,36 @@ export interface KeyringEntry {
 }
 export type KeyringEntryFactory = (service: string, account: string) => KeyringEntry;
 
+/**
+ * On Linux the library silently falls back from Secret Service to the kernel
+ * keyring, which forgets everything on reboot and is tied to the login
+ * session, so "auth login" would report success for credentials the MCP client
+ * cannot see. Requiring Secret Service makes that case fail loudly instead.
+ * The option is ignored on other platforms.
+ */
+export const KEYRING_ENTRY_OPTIONS = { linux: { store: 'secret-service' } } as const;
+
+export type KeyringEntryConstructor = new (
+  service: string,
+  account: string,
+  options: typeof KEYRING_ENTRY_OPTIONS,
+) => KeyringEntry;
+
+export const keyringEntryFactory =
+  (Entry: KeyringEntryConstructor): KeyringEntryFactory =>
+  (service, account) =>
+    new Entry(service, account, KEYRING_ENTRY_OPTIONS);
+
 function loadKeyring(): KeyringEntryFactory {
   // Loaded on first use so that a platform without a credential store can
   // still run the server with credentials from the environment.
   const require = createRequire(import.meta.url);
-  const { Entry } = require('@napi-rs/keyring') as {
-    Entry: new (service: string, account: string) => KeyringEntry;
-  };
-  return (service, account) => new Entry(service, account);
+  const { Entry } = require('@napi-rs/keyring') as { Entry: KeyringEntryConstructor };
+  return keyringEntryFactory(Entry);
 }
+
+const NO_STORE_HINT =
+  'without one, keep the credentials in an env file instead (docs/INSTALL.md, "Linux bez pulpitu")';
 
 /** Credential store backed by the operating system (Credential Manager, Keychain, Secret Service). */
 export function createKeyringStore(entryFactory?: KeyringEntryFactory): CredentialStore {
@@ -98,7 +121,9 @@ export function createKeyringStore(entryFactory?: KeyringEntryFactory): Credenti
       factory ??= loadKeyring();
       return factory(KEYCHAIN_SERVICE, profile);
     } catch (error) {
-      throw new CredentialError(`the system credential store is unavailable: ${describe(error)}`);
+      throw new CredentialError(
+        `the system credential store is unavailable: ${describe(error)}; ${NO_STORE_HINT}`,
+      );
     }
   };
   const guard = <T>(action: () => T): T => {
@@ -110,6 +135,7 @@ export function createKeyringStore(entryFactory?: KeyringEntryFactory): Credenti
     }
   };
   return {
+    probe: () => void entry(DEFAULT_PROFILE),
     get: (profile) =>
       guard(() => {
         const value = entry(profile).getPassword();
@@ -124,6 +150,9 @@ export function createKeyringStore(entryFactory?: KeyringEntryFactory): Credenti
     delete: (profile) => guard(() => entry(profile).deletePassword()),
   };
 }
+
+const definedOnly = (env: Readonly<Record<string, string | undefined>>) =>
+  Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
 
 const describe = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -150,18 +179,22 @@ function fromEnvironment(env: Readonly<Record<string, string | undefined>>): Cre
 
 export interface ResolveOptions {
   store: CredentialStore;
+  /** Variables of the process. They win over the env file. */
   env: Readonly<Record<string, string | undefined>>;
+  /** Values read from the env file, if any. */
+  fileEnv?: Readonly<Record<string, string>>;
   profile?: string;
 }
 
 /**
- * Finds credentials: system credential store first, environment second
- * (docs/SECURITY.md). Never throws for a missing or unavailable store, so the
+ * Finds credentials: system credential store first, then the environment, then
+ * the env file (docs/SECURITY.md). Never throws for a missing or unavailable store, so the
  * server can still start and report the problem.
  */
 export function resolveCredentials({
   store,
   env,
+  fileEnv = {},
   profile = DEFAULT_PROFILE,
 }: ResolveOptions): CredentialResolution {
   const warnings: string[] = [];
@@ -174,7 +207,7 @@ export function resolveCredentials({
 
   let fromEnv: Credentials | null = null;
   try {
-    fromEnv = fromEnvironment(env);
+    fromEnv = fromEnvironment({ ...fileEnv, ...definedOnly(env) });
   } catch (error) {
     if (stored === null) throw error;
     warnings.push(`ignoring credentials from the environment: ${describe(error)}`);
@@ -183,11 +216,14 @@ export function resolveCredentials({
   if (stored !== null) {
     if (fromEnv !== null) {
       warnings.push(
-        'credentials are set both in the system credential store and in the environment; using the store',
+        'credentials are set both in the system credential store and in the environment or env file; using the store',
       );
     }
     return { resolved: { credentials: stored, source: 'keychain' }, warnings };
   }
-  if (fromEnv !== null) return { resolved: { credentials: fromEnv, source: 'environment' }, warnings };
+  if (fromEnv !== null) {
+    const source = env.BEDBOOKING_USERNAME?.trim() ? 'environment' : 'env-file';
+    return { resolved: { credentials: fromEnv, source }, warnings };
+  }
   return { resolved: null, warnings };
 }

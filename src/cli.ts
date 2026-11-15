@@ -10,6 +10,14 @@ import { describeAuthentication } from './auth/status.js';
 import { prompt, promptSecret, readStdin, TerminalError } from './auth/terminal.js';
 import { createTokenManager } from './auth/token-manager.js';
 import { ConfigError, parseConfig } from './config.js';
+import {
+  defaultEnvFilePath,
+  EnvFileError,
+  extractEnvFileArg,
+  loadEnvFile,
+  mergeEnv,
+  type EnvFile,
+} from './env-file.js';
 import { createLogger } from './logging.js';
 import { loadOperationPolicy } from './operation-policy.js';
 import { createServer } from './server.js';
@@ -28,6 +36,8 @@ Options (each has an environment variable equivalent):
   --groups <list>                 BEDBOOKING_GROUPS             e.g. reservations:rw,prices:ro
   --deny-tools <list>             BEDBOOKING_DENY_TOOLS
   --dry-run                       BEDBOOKING_DRY_RUN            describe writes instead of sending them
+  --config-file <path>            read the variables above and the credentials from a file;
+                                  default (not on Windows): ~/.config/bedbooking-mcp/.env
   --version
   --help
 `;
@@ -43,6 +53,8 @@ export interface CliIo {
   prompt: (question: string) => Promise<string>;
   promptSecret: (question: string) => Promise<string>;
   readStdin: () => Promise<string>;
+  /** Replaces the env file reader in tests. */
+  loadEnvFile?: typeof loadEnvFile;
 }
 
 export const EXIT_OK = 0;
@@ -61,13 +73,32 @@ export function readVersion(): string {
  * with `null` when the server is running and owns the process from now on.
  */
 export async function run(
-  argv: readonly string[],
-  env: Readonly<Record<string, string | undefined>>,
+  rawArgv: readonly string[],
+  processEnv: Readonly<Record<string, string | undefined>>,
   io: CliIo,
 ): Promise<number | null> {
+  let argv: string[];
+  let envFile: EnvFile | null;
+  try {
+    const extracted = extractEnvFileArg(rawArgv);
+    argv = extracted.rest;
+    const path = extracted.path ?? defaultEnvFilePath(processEnv);
+    envFile =
+      path === null
+        ? null
+        : (io.loadEnvFile ?? loadEnvFile)({ path, explicit: extracted.path !== undefined });
+  } catch (error) {
+    if (!(error instanceof EnvFileError)) throw error;
+    io.err(`bedbooking-mcp: configuration error: ${error.message}\n`);
+    return EXIT_CONFIG_ERROR;
+  }
+  const fileEnv = envFile?.values ?? {};
+  // Server options come from both; credentials are resolved with the two kept apart to name the source.
+  const env = mergeEnv(processEnv, envFile);
+
   if (argv[0] === 'auth') {
     try {
-      return await runAuth(argv.slice(1), { ...io, env });
+      return await runAuth(argv.slice(1), { ...io, env: processEnv, fileEnv });
     } catch (error) {
       if (!(error instanceof TerminalError)) throw error;
       io.err(`bedbooking-mcp: ${error.message}\n`);
@@ -101,11 +132,13 @@ export async function run(
 
   const tokenManager = createTokenManager({
     // Read on demand, so "auth login" run while the server is up takes effect without a restart.
-    getCredentials: () => resolveCredentials({ store: io.store, env }).resolved?.credentials ?? null,
+    getCredentials: () =>
+      resolveCredentials({ store: io.store, env: processEnv, fileEnv }).resolved?.credentials ?? null,
     fetch: io.fetch,
     logger,
   });
-  const authentication = () => describeAuthentication({ store: io.store, env, tokenManager });
+  const authentication = () =>
+    describeAuthentication({ store: io.store, env: processEnv, fileEnv, tokenManager });
 
   const api = createApiClient({
     operations: policy.operations,
@@ -124,6 +157,7 @@ export async function run(
     groups: [...config.groups.keys()],
   });
   const auth = authentication();
+  if (envFile !== null) logger.info('env file loaded', { path: envFile.path, keys: Object.keys(fileEnv) });
   logger.info('credentials', { state: auth.state, source: auth.source });
   if (auth.state === 'not-configured' || auth.state === 'error') logger.warn(auth.detail);
   return null;

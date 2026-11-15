@@ -101,3 +101,5 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-11 | Brak konta testowego: żadnych automatycznych zapisów na żywym API; tryb „na sucho" wchodzi do v1; zapisy weryfikowane ręcznie, pojedynczo, za zgodą właściciela |
 | 2026-11-15 | Wydanie 0.1.0 instalowane z lokalnej kopii repozytorium (`node dist/cli.js`); publikacja npm / `.mcpb` pozostaje decyzją M5 |
 | 2026-11-15 | Link faktury z API traktujemy jako poświadczenie (logowanie do systemu fakturowego bez hasła) i nigdy go nie zwracamy |
+| 2026-11-15 | Na Linuksie wymagamy Secret Service — bez cichego zapasu do keyringu jądra (znika po restarcie, niewidoczny dla klienta MCP z innej sesji) |
+| 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |

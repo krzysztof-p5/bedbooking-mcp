@@ -7,7 +7,8 @@ Serwer działa w trybie **tylko do odczytu**: w tej wersji nie ma jeszcze żadne
 
 - Node.js 22.12 lub nowszy (`node --version`)
 - Konto BedBooking z dostępem do API (wymaga planu premium)
-- Windows lub macOS; Linux z działającym Secret Service (GNOME Keyring / KWallet). Magazyn poświadczeń
+- Windows, macOS lub Linux. Na Linuksie z pulpitem poświadczenia trafiają do Secret Service (GNOME Keyring /
+  KWallet / KeePassXC); bez niego — patrz [Linux bez pulpitu](#linux-bez-pulpitu). Magazyn poświadczeń
   sprawdzono dotąd tylko na Windows.
 
 ## 1. Pobranie i zbudowanie
@@ -72,6 +73,34 @@ Poproś asystenta: *„Pokaż status serwera BedBooking”*. Narzędzie `bedbook
 (`0.1.0`), tryb (`read-only`), włączone grupy i to, czy serwer jest zalogowany. Potem np.:
 *„Jakie mam rezerwacje w przyszłym tygodniu?”*
 
+## Linux bez pulpitu
+
+Na serwerze bez sesji graficznej, przez SSH, w kontenerze czy WSL zwykle nie ma Secret Service i `auth login`
+kończy się komunikatem „the system credential store is unavailable". Wtedy poświadczenia trzymasz w pliku
+`~/.config/bedbooking-mcp/.env` (lub `$XDG_CONFIG_HOME/bedbooking-mcp/.env`), który serwer czyta sam:
+
+```sh
+mkdir -p ~/.config/bedbooking-mcp
+umask 077
+read -rs -p 'Hasło BedBooking: ' P; echo
+{
+  echo 'BEDBOOKING_USERNAME=jan@example.com'
+  printf 'BEDBOOKING_PASSWORD_SHA1=%s\n' "$(printf '%s' "$P" | sha1sum | cut -d' ' -f1)"
+} > ~/.config/bedbooking-mcp/.env
+unset P
+chmod 600 ~/.config/bedbooking-mcp/.env
+node dist/cli.js auth status    # „source: env file"
+```
+
+`read -s` nie pokazuje hasła ani nie zapisuje go w historii powłoki. W pliku jest tylko skrót SHA-1 —
+`BEDBOOKING_PASSWORD` (hasło jawne) serwer odrzuca. Odmówi też startu, gdy plik może czytać ktoś poza Tobą
+(`chmod 600`) albo zawiera nieznany klucz. Plik może zawierać także opcje serwera, np. `BEDBOOKING_GROUPS`
+([ACCESS-MODES.md](ACCESS-MODES.md)); zmienne ustawione w środowisku procesu mają pierwszeństwo.
+
+Plik w innym miejscu wskazujesz opcją `--config-file`, np. `"args": ["/opt/bedbooking-mcp/dist/cli.js",
+"--config-file", "/home/jan/bedbooking.env"]` (także `node dist/cli.js auth status --config-file …`).
+Szczegóły i uzasadnienie: [SECURITY.md](SECURITY.md#zapasowe-zmienne-środowiskowe-i-plik-env).
+
 ## Ograniczanie zakresu
 
 Serwer można zawęzić do wybranych grup narzędzi albo wyłączyć pojedyncze narzędzia — argumenty dopisuje się
@@ -96,5 +125,7 @@ Następnie uruchom ponownie klienta MCP. Poświadczeń nie trzeba zapisywać pon
 |---|---|
 | „BedBooking credentials are not configured. Run "bedbooking-mcp auth login"…” | Brak zapisanych poświadczeń — krok 2 (`bedbooking-mcp` w komunikatach to `node <ścieżka>/dist/cli.js`) |
 | „BedBooking rejected the login or password…” | Złe dane logowania; serwer nie ponawia logowania, dopóki ich nie zmienisz (ochrona przed blokadą konta). Uruchom `auth login` ponownie |
+| „the system credential store is unavailable…” (Linux) | Brak Secret Service — [Linux bez pulpitu](#linux-bez-pulpitu) |
+| „env file … can be read by other users” | `chmod 600` na pliku `.env` |
 | HTTP 403 przy narzędziach cenników | Plan abonamentowy nie obejmuje tej funkcji |
 | Klient nie widzi serwera | Sprawdź pełną ścieżkę do `dist/cli.js` i czy wykonano `npm run build`; logi serwera trafiają na stderr (w Claude Desktop: *Settings → Developer*, w Claude Code: `claude mcp list`) |

@@ -3,6 +3,8 @@ import {
   CredentialError,
   createKeyringStore,
   KEYCHAIN_SERVICE,
+  KEYRING_ENTRY_OPTIONS,
+  keyringEntryFactory,
   maskUsername,
   resolveCredentials,
   sha1Hex,
@@ -129,6 +131,65 @@ describe('resolveCredentials', () => {
   });
 });
 
+describe('resolveCredentials with an env file', () => {
+  const fileCreds = { BEDBOOKING_USERNAME: 'file@example.com', BEDBOOKING_PASSWORD_SHA1: HASH };
+
+  test('uses the env file when nothing else is configured and names it as the source', () => {
+    expect(resolveCredentials({ store: memoryStore(), env: {}, fileEnv: fileCreds }).resolved).toEqual({
+      credentials: { username: 'file@example.com', passwordSha1: HASH },
+      source: 'env-file',
+    });
+  });
+
+  test('process variables win over the file', () => {
+    const { resolved } = resolveCredentials({
+      store: memoryStore(),
+      env: { BEDBOOKING_USERNAME: 'env@example.com', BEDBOOKING_PASSWORD_SHA1: 'b'.repeat(40) },
+      fileEnv: fileCreds,
+    });
+    expect(resolved).toEqual({
+      credentials: { username: 'env@example.com', passwordSha1: 'b'.repeat(40) },
+      source: 'environment',
+    });
+  });
+
+  test('a variable that is present but unset does not hide the file value', () => {
+    const { resolved } = resolveCredentials({
+      store: memoryStore(),
+      env: { BEDBOOKING_USERNAME: undefined },
+      fileEnv: fileCreds,
+    });
+    expect(resolved?.source).toBe('env-file');
+  });
+
+  test('the system store still wins over the file, with a warning', () => {
+    const { resolved, warnings } = resolveCredentials({
+      store: memoryStore(stored),
+      env: {},
+      fileEnv: fileCreds,
+    });
+    expect(resolved?.source).toBe('keychain');
+    expect(warnings).toEqual([expect.stringMatching(/env file; using the store/)]);
+  });
+});
+
+describe('keyringEntryFactory', () => {
+  test('requires Secret Service on Linux instead of the silent kernel-keyring fallback', () => {
+    expect(KEYRING_ENTRY_OPTIONS).toEqual({ linux: { store: 'secret-service' } });
+    const created: unknown[][] = [];
+    class FakeEntry {
+      constructor(...args: unknown[]) {
+        created.push(args);
+      }
+      getPassword = () => null;
+      setPassword = () => undefined;
+      deletePassword = () => false;
+    }
+    keyringEntryFactory(FakeEntry)('bedbooking-mcp', 'default');
+    expect(created).toEqual([['bedbooking-mcp', 'default', { linux: { store: 'secret-service' } }]]);
+  });
+});
+
 describe('createKeyringStore', () => {
   function fakeKeyring() {
     const values = new Map<string, string>();
@@ -193,5 +254,18 @@ describe('createKeyringStore', () => {
     });
     expect(() => store.get('default')).toThrow(CredentialError);
     expect(() => store.set('default', stored)).toThrow(/credential store is unavailable/);
+  });
+
+  test('an unavailable store points to the env file, and probe reports it without touching an entry', () => {
+    const store = createKeyringStore(() => {
+      throw new Error('Secret Service is not available');
+    });
+    expect(() => store.probe?.()).toThrow(CredentialError);
+    expect(() => store.probe?.()).toThrow(/Secret Service is not available; .*env file.*INSTALL.md/);
+  });
+
+  test('probe passes when the store works', () => {
+    const { factory } = fakeKeyring();
+    expect(() => createKeyringStore(factory).probe?.()).not.toThrow();
   });
 });

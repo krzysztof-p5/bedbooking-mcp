@@ -26,7 +26,9 @@ a `POST /calendar/days/` nadpisuje cały zestaw dni i jest destrukcyjne.
 | `BEDBOOKING_DENY_TOOLS` | `--deny-tools` | lista nazw narzędzi po przecinku | brak |
 | `BEDBOOKING_DRY_RUN` | `--dry-run` | `true`, `false` | `false` |
 
-Flaga CLI ma pierwszeństwo przed zmienną środowiskową.
+Flaga CLI ma pierwszeństwo przed zmienną środowiskową, a zmienna środowiskowa przed plikiem `.env`
+(`--config-file <ścieżka>`, poza Windows domyślnie `~/.config/bedbooking-mcp/.env`; zasady pliku:
+[SECURITY.md](SECURITY.md#zapasowe-zmienne-środowiskowe-i-plik-env)).
 
 ### Tryb
 

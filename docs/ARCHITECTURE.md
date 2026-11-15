@@ -46,7 +46,8 @@ src/
   tools/              budowanie narzędzi MCP z katalogu
   api/client.ts       ✅ wykonanie operacji, strażnik polityki, mapowanie błędów
   api/encoding.ts     ✅ ścieżki, form-urlencoded
-  auth/credentials.ts ✅ magazyn systemowy, zmienne środowiskowe
+  auth/credentials.ts ✅ magazyn systemowy, zmienne środowiskowe, plik .env
+  env-file.ts         ✅ odczyt i walidacja pliku .env (właściciel, chmod 600, dozwolone klucze)
   auth/token-manager.ts ✅ logowanie i odświeżanie tokenu
   auth/cli.ts         ✅ auth login / status / logout
   auth/terminal.ts    ✅ prompt bez echa

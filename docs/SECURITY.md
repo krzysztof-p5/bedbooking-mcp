@@ -28,30 +28,56 @@ Wnioski projektowe:
 |---|---|
 | Windows | Credential Manager (DPAPI, powiązany z kontem użytkownika) |
 | macOS | Keychain |
-| Linux | Secret Service (GNOME Keyring / KWallet) |
+| Linux | Secret Service (GNOME Keyring / KWallet / KeePassXC) — wymagany, bez cichego zapasu |
 
 - Wpis: usługa `bedbooking-mcp`, konto = nazwa profilu (domyślnie `default`),
   wartość = `{"username": "...", "passwordSha1": "..."}`.
 - **Zapisujemy `sha1(hasła)`, nie hasło jawne.** Skrót wystarcza do logowania w API, więc nadal jest sekretem
   i nie zastępuje ochrony magazynu — ale wyciek nie ujawnia samego hasła, które użytkownik mógł powtórzyć
   w innych serwisach. (SHA-1 bez soli nie chroni słabego hasła przed złamaniem; to ograniczenie API.)
+- Na Linuksie biblioteka bez Secret Service po cichu zapisuje do keyringu jądra (keyutils). Taki wpis znika
+  po restarcie i jest powiązany z sesją logowania, więc `auth login` zgłaszałby sukces, a serwer uruchomiony
+  przez klienta MCP nie widziałby poświadczeń. Dlatego wymuszamy Secret Service (`{ linux: { store:
+  'secret-service' } }`): bez niego `auth login` kończy się błędem **przed** pytaniem o hasło i wskazuje plik
+  `.env`.
 - Biblioteka: `@napi-rs/keyring` (prekompilowane binaria, bez `node-gyp`); sprawdzona na Windows, na macOS
   i Linuksie jeszcze nie. Ładowana dopiero przy pierwszym użyciu, więc jej brak nie blokuje pracy ze zmiennymi
   środowiskowymi. `keytar` odpada — projekt zarchiwizowany.
 
-### Zapasowe: zmienne środowiskowe
+### Zapasowe: zmienne środowiskowe i plik `.env`
 
 Dla środowisk bez magazynu (CI, kontener, serwer bez sesji graficznej):
 
 - `BEDBOOKING_USERNAME`
 - `BEDBOOKING_PASSWORD_SHA1` (zalecane) albo `BEDBOOKING_PASSWORD`
 
-Kolejność: magazyn systemowy → zmienne środowiskowe. Serwer loguje na stderr, **z którego źródła** skorzystał
+Te same zmienne (oraz opcje z [ACCESS-MODES.md](ACCESS-MODES.md)) można trzymać w pliku `.env`:
+`--config-file <ścieżka>`, a bez tej opcji — poza Windows — `$XDG_CONFIG_HOME/bedbooking-mcp/.env`
+(domyślnie `~/.config/bedbooking-mcp/.env`). Plik jest wyjątkiem od zasady „żadnego pliku z hasłem",
+więc obowiązują twarde warunki — serwer odmawia startu, gdy któryś nie jest spełniony:
+
+- plik należy do bieżącego użytkownika i nikt inny nie może go czytać ani zapisywać (`chmod 600`, jak klucz ssh);
+  na Windows uprawnień nie sprawdzamy, dlatego nie ma tam domyślnej lokalizacji;
+- **tylko skrót** `BEDBOOKING_PASSWORD_SHA1` — `BEDBOOKING_PASSWORD` w pliku jest odrzucane, żeby hasło
+  jawne nigdy nie leżało na dysku;
+- tylko znane klucze `BEDBOOKING_*` — literówka lub obca zmienna (np. `NODE_OPTIONS`) to błąd, nie cichy
+  domyślny stan;
+- domyślna lokalizacja jest poza repozytorium (nie da się jej przypadkiem zacommitować); `.env*` jest
+  i tak w `.gitignore`;
+- komunikaty błędów podają ścieżkę i nazwy kluczy, nigdy wartości.
+
+Skrót hasła w pliku chroni gorzej niż magazyn systemowy (każdy proces tego użytkownika i każda kopia zapasowa
+katalogu domowego go widzi), ale lepiej niż sekcja `env` w konfiguracji klienta MCP, która bywa
+synchronizowana i udostępniana.
+
+Kolejność: magazyn systemowy → zmienne środowiskowe → plik `.env` (zmienna ustawiona w procesie wygrywa
+z plikiem). Serwer loguje na stderr, **z którego źródła** skorzystał
 (nigdy wartości). Jeśli ustawiono zmienne i istnieje wpis w magazynie, wygrywa magazyn, a serwer ostrzega.
 
 ### Czego nie robimy
 
-- Żadnego pliku z hasłem (ani jawnym, ani „zaszyfrowanym" kluczem leżącym obok).
+- Żadnego pliku z hasłem jawnym ani „zaszyfrowanym" kluczem leżącym obok. Jedyny wyjątek to plik `.env`
+  ze skrótem hasła na warunkach opisanych wyżej.
 - Żadnych poświadczeń w argumentach procesu — widać je na liście procesów i w historii powłoki.
 - Żadnych poświadczeń w `claude_desktop_config.json` / `.mcp.json` jako ścieżki zalecanej. Sekcja `env`
   tych plików działa technicznie (to wariant „zmienne środowiskowe"), ale dokumentacja ma kierować

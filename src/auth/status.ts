@@ -16,6 +16,8 @@ export interface AuthenticationInfo {
 export interface AuthenticationInputs {
   store: CredentialStore;
   env: Readonly<Record<string, string | undefined>>;
+  /** Values read from the env file, if any. */
+  fileEnv?: Readonly<Record<string, string>>;
   tokenManager: TokenManager;
 }
 
@@ -23,11 +25,12 @@ export interface AuthenticationInputs {
 export function describeAuthentication({
   store,
   env,
+  fileEnv,
   tokenManager,
 }: AuthenticationInputs): AuthenticationInfo {
   let resolution;
   try {
-    resolution = resolveCredentials({ store, env });
+    resolution = resolveCredentials({ store, env, fileEnv });
   } catch (error) {
     if (!(error instanceof CredentialError)) throw error;
     return { state: 'error', detail: error.message };

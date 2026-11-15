@@ -144,7 +144,34 @@ po ścieżce do `cli.js`, np. `"args": ["…\\dist\\cli.js", "--groups", "reserv
 Wszystkie opcje: [ACCESS-MODES.md](ACCESS-MODES.md) (przykłady z `npx bedbooking-mcp` odpowiadają
 `node <ścieżka>/dist/cli.js`).
 
+## Uruchamianie i zatrzymywanie
+
+Serwera nie uruchamiasz ani nie zatrzymujesz ręcznie — robi to klient MCP. Serwer jest jego procesem potomnym
+(każdy klient i każda sesja ma własną instancję), komunikuje się przez stdin/stdout i kończy się sam, gdy klient
+zamknie połączenie. Dlatego nie ma polecenia w rodzaju `npm stop`: zabicie procesu klient odebrałby jako awarię
+serwera.
+
+| Klient | Ponowne uruchomienie serwera (np. po aktualizacji lub zmianie konfiguracji) |
+|---|---|
+| Claude Desktop | Zamknij aplikację całkowicie — samo zamknięcie okna zostawia ją w zasobniku systemowym (Windows: ikona przy zegarze → *Quit*; macOS: *Claude → Quit*, ⌘Q) — i uruchom ją ponownie |
+| Claude Code | Polecenie `/mcp` w sesji (ponowne połączenie serwera) albo nowa sesja |
+
+Działające instancje można sprawdzić tak:
+
+```sh
+# Windows (PowerShell)
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'bedbooking-mcp' | Select-Object ProcessId, CommandLine
+# macOS / Linux
+pgrep -fl bedbooking-mcp
+```
+
+`Stop-Process -Id <pid>` / `kill <pid>` tylko awaryjnie, gdy klient się zawiesił.
+
 ## Aktualizacja
+
+Najpierw **zamknij klientów MCP**, którzy używają serwera. Na Windows działająca instancja trzyma otwarty
+natywny moduł magazynu poświadczeń (`node_modules\@napi-rs\keyring-win32-x64-msvc\*.node`) i `npm ci` przerwie
+się błędem `EPERM`, zostawiając `node_modules` niekompletne (wtedy zamknij klienta i powtórz `npm ci`).
 
 ```sh
 git fetch --tags
@@ -153,7 +180,7 @@ npm ci
 npm run build
 ```
 
-Następnie uruchom ponownie klienta MCP. Poświadczeń nie trzeba zapisywać ponownie.
+Następnie uruchom klienta MCP ponownie. Poświadczeń nie trzeba zapisywać ponownie.
 
 ## Problemy
 
@@ -165,4 +192,5 @@ Następnie uruchom ponownie klienta MCP. Poświadczeń nie trzeba zapisywać pon
 | „env file … can be read by other users” | `chmod 600` na pliku `.env` |
 | HTTP 403 przy narzędziach cenników | Plan abonamentowy nie obejmuje tej funkcji |
 | „spawn node ENOENT” (macOS) | Claude Desktop nie znalazł `node` — pełna ścieżka w `"command"`, patrz [macOS](#macos) |
+| `npm ci` kończy się `EPERM … keyring….node` (Windows) | Serwer wciąż działa w kliencie MCP — zamknij klienta i powtórz `npm ci`, patrz [Aktualizacja](#aktualizacja) |
 | Klient nie widzi serwera | Sprawdź pełną ścieżkę do `dist/cli.js` i czy wykonano `npm run build`; logi serwera trafiają na stderr (w Claude Desktop: *Settings → Developer*, w Claude Code: `claude mcp list`) |

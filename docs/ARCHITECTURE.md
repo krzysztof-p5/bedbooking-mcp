@@ -26,7 +26,7 @@ klient MCP (Claude)
 │               kodowanie, grupa, poziom dostępu     │
 │ api-client    budowa żądania, strażnik polityki,   │
 │               mapowanie błędów                     │
-│ auth          TokenManager (pamięć, odświeżanie)   │◄── credentials (magazyn / env)
+│ auth          TokenManager (pamięć, odświeżanie)   │◄── credentials (magazyn / env / .env)
 │ logging       stderr + redakcja sekretów           │
 └─────┬──────────────────────────────────────────────┘
       │ HTTPS

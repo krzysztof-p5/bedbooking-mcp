@@ -7,9 +7,8 @@ Serwer działa w trybie **tylko do odczytu**: w tej wersji nie ma jeszcze żadne
 
 - Node.js 22.12 lub nowszy (`node --version`)
 - Konto BedBooking z dostępem do API (wymaga planu premium)
-- Windows, macOS lub Linux. Na Linuksie z pulpitem poświadczenia trafiają do Secret Service (GNOME Keyring /
-  KWallet / KeePassXC); bez niego — patrz [Linux bez pulpitu](#linux-bez-pulpitu). Magazyn poświadczeń
-  sprawdzono dotąd tylko na Windows.
+- Windows, macOS lub Linux — różnice opisuje [Uwagi dla systemów](#uwagi-dla-systemów). Całość sprawdzono
+  dotąd tylko na Windows; macOS i Linux są obsługiwane, ale niezweryfikowane na żywo.
 
 ## 1. Pobranie i zbudowanie
 
@@ -21,8 +20,10 @@ npm ci
 npm run build
 ```
 
-Ścieżkę do `dist/cli.js` w tym katalogu podajesz niżej w konfiguracji klienta — zawsze **pełną** ścieżkę,
-np. `C:\\Users\\jan\\bedbooking-mcp\\dist\\cli.js` lub `/Users/jan/bedbooking-mcp/dist/cli.js`.
+Polecenia działają tak samo w PowerShell, Terminalu macOS i powłoce Linuksa. Ścieżkę do `dist/cli.js` w tym
+katalogu podajesz niżej w konfiguracji klienta — zawsze **pełną** ścieżkę, np.
+`C:\Users\jan\bedbooking-mcp\dist\cli.js`, `/Users/jan/bedbooking-mcp/dist/cli.js` lub
+`/home/jan/bedbooking-mcp/dist/cli.js`.
 
 ## 2. Zapisanie danych logowania
 
@@ -32,7 +33,9 @@ node dist/cli.js auth status    # sprawdza, czy poświadczenia są zapisane
 ```
 
 Login i skrót SHA-1 hasła trafiają do systemowego magazynu poświadczeń (Windows Credential Manager, macOS
-Keychain, Secret Service). Nie wpisuj ich do pliku konfiguracyjnego klienta MCP. Szczegóły: [SECURITY.md](SECURITY.md).
+Keychain, na Linuksie Secret Service). Nie wpisuj ich do pliku konfiguracyjnego klienta MCP. Szczegóły:
+[SECURITY.md](SECURITY.md). Gdy systemowego magazynu nie ma (Linux bez pulpitu, kontener), `auth login` zgłosi
+błąd od razu, zanim zapyta o hasło — wtedy [Linux bez pulpitu](#linux-bez-pulpitu).
 
 `auth logout` usuwa zapisane poświadczenia.
 
@@ -43,7 +46,7 @@ Otwórz plik konfiguracyjny (w aplikacji: *Settings → Developer → Edit Confi
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 
-i dodaj serwer:
+(Claude Desktop nie ma oficjalnej wersji na Linuksa — tam użyj Claude Code.) Dodaj serwer:
 
 ```json
 {
@@ -56,12 +59,18 @@ i dodaj serwer:
 }
 ```
 
-Uruchom Claude Desktop ponownie. Narzędzia `bedbooking_*` pojawią się na liście narzędzi.
+W JSON-ie ukośnik wsteczny trzeba podwoić (`C:\\Users\\…`); na macOS ścieżka wygląda zwyczajnie
+(`"/Users/jan/bedbooking-mcp/dist/cli.js"`), a w `"command"` warto podać **pełną ścieżkę do node** — patrz
+[macOS](#macos). Uruchom Claude Desktop ponownie. Narzędzia `bedbooking_*` pojawią się na liście narzędzi.
 
 ## 3b. Claude Code
 
 ```sh
-claude mcp add bedbooking --scope user -- node /Users/jan/bedbooking-mcp/dist/cli.js
+# macOS / Linux
+claude mcp add bedbooking --scope user -- node /home/jan/bedbooking-mcp/dist/cli.js
+# Windows (PowerShell)
+claude mcp add bedbooking --scope user -- node C:\Users\jan\bedbooking-mcp\dist\cli.js
+
 claude mcp list
 ```
 
@@ -73,7 +82,34 @@ Poproś asystenta: *„Pokaż status serwera BedBooking”*. Narzędzie `bedbook
 (`0.1.0`), tryb (`read-only`), włączone grupy i to, czy serwer jest zalogowany. Potem np.:
 *„Jakie mam rezerwacje w przyszłym tygodniu?”*
 
-## Linux bez pulpitu
+## Uwagi dla systemów
+
+### Windows
+
+- Poświadczenia: Credential Manager (*Panel sterowania → Menedżer poświadczeń → Poświadczenia systemu Windows*,
+  wpis `bedbooking-mcp`). Jest zawsze dostępny, więc plik `.env` nie jest potrzebny i nie ma domyślnej lokalizacji.
+- `--config-file` działa, ale serwer nie sprawdza uprawnień pliku (Windows używa list ACL, nie trybów `chmod`)
+  — trzymaj go w swoim profilu (`C:\Users\jan\…`), nie w folderze współdzielonym.
+- Serwer uruchomiony w WSL to osobny Linux — patrz [Linux bez pulpitu](#linux-bez-pulpitu). Z Claude Desktop
+  prościej uruchomić go bezpośrednio w Windows.
+
+### macOS
+
+- Poświadczenia: pęk kluczy (aplikacja *Dostęp do pęku kluczy*, wpis `bedbooking-mcp`). Jeśli macOS zapyta,
+  czy `node` może użyć danych z pęku (np. po aktualizacji Node), wybierz *Zawsze pozwalaj*.
+- **Claude Desktop nie widzi PATH z Terminala**, więc `node` zainstalowany przez Homebrew lub nvm może nie
+  zostać znaleziony („spawn node ENOENT”). W `"command"` wpisz wynik `which node`, np. `"/opt/homebrew/bin/node"`
+  albo `"/Users/jan/.nvm/versions/node/v22.12.0/bin/node"` (ścieżka nvm zmienia się z wersją Node).
+
+### Linux z pulpitem
+
+- Poświadczenia: Secret Service — GNOME Keyring, KWallet lub KeePassXC z włączoną integracją Secret Service.
+  Keyring musi być odblokowany (zwykle dzieje się to przy logowaniu do pulpitu).
+- Serwer wymaga Secret Service i nie korzysta z keyringu jądra: wpis znikałby po restarcie i nie byłby widoczny
+  dla klienta uruchomionego w innej sesji.
+- Po zalogowaniu na tę maszynę przez SSH keyring sesji graficznej zwykle nie jest dostępny — wtedy jak niżej.
+
+### Linux bez pulpitu
 
 Na serwerze bez sesji graficznej, przez SSH, w kontenerze czy WSL zwykle nie ma Secret Service i `auth login`
 kończy się komunikatem „the system credential store is unavailable". Wtedy poświadczenia trzymasz w pliku
@@ -128,4 +164,5 @@ Następnie uruchom ponownie klienta MCP. Poświadczeń nie trzeba zapisywać pon
 | „the system credential store is unavailable…” (Linux) | Brak Secret Service — [Linux bez pulpitu](#linux-bez-pulpitu) |
 | „env file … can be read by other users” | `chmod 600` na pliku `.env` |
 | HTTP 403 przy narzędziach cenników | Plan abonamentowy nie obejmuje tej funkcji |
+| „spawn node ENOENT” (macOS) | Claude Desktop nie znalazł `node` — pełna ścieżka w `"command"`, patrz [macOS](#macos) |
 | Klient nie widzi serwera | Sprawdź pełną ścieżkę do `dist/cli.js` i czy wykonano `npm run build`; logi serwera trafiają na stderr (w Claude Desktop: *Settings → Developer*, w Claude Code: `claude mcp list`) |

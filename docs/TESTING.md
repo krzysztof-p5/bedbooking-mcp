@@ -47,7 +47,10 @@ Punkty 1, 2 i 4 realizujemy testami tabelarycznymi generowanymi z katalogu, a ni
 ## Zasady
 
 - Testy nie korzystają z sieci. Atrapa `fetch` domyślnie **rzuca wyjątek** na nieoczekiwane żądanie.
-- Testy nie dotykają prawdziwego magazynu poświadczeń — magazyn jest wstrzykiwany jako interfejs.
+- Testy nie dotykają prawdziwego magazynu poświadczeń — magazyn jest wstrzykiwany jako interfejs. Odczyt pliku
+  `.env` testujemy na atrapie systemu plików (tryby, właściciel); jeden test sprawdza prawdziwy `chmod` na pliku
+  w katalogu tymczasowym i działa tylko poza Windows (w CI na Linuksie). Testy CLI nigdy nie czytają prawdziwego
+  `~/.config/bedbooking-mcp/.env`.
 - Czas jest wstrzykiwany (zegar), nie ma `sleep` w testach.
 - Dane testowe są zmyślone; żadnych prawdziwych danych gości ani zrzutów z konta produkcyjnego w repozytorium.
 - Testy live nigdy nie wykonują zapisu i nie są uruchamiane w CI.

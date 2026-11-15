@@ -12,6 +12,7 @@ Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.
 
 - **Dane logowania poza konfiguracją** — login i skrót hasła trzymane w systemowym magazynie poświadczeń
   (Windows Credential Manager / macOS Keychain / Secret Service), nigdy w pliku konfiguracyjnym klienta MCP.
+  Na Linuksie bez pulpitu — w pliku `~/.config/bedbooking-mcp/.env` z uprawnieniami `600` (tylko skrót hasła).
 - **Domyślnie tylko odczyt** — zapis i operacje destrukcyjne trzeba włączyć jawnie.
 - **Ograniczanie do grup** — serwer można zawęzić np. do samych rezerwacji i pokoi.
 - **Model nigdy nie widzi poświadczeń** i nie ma narzędzi do zmiany hasła ani konta.

@@ -29,6 +29,7 @@ działające na prawdziwym koncie. Następny etap: M4 (narzędzia zapisu, najpie
 - [x] Wybór biblioteki magazynu poświadczeń: `@napi-rs/keyring` — zapis, odczyt i usunięcie sprawdzone na Windows;
       macOS i Linux niezweryfikowane (#7)
 - [x] `credentials`: magazyn systemowy + zmienne środowiskowe, kolejność źródeł (#7)
+- [x] Linux: wymagany Secret Service; zapasowy plik `.env` (`--config-file`) dla systemów bez magazynu
 - [x] CLI `auth login` / `status` / `logout` (#8)
 - [x] `TokenManager`: logowanie, odświeżanie, single-flight, powtórka po 401 (#9)
 - [x] `api-client`: builder ścieżek, kodowanie form/JSON, koperta odpowiedzi, mapowanie błędów, strażnik polityki (#10)

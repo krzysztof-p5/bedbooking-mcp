@@ -126,7 +126,8 @@ Pełny dostęp właściciela:
 }
 ```
 
-W żadnym z przykładów nie ma loginu ani hasła — pochodzą z magazynu systemowego ([SECURITY.md](SECURITY.md)).
+W żadnym z przykładów nie ma loginu ani hasła — pochodzą z magazynu systemowego, a tam, gdzie go nie ma,
+z pliku `.env` ([SECURITY.md](SECURITY.md)).
 
 ## Tryb „na sucho"
 

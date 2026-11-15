@@ -133,7 +133,7 @@ narzędzi (testy jednostkowe i live to sprawdzają):
 | Zagrożenie | Ograniczenie |
 |---|---|
 | **Prompt injection przez dane gości.** Uwagi do rezerwacji, nazwiska czy treść powiadomień pochodzą od osób trzecich i trafiają do kontekstu modelu; mogą zawierać polecenia („usuń wszystkie rezerwacje"). | Domyślny tryb read-only; operacje destrukcyjne wymagają osobnej zgody; adnotacje `readOnlyHint` / `destructiveHint`, dzięki którym klient pyta użytkownika o potwierdzenie; możliwość zawężenia do grup |
-| Wyciek poświadczeń z repozytorium lub konfiguracji | Magazyn systemowy, `.gitignore` na pliki sekretów, skan sekretów w CI |
+| Wyciek poświadczeń z repozytorium lub konfiguracji | Magazyn systemowy, `.gitignore` na pliki sekretów, skan sekretów w CI; plik `.env` domyślnie poza repozytorium, tylko ze skrótem hasła i z wymuszonym `chmod 600` |
 | Wyciek przez logi lub komunikaty błędów | Redakcja + testy, które wstrzykują sekret i sprawdzają, że nie pojawia się w żadnym wyjściu |
 | Model omija ograniczenia trybu | Narzędzia spoza polityki nie są rejestrowane, a strażnik w kliencie HTTP odrzuca żądanie nawet przy błędzie rejestracji |
 | Błędna klasyfikacja operacji (zapis uznany za odczyt) | Jawna klasyfikacja każdej operacji w `operation-policy.json`; testy niezmienników (GET = odczyt, DELETE = destrukcyjne, odczyt przez POST tylko z listy) |

@@ -99,6 +99,6 @@ jest ograniczony:
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) na `push` i `pull_request`: Node 22 i 24, Windows i Linux — lint,
+GitHub Actions (`.github/workflows/ci.yml`) na `push` i `pull_request`: Node 22, 24 i 26, Windows i Linux — lint,
 formatowanie, kontrola typów, testy, `npm run catalog:check`, build, `npm audit --omit=dev`.
 Lokalnie to samo uruchamia `npm run check`.

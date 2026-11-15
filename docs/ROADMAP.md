@@ -19,7 +19,7 @@ działające na prawdziwym koncie. Następny etap: M4 (narzędzia zapisu, najpie
 ## M1 — Fundament
 
 - [x] Szkielet TypeScript: `tsconfig`, lint, formatowanie, `vitest`; przeniesienie testów z `node:test` (#1)
-- [x] CI w GitHub Actions (Windows + Linux, Node 22 i 24), `catalog:check`, `npm audit`, Dependabot (#2)
+- [x] CI w GitHub Actions (Windows + Linux, Node 22, 24 i 26), `catalog:check`, `npm audit`, Dependabot (#2)
 - [x] `config`: parsowanie zmiennych i flag, błędy konfiguracji zatrzymują start (#3)
 - [x] `policy`: algorytm z ACCESS-MODES.md + testy macierzowe (#4)
 - [x] `logging`: stderr, redakcja sekretów + testy wycieku (#5)

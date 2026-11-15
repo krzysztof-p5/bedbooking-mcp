@@ -42,6 +42,7 @@ npm run check          # lint, formatowanie, typy, testy, katalog, build — to 
 npm run build          # kompilacja do dist/
 node dist/cli.js --help
 npm run catalog        # regeneracja docs/API-CATALOG.md po zmianie docs/api/operation-policy.json
+npm run spec:fetch     # lokalna kopia specyfikacji API dostawcy (ignorowana przez git)
 npm run catalog:check  # weryfikacja polityki i aktualności katalogu
 ```
 
@@ -51,6 +52,7 @@ Kod projektu jest udostępniony na licencji [MIT](LICENSE).
 
 - To **nieoficjalny** projekt, niezwiązany z BedBooking ani przez nich nie wspierany. Nazwa „BedBooking"
   służy wyłącznie do wskazania API, z którym serwer współpracuje.
-- `docs/api/swagger.json` to migawka specyfikacji API opublikowanej przez dostawcę; należy do niego i nie jest
-  objęta licencją MIT.
+- Specyfikacja API należy do dostawcy i nie jest częścią repozytorium (`npm run spec:fetch` pobiera ją lokalnie).
+  `docs/api/operations-index.json` zawiera tylko listę operacji (metoda, ścieżka, krótki opis) potrzebną do
+  współpracy z API.
 - Zależności mają własne licencje (MIT, ISC, BSD) — patrz `node_modules/*/LICENSE`.

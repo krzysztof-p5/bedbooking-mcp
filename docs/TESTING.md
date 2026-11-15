@@ -8,9 +8,9 @@ ani testów powtarzających implementację.
 
 | Poziom | Co sprawdza | Jak |
 |---|---|---|
-| Polityka operacji | Każda operacja API jest sklasyfikowana; niezmienniki bezpieczeństwa klasyfikacji | `test/api-catalog.test.mjs` na migawce `swagger.json` |
+| Polityka operacji | Każda operacja API jest sklasyfikowana; niezmienniki bezpieczeństwa klasyfikacji | `test/api-catalog.test.mjs` na indeksie `operations-index.json`; przy lokalnej kopii specyfikacji także zgodność indeksu z nią |
 | Jednostkowe | Konfiguracja, algorytm polityki, budowa ścieżek i ciał żądań, redakcja logów, TokenManager | Czyste funkcje, bez sieci |
-| Kontraktowe | Żądanie zbudowane przez każde narzędzie zgadza się ze specyfikacją: metoda, ścieżka, nazwy i położenie parametrów, pola wymagane | Tabelarycznie, na podstawie `swagger.json` |
+| Kontraktowe | Żądanie zbudowane przez każde narzędzie zgadza się ze specyfikacją: metoda, ścieżka, nazwy i położenie parametrów, pola wymagane | Tabelarycznie, na podstawie specyfikacji (lokalna kopia z `npm run spec:fetch`) |
 | Integracyjne MCP | Prawdziwy serwer i klient MCP połączone w pamięci, API zastąpione atrapą HTTP | `InMemoryTransport` z SDK + atrapa `fetch` |
 | Live (opcjonalne) | Zgodność z prawdziwym API | Tylko odczyt, tylko lokalnie: `npm run test:live` (`test/live/`); zasady niżej, w sekcji „Praca na koncie produkcyjnym" |
 

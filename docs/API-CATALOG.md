@@ -1,7 +1,7 @@
 # Katalog operacji API BedBooking
 
 > Plik generowany — nie edytuj recznie. Zrodlo: [api/operation-policy.json](api/operation-policy.json)
-> i [api/swagger.json](api/swagger.json) (API v2.1.0). Regeneracja: `npm run catalog`.
+> i [api/operations-index.json](api/operations-index.json) (operacje API v2.1.0). Regeneracja: `npm run catalog`.
 
 ## Podsumowanie
 

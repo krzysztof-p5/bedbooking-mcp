@@ -1,12 +1,16 @@
 import { test, describe } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   SPEC_PATH,
+  INDEX_PATH,
   POLICY_PATH,
   CATALOG_PATH,
   readJson,
   listOperations,
+  buildIndex,
+  serializeIndex,
+  operationsOf,
   validatePolicy,
   renderCatalog,
 } from '../scripts/api-catalog.mjs';
@@ -147,9 +151,55 @@ describe('renderCatalog', () => {
   });
 });
 
+describe('operations index', () => {
+  const spec = {
+    info: { version: '9.9' },
+    paths: {
+      '/rooms': { get: { summary: ' List rooms ', description: 'long vendor text', parameters: [] } },
+      '/rooms/{id}': { delete: { summary: 'Delete' }, parameters: [] },
+    },
+  };
+  const policy = {
+    groups,
+    operations: {
+      'GET /rooms': planned(),
+      'DELETE /rooms/{id}': planned({ access: 'destructive', tool: 'bedbooking_rooms_delete' }),
+    },
+  };
+
+  test('keeps only method, path and summary of each operation, not the rest of the specification', () => {
+    const index = buildIndex(spec);
+    assert.equal(index.version, '9.9');
+    assert.deepEqual(index.operations, [
+      { method: 'GET', path: '/rooms', summary: 'List rooms' },
+      { method: 'DELETE', path: '/rooms/{id}', summary: 'Delete' },
+    ]);
+    assert.doesNotMatch(serializeIndex(index), /long vendor text/);
+  });
+
+  test('validates and renders exactly as the full specification does', () => {
+    const index = JSON.parse(serializeIndex(buildIndex(spec)));
+    assert.deepEqual(operationsOf(index), listOperations(spec));
+    assert.deepEqual(validatePolicy(index, policy), validatePolicy(spec, policy));
+    assert.equal(renderCatalog(index, policy), renderCatalog(spec, policy));
+    assert.match(validatePolicy(index, { groups, operations: {} })[0], /GET \/rooms: brak wpisu/);
+  });
+});
+
 describe('repository policy (docs/api)', () => {
-  const spec = readJson(SPEC_PATH);
+  const spec = readJson(INDEX_PATH);
   const policy = readJson(POLICY_PATH);
+
+  test.skipIf(!existsSync(SPEC_PATH))(
+    'the committed index matches the local copy of the specification',
+    () => {
+      assert.equal(
+        readFileSync(INDEX_PATH, 'utf8').replaceAll('\r\n', '\n'),
+        serializeIndex(buildIndex(readJson(SPEC_PATH))),
+        'uruchom `npm run catalog`',
+      );
+    },
+  );
 
   test('classifies every operation of the BedBooking API snapshot', () => {
     assert.deepEqual(validatePolicy(spec, policy), []);

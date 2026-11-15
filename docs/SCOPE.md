@@ -11,7 +11,8 @@ Odbiorcy: Claude Desktop, Claude Code oraz dowolny inny klient zgodny z MCP.
 ## Źródło API
 
 - Dokumentacja: <https://api.bed-booking.com/docs/> (Swagger 2.0, wersja API 2.1.0)
-- Migawka specyfikacji w repozytorium: [api/swagger.json](api/swagger.json) (pobrana 2026-11-11)
+- Specyfikacja należy do dostawcy i nie jest w repozytorium: `npm run spec:fetch` pobiera ją lokalnie do
+  `docs/api/swagger.json`. W repozytorium jest tylko lista operacji: [api/operations-index.json](api/operations-index.json)
 - API ma **75 operacji**; pełna lista z klasyfikacją: [API-CATALOG.md](API-CATALOG.md)
 
 ## W zakresie v1

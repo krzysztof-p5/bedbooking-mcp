@@ -4,6 +4,9 @@ coverage/
 *.log
 *.tgz
 
+# Specyfikacja API dostawcy: tylko lokalnie (npm run spec:fetch), nie rozpowszechniamy jej
+docs/api/swagger.json
+
 # Sekrety — nigdy do repozytorium
 .env
 .env.*

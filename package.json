@@ -34,6 +34,7 @@
     "test:live": "node scripts/run-vitest.mjs run --config vitest.live.config.ts",
     "catalog": "node scripts/api-catalog.mjs",
     "catalog:check": "node scripts/api-catalog.mjs --check",
+    "spec:fetch": "node scripts/api-catalog.mjs --fetch",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run catalog:check && npm run build"
   },
   "dependencies": {

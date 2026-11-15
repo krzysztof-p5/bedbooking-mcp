@@ -1,0 +1,382 @@
+{
+  "$comment": "Generowany przez `npm run catalog` z lokalnej kopii specyfikacji (`npm run spec:fetch`). Nie edytuj recznie.",
+  "source": "https://api.bed-booking.com/docs/swagger/swagger.json",
+  "version": "2.1.0",
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}",
+      "summary": "Get list of amentities for object/room"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/amentity/index",
+      "summary": "Post list of amentities for object/room"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/amentity/room",
+      "summary": "Post list of amentities for object/room"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/amentity/batch",
+      "summary": "Post list of amentities for object/room"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/amentity/list/",
+      "summary": "Get list of amentities"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/calendar/index",
+      "summary": "Get all calendars"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/calendar/index/id_calendar/{id_calendar}",
+      "summary": "Get a single calendar"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/calendar/index/",
+      "summary": "Add a new calendar"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/calendar/days/id_calendar/{id_calendar}",
+      "summary": "Get marked days for calendar"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/calendar/days/",
+      "summary": "Seet marked days for calendar"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/calendar/addday/",
+      "summary": "Add marked days for calendar"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/calendar/delday/",
+      "summary": "Deleted marked days for calendar"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/invoice/index/id_reservation/{id_reservation}",
+      "summary": "Get a single invoice from reservation"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/invoice/index/id_reservation/{id_reservation}",
+      "summary": "Add a single invoice to reservation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/invoice/rates",
+      "summary": "Get rates"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/currency/",
+      "summary": "get currency dictionary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/country/lang/{lang}",
+      "summary": "get country dictionary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/objecttype/lang/{lang}",
+      "summary": "get types of object"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/templates/",
+      "summary": "Get templates email/sms"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/info/icalendar_notification_status/{icalendar_notification_status}/booking_notification_status/{booking_notification_status}/icalendar_notification_id_row/{icalendar_notification_id_row}/booking_notification_id_row/{booking_notification_id_row}/",
+      "summary": "Get system information for android"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/numberofnotifications/",
+      "summary": "Get numbers of booking.com and icalendar notifications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/changeinfo/last_sync_date/{last_sync_date}/id_calendar/{id_calendar}/",
+      "summary": "Get information about changes on server"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/misc/roomtypes/lang/{lang}/",
+      "summary": "Get list of room types"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/notification/index/lang/{lang}/page/{page}/modify_date/{modify_date}",
+      "summary": "Get notifications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/notification/read/",
+      "summary": "Read notifications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/notification/delete/",
+      "summary": "Delete notifications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/notification/seen/",
+      "summary": "Seen notifications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/object/index/",
+      "summary": "Get all user objects"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v2/object/index/",
+      "summary": "Update user object"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/object/index/",
+      "summary": "Add a new user object"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/object/index/id_calendar/{id_calendar}",
+      "summary": "Get one object"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/object/logo/id_calendar/{id_calendar}",
+      "summary": "Upload profile logo"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v2/object/logo/id_calendar/{id_calendar}",
+      "summary": "Delete logo from profile"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/pricemulti/rooms/id_calendar/{id_calendar}",
+      "summary": "Get rooms with integration settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/pricemulti/room/id_calendar/{id_calendar}/id_room/{id_room}",
+      "summary": "Get room with integration settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}/start/{start}/end/{end}/id_room/{id_room}/",
+      "summary": "Get prices matrix"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}",
+      "summary": "POST Prices"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/pricemulti/batch/id_object/{id_object}/id_calendar/{id_calendar}",
+      "summary": "POST Prices batch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/pricemulti/settings/id_object/{id_object}/id_calendar/{id_calendar}",
+      "summary": "Get prices settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/pricemulti/prices/id_object/{id_object}/id_calendar/{id_calendar}",
+      "summary": "POST Prices settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/pricemulti/restrictions/id_object/{id_object}/id_calendar/{id_calendar}",
+      "summary": "POST Restrictions settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/pricemulti/taxes/id_object/{id_object}/id_calendar/{id_calendar}",
+      "summary": "POST Taxes settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/pricemulti/food/id_object/{id_object}/id_calendar/{id_calendar}",
+      "summary": "POST Food settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/provenances/index/modify_date/{modify_date}",
+      "summary": "Get the provenances list"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/provenances/index",
+      "summary": "Add a new provenances"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/provenances/update/id/{id}",
+      "summary": "Update a single provenances"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/reservation/index/id_reservation/{id_reservation}",
+      "summary": "Get a single reservation"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v2/reservation/index/id_reservation/{id_reservation}",
+      "summary": "Update a single reservation"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v2/reservation/index/id_reservation/{id_reservation}",
+      "summary": "Delete a single reservation"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/reservation/index/",
+      "summary": "Add a new reservation"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/reservation/update/id_reservation/{id_reservation}",
+      "summary": "Update a single reservation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/reservation/list/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}",
+      "summary": "Get a list reservation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/reservation/price/id_room/{id_room}/date_from/{date_from}/date_to/{date_to}/persons/{persons}/kids/{kids}/kids_age/{kids_age}/service/{service}/service_persons/{service_persons}/",
+      "summary": "Get the price for reservation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/reservation/pdf/id_reservation/{id_reservation}/lang/{lang}",
+      "summary": "Get PDF for reservation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}",
+      "summary": "Get all undeleted rooms"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/room/index/id_room/{id_room}/id_calendar/{id_calendar}",
+      "summary": "Get a single room"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/room/update/",
+      "summary": "Update a room"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/room/index/",
+      "summary": "Add a new room"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v2/room/index/id_room/{id_room}",
+      "summary": "Delete a room"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/room/free",
+      "summary": "Get free rooms in specified period time and persons count"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/room/sort",
+      "summary": "Sort rooms"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/service/index/lang/{lang}",
+      "summary": "Get user additional services"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/template/index/id/{id}",
+      "summary": "get template"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/template/index/",
+      "summary": "update template"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/template/default/lang/{lang}",
+      "summary": "get template"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/template/reset",
+      "summary": "reset templates"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/typeofpaymentdictionary/index/modify_date/{modify_date}",
+      "summary": "Get the list type of payment dictionary"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/typeofpaymentdictionary/index",
+      "summary": "Add a new type of payment dictionary"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/typeofpaymentdictionary/update/id/{id}",
+      "summary": "Update a single type of payment"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v2/user/index/",
+      "summary": "Update a user account"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v2/user/update",
+      "summary": "Update user data"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/user/index",
+      "summary": "Get user data"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/user/register/",
+      "summary": "Register new user"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/user/reset/",
+      "summary": "Reset user password"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/user/password/",
+      "summary": "Change user password"
+    }
+  ]
+}

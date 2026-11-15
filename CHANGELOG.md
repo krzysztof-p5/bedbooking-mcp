@@ -30,6 +30,7 @@ Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku
 ### Licencja
 
 - Projekt udostępniony na licencji MIT (`LICENSE`).
+- Specyfikacja API dostawcy nie jest rozpowszechniana z projektem (`npm run spec:fetch` pobiera ją lokalnie).
 
 ### Bezpieczeństwo
 

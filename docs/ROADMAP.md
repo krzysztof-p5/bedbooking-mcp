@@ -8,7 +8,8 @@ działające na prawdziwym koncie. Następny etap: M4 (narzędzia zapisu, najpie
 
 ## M0 — Planowanie
 
-- [x] Analiza API (75 operacji, schemat autoryzacji), migawka `docs/api/swagger.json`
+- [x] Analiza API (75 operacji, schemat autoryzacji); specyfikacja tylko lokalnie (`npm run spec:fetch`),
+      w repozytorium indeks operacji `docs/api/operations-index.json`
 - [x] Klasyfikacja wszystkich operacji: grupa, poziom dostępu, nazwa narzędzia (`docs/api/operation-policy.json`)
 - [x] Generator i walidator katalogu z testami (`scripts/api-catalog.mjs`, `test/api-catalog.test.mjs`)
 - [x] Dokumentacja: zakres, architektura, bezpieczeństwo, tryby dostępu, strategia testów
@@ -87,7 +88,7 @@ Kolejność według wartości dla użytkownika:
 | 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. Na planie właściciela odczyty `pricemulti` działają (2026-11-12). | M3 |
 | 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. | przed M4 |
 | 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
-| 9 | Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium, czy zastąpić ją skryptem pobierającym? | Przed upublicznieniem repozytorium |
+| 9 | ~~Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium?~~ **Rozstrzygnięte 2026-11-15: nie.** Plik usunięty z repozytorium i z historii; zastępuje go `npm run spec:fetch` i indeks operacji. | — |
 
 ## Dziennik decyzji
 
@@ -107,4 +108,5 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-15 | Link faktury z API traktujemy jako poświadczenie (logowanie do systemu fakturowego bez hasła) i nigdy go nie zwracamy |
 | 2026-11-15 | Na Linuksie wymagamy Secret Service — bez cichego zapasu do keyringu jądra (znika po restarcie, niewidoczny dla klienta MCP z innej sesji) |
 | 2026-11-15 | Licencja MIT; właściciel praw: Krzysztof Marciniak. Projekt opisany jako nieoficjalny, specyfikacja dostawcy wyłączona z licencji |
+| 2026-11-15 | Specyfikacji dostawcy nie rozpowszechniamy: w repozytorium tylko indeks operacji (metoda, ścieżka, krótki opis), pełna specyfikacja pobierana lokalnie; usunięta także z historii gita |
 | 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |

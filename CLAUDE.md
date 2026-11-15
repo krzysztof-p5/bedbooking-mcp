@@ -24,7 +24,8 @@ Serwer MCP dla API BedBooking. Projekt jest prowadzony według dokumentacji w `d
 ```sh
 npm run check          # wszystko, co sprawdza CI — uruchom przed commitem
 npm test
-npm run catalog        # po zmianie operation-policy.json
+npm run catalog        # po zmianie operation-policy.json (i po spec:fetch)
+npm run spec:fetch     # lokalna kopia specyfikacji API (nie trafia do repozytorium)
 npm run build
 ```
 
@@ -35,4 +36,6 @@ npm run build
 - Formatowanie: `npm run format` (prettier).
 - Dokumentacja po polsku; kod, identyfikatory, nazwy narzędzi i komunikaty commitów po angielsku.
 - Nazwy narzędzi: `bedbooking_<grupa>_<akcja>`, snake_case.
-- `docs/api/swagger.json` to migawka specyfikacji dostawcy — nie edytuj ręcznie, tylko podmieniaj całość.
+- Specyfikacji dostawcy nie trzymamy w repozytorium. `npm run spec:fetch` pobiera ją lokalnie do
+  `docs/api/swagger.json` (ignorowany przez git), a `npm run catalog` odświeża z niej
+  `docs/api/operations-index.json` (metoda, ścieżka, krótki opis) — tego pliku nie edytuj ręcznie.

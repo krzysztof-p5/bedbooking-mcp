@@ -1,15 +1,23 @@
-// Validates docs/api/operation-policy.json against the swagger snapshot and
-// renders docs/API-CATALOG.md (scope + progress view of every API operation).
+// Validates docs/api/operation-policy.json against the list of API operations
+// and renders docs/API-CATALOG.md (scope + progress view of every API operation).
 //
-//   node scripts/api-catalog.mjs          regenerate docs/API-CATALOG.md
-//   node scripts/api-catalog.mjs --check  fail if the policy is invalid or the catalog is stale
+// The vendor's specification is not kept in the repository (it belongs to
+// BedBooking). The repository holds docs/api/operations-index.json instead:
+// method, path and summary of each operation. A local copy of the full
+// specification (docs/api/swagger.json, ignored by git) refreshes the index.
+//
+//   node scripts/api-catalog.mjs          regenerate the index (when the spec is present) and the catalog
+//   node scripts/api-catalog.mjs --check  fail if the policy is invalid, or the index or the catalog is stale
+//   node scripts/api-catalog.mjs --fetch  download the current specification to docs/api/swagger.json
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const SPEC_URL = 'https://api.bed-booking.com/docs/swagger/swagger.json';
 export const SPEC_PATH = join(ROOT, 'docs', 'api', 'swagger.json');
+export const INDEX_PATH = join(ROOT, 'docs', 'api', 'operations-index.json');
 export const POLICY_PATH = join(ROOT, 'docs', 'api', 'operation-policy.json');
 export const CATALOG_PATH = join(ROOT, 'docs', 'API-CATALOG.md');
 
@@ -48,10 +56,31 @@ export function listOperations(spec) {
   return operations;
 }
 
+/** The repository's stand-in for the specification: only what the policy and the catalog need. */
+export function buildIndex(spec) {
+  return {
+    $comment:
+      'Generowany przez `npm run catalog` z lokalnej kopii specyfikacji (`npm run spec:fetch`). Nie edytuj recznie.',
+    source: SPEC_URL,
+    version: spec.info?.version ?? '?',
+    operations: listOperations(spec).map(({ method, path, summary }) => ({ method, path, summary })),
+  };
+}
+
+export const serializeIndex = (index) => `${JSON.stringify(index, null, 2)}\n`;
+
+/** Operations of either a full specification or an index, as [{ key, method, path, summary }]. */
+export function operationsOf(source) {
+  if (source.paths) return listOperations(source);
+  return (source.operations ?? []).map((op) => ({ key: `${op.method} ${op.path}`, ...op }));
+}
+
+const versionOf = (source) => source.info?.version ?? source.version ?? '?';
+
 /** Returns a list of human-readable problems; empty list means the policy is valid. */
-export function validatePolicy(spec, policy) {
+export function validatePolicy(source, policy) {
   const errors = [];
-  const operations = listOperations(spec);
+  const operations = operationsOf(source);
   const specKeys = new Set(operations.map((op) => op.key));
   const entries = policy.operations ?? {};
   const groups = policy.groups ?? {};
@@ -112,7 +141,7 @@ export function validatePolicy(spec, policy) {
   }
 
   for (const key of Object.keys(entries)) {
-    if (!specKeys.has(key)) errors.push(`${key}: wpis w polityce bez odpowiednika w swagger.json`);
+    if (!specKeys.has(key)) errors.push(`${key}: wpis w polityce bez odpowiednika w API`);
   }
   return errors;
 }
@@ -121,8 +150,8 @@ const ACCESS_LABEL = { read: 'odczyt', write: 'zapis', destructive: 'destrukcyjn
 const STATUS_LABEL = { planned: '⬜ planowane', implemented: '✅ gotowe' };
 const cell = (text) => String(text ?? '').replaceAll('|', '\\|');
 
-export function renderCatalog(spec, policy) {
-  const operations = listOperations(spec).map((op) => ({ ...op, ...policy.operations[op.key] }));
+export function renderCatalog(source, policy) {
+  const operations = operationsOf(source).map((op) => ({ ...op, ...policy.operations[op.key] }));
   const active = operations.filter((op) => op.access !== 'excluded');
   const excluded = operations.filter((op) => op.access === 'excluded');
   const done = active.filter((op) => op.status === 'implemented').length;
@@ -132,7 +161,7 @@ export function renderCatalog(spec, policy) {
     '# Katalog operacji API BedBooking',
     '',
     '> Plik generowany — nie edytuj recznie. Zrodlo: [api/operation-policy.json](api/operation-policy.json)',
-    `> i [api/swagger.json](api/swagger.json) (API v${spec.info?.version ?? '?'}). Regeneracja: \`npm run catalog\`.`,
+    `> i [api/operations-index.json](api/operations-index.json) (operacje API v${versionOf(source)}). Regeneracja: \`npm run catalog\`.`,
     '',
     '## Podsumowanie',
     '',
@@ -173,23 +202,51 @@ export function renderCatalog(spec, policy) {
   return `${lines.join('\n')}\n`;
 }
 
-function main(argv) {
-  const spec = readJson(SPEC_PATH);
+const readText = (path) => {
+  try {
+    return readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+  } catch {
+    return ''; // a missing file is reported as stale
+  }
+};
+
+async function fetchSpec() {
+  const response = await globalThis.fetch(SPEC_URL);
+  if (!response.ok) throw new Error(`${SPEC_URL}: HTTP ${response.status}`);
+  const spec = await response.json();
+  if (!spec || typeof spec.paths !== 'object')
+    throw new Error(`${SPEC_URL}: to nie jest specyfikacja Swagger`);
+  writeFileSync(SPEC_PATH, `${JSON.stringify(spec, null, 4)}\n`);
+  console.log(`Zapisano ${SPEC_PATH} (API v${versionOf(spec)}, operacji: ${listOperations(spec).length})`);
+  return 0;
+}
+
+async function main(argv) {
+  if (argv.includes('--fetch')) return fetchSpec();
+  const check = argv.includes('--check');
+
+  // Without a local specification the committed index is taken as it is (CI).
+  if (existsSync(SPEC_PATH)) {
+    const fresh = serializeIndex(buildIndex(readJson(SPEC_PATH)));
+    if (check && readText(INDEX_PATH) !== fresh) {
+      console.error(
+        'docs/api/operations-index.json nie zgadza sie z docs/api/swagger.json — uruchom `npm run catalog`.',
+      );
+      return 1;
+    }
+    if (!check) writeFileSync(INDEX_PATH, fresh);
+  }
+
+  const index = readJson(INDEX_PATH);
   const policy = readJson(POLICY_PATH);
-  const errors = validatePolicy(spec, policy);
+  const errors = validatePolicy(index, policy);
   if (errors.length > 0) {
     console.error(`Polityka operacji jest niepoprawna:\n- ${errors.join('\n- ')}`);
     return 1;
   }
-  const catalog = renderCatalog(spec, policy);
-  if (argv.includes('--check')) {
-    let current = '';
-    try {
-      current = readFileSync(CATALOG_PATH, 'utf8').replaceAll('\r\n', '\n');
-    } catch {
-      // missing file is reported as stale below
-    }
-    if (current !== catalog) {
+  const catalog = renderCatalog(index, policy);
+  if (check) {
+    if (readText(CATALOG_PATH) !== catalog) {
       console.error('docs/API-CATALOG.md jest nieaktualny — uruchom `npm run catalog`.');
       return 1;
     }
@@ -201,5 +258,13 @@ function main(argv) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  process.exitCode = main(process.argv.slice(2));
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    },
+  );
 }

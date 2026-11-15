@@ -69,7 +69,9 @@ Kolejność według wartości dla użytkownika:
 
 - [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia po decyzji o npm / `.mcpb`)
 - [ ] Przegląd bezpieczeństwa całości (`/security-review`)
-- [ ] Decyzja: publikacja npm / paczka `.mcpb`
+- [x] Licencja: MIT (`LICENSE`, pole `license` w `package.json`, sekcja w README)
+- [ ] Decyzja: publikacja npm / paczka `.mcpb` — paczka z binariami musi dołączyć ich licencje (linuksowe
+      binaria `@napi-rs/keyring` linkują statycznie `libdbus`: AFL-2.1 OR GPL-2.0-or-later)
 - [ ] Ograniczenie do wybranych kalendarzy (`BEDBOOKING_CALENDARS`)
 - [ ] **Wydanie 1.0.0**
 
@@ -85,6 +87,7 @@ Kolejność według wartości dla użytkownika:
 | 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. Na planie właściciela odczyty `pricemulti` działają (2026-11-12). | M3 |
 | 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. | przed M4 |
 | 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
+| 9 | Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium, czy zastąpić ją skryptem pobierającym? | Przed upublicznieniem repozytorium |
 
 ## Dziennik decyzji
 
@@ -103,4 +106,5 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-15 | Wydanie 0.1.0 instalowane z lokalnej kopii repozytorium (`node dist/cli.js`); publikacja npm / `.mcpb` pozostaje decyzją M5 |
 | 2026-11-15 | Link faktury z API traktujemy jako poświadczenie (logowanie do systemu fakturowego bez hasła) i nigdy go nie zwracamy |
 | 2026-11-15 | Na Linuksie wymagamy Secret Service — bez cichego zapasu do keyringu jądra (znika po restarcie, niewidoczny dla klienta MCP z innej sesji) |
+| 2026-11-15 | Licencja MIT; właściciel praw: Krzysztof Marciniak. Projekt opisany jako nieoficjalny, specyfikacja dostawcy wyłączona z licencji |
 | 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |

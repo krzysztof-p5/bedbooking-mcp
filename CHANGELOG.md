@@ -27,6 +27,10 @@ Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku
   `--config-file <ścieżka>`, domyślnie poza Windows `~/.config/bedbooking-mcp/.env`.
 - Testy na żywym API tylko do odczytu (`npm run test:live`) z blokadą wszystkich żądań innych niż odczyt.
 
+### Licencja
+
+- Projekt udostępniony na licencji MIT (`LICENSE`).
+
 ### Bezpieczeństwo
 
 - Z wyników usuwane są poświadczenia zawarte w danych API: `ical_token` pokoju, klucze PayU obiektu,

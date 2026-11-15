@@ -30,8 +30,8 @@ export interface ApiRequest {
   requiredPathParams?: readonly string[];
   /** Filters appended to the path as "/key/value" pairs. */
   extraPathParams?: PathParams;
-  /** Query string parameters; missing values are left out. */
-  query?: PathParams;
+  /** Query string parameters, encoded like a form (arrays as key[]); missing values are left out. */
+  query?: FormBody;
   /** Sent as application/x-www-form-urlencoded. */
   form?: FormBody;
   /** Sent as application/json. Mutually exclusive with `form`. */

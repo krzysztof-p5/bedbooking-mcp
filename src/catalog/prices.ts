@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   asArray,
   asRecord,
@@ -73,22 +74,31 @@ export const priceTools = [
       id_calendar: calendarId,
       date_from: isoDate('First day of the period'),
       date_to: isoDate('Last day of the period'),
-      id_room: id('Only this room; all rooms when omitted').optional(),
+      id_rooms: z
+        .array(id('Room ID'))
+        .min(1)
+        .max(100)
+        .optional()
+        .describe('Only these rooms; all rooms when omitted'),
     },
     request: (args) => {
       if (args.date_from > args.date_to) throw new InputError('date_from must not be after date_to');
       if (daysBetween(args.date_from, args.date_to) + 1 > MAX_MATRIX_DAYS) {
         throw new InputError(`the period can span at most ${MAX_MATRIX_DAYS} days; ask for it in parts`);
       }
+      const rooms = [...new Set(args.id_rooms ?? [])];
       return {
         pathParams: {
           id_object: args.id_object,
           id_calendar: args.id_calendar,
           start: args.date_from,
           end: args.date_to,
-          id_room: args.id_room,
+          // The path takes one room; with "1,2" or similar it silently uses the first.
+          // Several rooms work only as a repeated query parameter (checked on the live API).
+          id_room: rooms.length === 1 ? rooms[0] : undefined,
         },
         requiredPathParams: ['id_object', 'id_calendar', 'start', 'end'],
+        query: rooms.length > 1 ? { id_room: rooms } : undefined,
       };
     },
     output: (result) => ({ rooms: asArray(result.data).map(presentMatrixRoom) }),

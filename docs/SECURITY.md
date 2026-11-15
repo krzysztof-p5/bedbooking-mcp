@@ -90,6 +90,18 @@ liczy SHA-1 w pamięci i zapisuje dopiero po udanym wywołaniu `/authorize`. Log
 | Zamykanie przy błędzie konfiguracji | Nieznany tryb lub grupa → serwer nie startuje, zamiast zgadywać |
 | Obrona w głąb | Polityka dostępu sprawdzana przy rejestracji narzędzi **i** ponownie tuż przed każdym żądaniem HTTP |
 
+### Poświadczenia ukryte w danych API
+
+Niektóre odpowiedzi API zawierają klucze, które dają dostęp z pominięciem logowania. Nie trafiają do wyników
+narzędzi (testy jednostkowe i live to sprawdzają):
+
+| Pole | Dlaczego |
+|---|---|
+| `ical_token` pokoju | Klucz publicznego kanału iCal z rezerwacjami |
+| `payu_*` obiektu | Klucze płatności online PayU |
+| `link` faktury | Przekierowuje do systemu fakturowego z `api_token` i `fast_login` — logowanie do konta fakturowego bez hasła |
+| pola typu `*secret*`, `*token*`, `*api_key*`, `*password*`, `*signature*` w obiektach i ustawieniach cenników | Ogólny filtr `withoutSecrets` na pola o nieopisanym kształcie |
+
 ## Model zagrożeń
 
 | Zagrożenie | Ograniczenie |

@@ -46,10 +46,10 @@ Kolejność według wartości dla użytkownika:
 - [x] `account` (1) — tylko pola identyfikujące konto
 - [x] `dictionaries` (7) — usunięte pozycje domyślnie ukryte
 - [x] `invoices` (2), `notifications` (2), `templates` (3), `amenities` (2) — link faktury ukryty do weryfikacji
-- [x] Testy live (tylko odczyt): `npm run test:live` — 27 testów obejmujących wszystkie 34 narzędzia, przechodzą
+- [x] Testy live (tylko odczyt): `npm run test:live` — 28 testów obejmujących wszystkie 34 narzędzia, przechodzą
       na koncie właściciela (2026-11-13)
-- [ ] Rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md: link faktury, kształt udogodnień, tablica pokoi
-      w macierzy cen
+- [x] Rozstrzygnięcie pytań oznaczonych ⚠ w ARCHITECTURE.md (2026-11-15): link faktury to poświadczenie (ukryty na stałe),
+      udogodnienia czytane poprawnie (błąd: `items` jako obiekt), kilka pokoi w macierzy cen przez `?id_room[]=`
 - [ ] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku**
 
 ## M4 — Narzędzia zapisu (28) i destrukcyjne (5)

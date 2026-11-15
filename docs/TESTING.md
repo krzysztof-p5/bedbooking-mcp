@@ -74,6 +74,8 @@ jest ograniczony:
 - Asercje porównują kształt (`test/live/shape.ts`): komunikat błędu podaje ścieżkę i typy, nigdy wartości.
 - Ostatni test sprawdza, że wywołano każde zaimplementowane narzędzie odczytu — nowe narzędzie bez testu live
   go nie przejdzie.
+- Fakturę sprawdza test włączany zmienną `BEDBOOKING_LIVE_INVOICE_RESERVATION=<ID rezerwacji z fakturą>` — ID podaje
+  właściciel przy uruchomieniu, nie zapisujemy go w repozytorium.
 - Sprawdzają kształt odpowiedzi (pola, typy), nie konkretne wartości.
 - Odpowiedzi z prawdziwego konta **nie trafiają do repozytorium** — ani jako fixtures, ani w logach, ani
   w opisach zgłoszeń. Dane do testów piszemy ręcznie na wzór struktury.

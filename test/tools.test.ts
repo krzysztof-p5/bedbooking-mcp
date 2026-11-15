@@ -347,9 +347,24 @@ describe('requests built by each tool', () => {
     ],
     [
       'bedbooking_prices_get_matrix',
-      { id_object: 3, id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-01', id_room: 7 },
+      { id_object: 3, id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-01', id_rooms: [7] },
       {
         path: '/api/v2/pricemulti/index/id_object/3/id_calendar/12/start/2027-07-01/end/2027-07-01/id_room/7/',
+      },
+    ],
+    [
+      'bedbooking_prices_get_matrix',
+      { id_object: 3, id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-01', id_rooms: [7, 7] },
+      {
+        path: '/api/v2/pricemulti/index/id_object/3/id_calendar/12/start/2027-07-01/end/2027-07-01/id_room/7/',
+      },
+    ],
+    [
+      'bedbooking_prices_get_matrix',
+      { id_object: 3, id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-01', id_rooms: [7, 8] },
+      {
+        // The path takes only one room; several go as a repeated query parameter.
+        path: '/api/v2/pricemulti/index/id_object/3/id_calendar/12/start/2027-07-01/end/2027-07-01/?id_room%5B%5D=7&id_room%5B%5D=8',
       },
     ],
     [
@@ -520,6 +535,12 @@ describe('input validation', () => {
       /language code/,
     ],
     ['amenities without an object', 'bedbooking_amenities_get', { id_room: 7 }, /./],
+    [
+      'an empty room list in the price matrix',
+      'bedbooking_prices_get_matrix',
+      { id_object: 3, id_calendar: 12, date_from: '2027-07-01', date_to: '2027-07-31', id_rooms: [] },
+      /./,
+    ],
   ];
 
   test.each(invalid)('rejects %s without calling the API', async (_name, tool, args, message) => {
@@ -783,6 +804,75 @@ describe('results', () => {
       created_at: '2014-06-30T06:01:25.000Z',
       last_login_at: '2027-07-01T00:00:00.000Z',
     });
+  });
+
+  test('the amenity dictionary is flattened from its categories, without retired entries', async () => {
+    const entry = (id: string, name: string, category: string, deleted = '0') => ({
+      id,
+      name,
+      category,
+      deleted,
+      created_at: '1600000000',
+      updated_at: '1600000000',
+    });
+    const dictionary = {
+      general: [entry('1', 'parking', 'general'), entry('2', 'free WiFi', 'general')],
+      kitchen: [entry('14', 'fridge', 'kitchen'), entry('99', 'retired', 'kitchen', '1')],
+    };
+    const active = await startServer({ responders: [json(200, { messages: [''], items: dictionary })] });
+    expect((await active.call('bedbooking_amenities_list_available')).json).toEqual({
+      amenities: [
+        { id: '1', name: 'parking', category: 'general' },
+        { id: '2', name: 'free WiFi', category: 'general' },
+        { id: '14', name: 'fridge', category: 'kitchen' },
+      ],
+    });
+    const all = await startServer({ responders: [ok(dictionary)] });
+    const withDeleted = (await all.call('bedbooking_amenities_list_available', { include_deleted: true }))
+      .json as {
+      amenities: { id: string; deleted: boolean }[];
+    };
+    expect(withDeleted.amenities.map((a) => [a.id, a.deleted])).toEqual([
+      ['1', false],
+      ['2', false],
+      ['14', false],
+      ['99', true],
+    ]);
+  });
+
+  test('amenities of an object say whether they cover the whole object or which rooms', async () => {
+    const { call } = await startServer({
+      responders: [ok({ '1': ['0'], '14': ['920072', '920074'], '15': ['0', '920071'] })],
+    });
+    expect((await call('bedbooking_amenities_get', { id_object: 3 })).json).toEqual({
+      amenities: [
+        { id_amenity: '1', whole_object: true, rooms: [] },
+        { id_amenity: '14', whole_object: false, rooms: ['920072', '920074'] },
+        { id_amenity: '15', whole_object: true, rooms: ['920071'] },
+      ],
+    });
+  });
+
+  test('an object without amenities gets an empty list (the API sends [] instead of a map)', async () => {
+    const { call } = await startServer({ responders: [ok([])] });
+    expect((await call('bedbooking_amenities_get', { id_object: 3, id_room: 7 })).json).toEqual({
+      amenities: [],
+    });
+  });
+
+  test('an invoice sent as a single object (as the live API does) loses its link too', async () => {
+    const { call } = await startServer({
+      responders: [
+        ok({
+          number: 'FV 2/07/2027',
+          link: 'https://api.bed-booking.com/x/y?p=1&x=2&i=3',
+          price: '100.00',
+          currency: 'PLN',
+        }),
+      ],
+    });
+    const outcome = await call('bedbooking_invoices_get', { id_reservation: 9001 });
+    expect(outcome.json).toEqual({ number: 'FV 2/07/2027', price: '100.00', currency: 'PLN' });
   });
 
   test('an invoice never shows the link to its document', async () => {

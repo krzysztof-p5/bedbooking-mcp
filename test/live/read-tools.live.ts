@@ -80,6 +80,7 @@ describe.skipIf(!enabled)('live read tools (production account, read-only)', () 
   let id_calendar: number;
   let id_object: number;
   let id_room: number;
+  let id_room2: number | undefined;
   let id_reservation: number | undefined;
 
   beforeAll(async () => {
@@ -160,6 +161,8 @@ describe.skipIf(!enabled)('live read tools (production account, read-only)', () 
         },
       );
       id_room = Number(field(rooms, 'rooms', 0, 'id'));
+      const second = field(rooms, 'rooms', 1, 'id');
+      id_room2 = second === undefined ? undefined : Number(second);
       expect(id_room).toBeGreaterThan(0);
       await expectShape('bedbooking_rooms_get', { id_room, id_calendar }, { id: ID, name: 'string' });
     });
@@ -229,16 +232,24 @@ describe.skipIf(!enabled)('live read tools (production account, read-only)', () 
           ],
         },
       );
-      const one = await expectShape(
-        'bedbooking_prices_get_matrix',
-        { id_object, id_calendar, date_from: daysFromNow(0), date_to: daysFromNow(2), id_room },
-        { rooms: [{ id_room: ID }] },
-      );
-      // The room filter narrows the result.
-      expect((field(one, 'rooms') as unknown[]).length).toBeLessThanOrEqual(
-        (field(data, 'rooms') as unknown[]).length,
-      );
-      expect((field(one, 'rooms') as unknown[]).length).toBeLessThanOrEqual(1);
+      expect((field(data, 'rooms') as unknown[]).length).toBeGreaterThan(0);
+      const roomIds = async (id_rooms: number[]) =>
+        (
+          field(
+            await expectShape(
+              'bedbooking_prices_get_matrix',
+              { id_object, id_calendar, date_from: daysFromNow(0), date_to: daysFromNow(2), id_rooms },
+              { rooms: [{ id_room: ID }] },
+            ),
+            'rooms',
+          ) as { id_room: unknown }[]
+        )
+          .map((room) => Number(room.id_room))
+          .sort();
+      // The room filter returns exactly the rooms asked for: one through the path, several through the query.
+      expect(await roomIds([id_room])).toEqual([id_room]);
+      if (id_room2 !== undefined)
+        expect(await roomIds([id_room, id_room2])).toEqual([id_room, id_room2].sort());
     });
 
     test('price settings are one object', async () => {
@@ -300,10 +311,25 @@ describe.skipIf(!enabled)('live read tools (production account, read-only)', () 
       if (id_reservation === undefined) return;
       const outcome = await call('bedbooking_invoices_get', { id_reservation });
       if (outcome.isError) expect(outcome.text).toMatch(/No invoice for this reservation/);
-      else {
-        expect(shapeProblems(outcome.data, { number: 'string' })).toEqual([]);
-        expect(allKeys(outcome.data)).not.toContain('link');
-      }
+      else expect(allKeys(outcome.data)).not.toContain('link');
+    });
+
+    // A reservation known to have an invoice, given by the owner outside the repository.
+    const invoiceReservation = Number(process.env.BEDBOOKING_LIVE_INVOICE_RESERVATION ?? 0);
+    test.skipIf(!(invoiceReservation > 0))('an issued invoice: its data without the login link', async () => {
+      const data = await expectShape(
+        'bedbooking_invoices_get',
+        { id_reservation: invoiceReservation },
+        {
+          number: 'string',
+          price: 'string',
+          price_gross: 'string',
+          currency: 'string',
+          buyer_name: 'string',
+          issue_date: 'string',
+        },
+      );
+      expect(allKeys(data)).not.toContain('link');
     });
 
     test('notifications', async () => {
@@ -331,10 +357,23 @@ describe.skipIf(!enabled)('live read tools (production account, read-only)', () 
       else expect(shapeProblems(one.data, template)).toEqual([]);
     });
 
-    test('amenities', async () => {
-      await expectShape('bedbooking_amenities_list_available', {}, { amenities: ['object'] });
-      await expectShape('bedbooking_amenities_get', { id_object }, { amenities: ['object'] });
-      await expectShape('bedbooking_amenities_get', { id_object, id_room }, { amenities: ['object'] });
+    test('amenities: the dictionary and the assignments of the object and a room', async () => {
+      const dictionary = await expectShape(
+        'bedbooking_amenities_list_available',
+        {},
+        { amenities: [{ id: ID, name: 'string', category: 'string' }] },
+      );
+      expect((field(dictionary, 'amenities') as unknown[]).length).toBeGreaterThan(0);
+      const known = new Set((field(dictionary, 'amenities') as { id: unknown }[]).map((a) => String(a.id)));
+      const assignment = {
+        amenities: [{ id_amenity: 'string', whole_object: 'boolean', rooms: ['string'] }],
+      };
+      for (const args of [{ id_object }, { id_object, id_room }]) {
+        const data = await expectShape('bedbooking_amenities_get', args, assignment);
+        const ids = (field(data, 'amenities') as { id_amenity: string }[]).map((a) => a.id_amenity);
+        // Every assigned amenity can be named from the dictionary.
+        expect(ids.filter((amenityId) => !known.has(amenityId))).toEqual([]);
+      }
     });
   });
 

@@ -46,6 +46,24 @@ export interface ApiResult {
   data: unknown;
   /** Other top-level fields of the envelope, e.g. next_page, max_page and count of paginated lists. */
   meta: Record<string, unknown>;
+  /**
+   * Present only in dry-run mode, for a write or destructive operation: the
+   * request that would have been sent. Nothing was sent and `data` is null.
+   */
+  dryRun?: DryRunRequest;
+}
+
+/** A request described instead of sent (docs/ACCESS-MODES.md, "Tryb na sucho"). */
+export interface DryRunRequest {
+  method: string;
+  /** Full URL including the query string. */
+  url: string;
+  contentType?: 'application/x-www-form-urlencoded' | 'application/json';
+  /**
+   * The body as it would go over the wire: form fields keyed exactly as encoded
+   * (arrays under "key[]"), or the JSON value.
+   */
+  body?: unknown;
 }
 
 export interface ApiClient {
@@ -88,6 +106,30 @@ function errorMessages(body: unknown, fallbackText: string): string[] {
   }
   const text = fallbackText.trim();
   return text === '' ? [] : [text.slice(0, 300)];
+}
+
+/** Form fields as they would be encoded, so a dry run shows the real field names and values. */
+function formFields(form: FormBody): Record<string, string | string[]> {
+  const params = new URLSearchParams(encodeForm(form));
+  const fields: Record<string, string | string[]> = {};
+  for (const key of new Set(params.keys())) {
+    const values = params.getAll(key);
+    fields[key] = key.endsWith('[]') || values.length > 1 ? values : values[0]!;
+  }
+  return fields;
+}
+
+function describeRequest(operation: Operation, path: string, request: ApiRequest): DryRunRequest {
+  const description: DryRunRequest = { method: operation.method, url: `${API_BASE_URL}${path}` };
+  if (request.json !== undefined) {
+    description.contentType = 'application/json';
+    // Round-trip so the description holds exactly what JSON.stringify would send.
+    description.body = JSON.parse(JSON.stringify(request.json)) as unknown;
+  } else if (request.form !== undefined) {
+    description.contentType = 'application/x-www-form-urlencoded';
+    description.body = formFields(request.form);
+  }
+  return description;
 }
 
 /**
@@ -138,6 +180,20 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           required: request.requiredPathParams,
           extra: request.extraPathParams,
         }) + (query === '' ? '' : `?${query}`);
+
+      if (config.dryRun && operation.access !== 'read') {
+        // Checked after the policy and after the request is built, so a dry run
+        // reports the same refusals and invalid arguments a real call would. No
+        // sign-in either: nothing at all goes to the network.
+        logger.info('api call not sent (dry run)', { operation: operation.key });
+        return {
+          status: 0,
+          messages: [],
+          data: null,
+          meta: {},
+          dryRun: describeRequest(operation, path, request),
+        };
+      }
 
       const startedAt = Date.now();
       let token = await tokenManager.getToken();

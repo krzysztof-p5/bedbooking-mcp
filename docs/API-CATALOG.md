@@ -152,7 +152,7 @@
 | `GET /api/v2/misc/info/icalendar_notification_status/{icalendar_notification_status}/booking_notification_status/{booking_notification_status}/icalendar_notification_id_row/{icalendar_notification_id_row}/booking_notification_id_row/{booking_notification_id_row}/` | Endpoint techniczny aplikacji Android, bez wartosci dla asystenta |
 | `POST /api/v2/object/logo/id_calendar/{id_calendar}` | Upload pliku (multipart) - poza zakresem v1 |
 | `DELETE /api/v2/object/logo/id_calendar/{id_calendar}` | Bez uploadu logo usuwanie nie ma sensu - poza zakresem v1 |
-| `POST /api/v2/reservation/update/id_reservation/{id_reservation}` | Duplikat PUT /reservation/index - do weryfikacji na zywym API, ktory wariant zostaje |
+| `POST /api/v2/reservation/update/id_reservation/{id_reservation}` | Duplikat PUT /reservation/index, ale zastepuje caly rekord: pominiete pola opcjonalne sa czyszczone (sprawdzone 2026-11-16). Edycja tylko przez PUT |
 | `PUT /api/v2/user/index/` | Zmiana e-maila/hasla konta - nigdy przez MCP |
 | `POST /api/v2/user/register/` | Rejestracja nowego konta - nigdy przez MCP |
 | `POST /api/v2/user/reset/` | Reset hasla - nigdy przez MCP |

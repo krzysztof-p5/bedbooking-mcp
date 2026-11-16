@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-15:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Następny etap: M4 (narzędzia zapisu, najpierw tryb „na sucho"). Narzędzia API: 34 / 67.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho" gotowy, następne są narzędzia zapisu. Narzędzia API: 34 / 67.
 
 ## M0 — Planowanie
 
@@ -61,7 +61,8 @@ Kolejność według wartości dla użytkownika:
 - [ ] `prices`: ceny, restrykcje, podatki, wyżywienie
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
-- [ ] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu
+- [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie
+      API, opis żądania (metoda, URL, ciało) zamiast wysłania, adnotacja w opisie narzędzi zapisu
 - [ ] Weryfikacja zapisów na koncie produkcyjnym według protokołu z TESTING.md (ręcznie, za zgodą właściciela)
 - [ ] Oznaczenie w dokumentacji narzędzi, których nie dało się bezpiecznie zweryfikować na żywo
 - [ ] **Wydanie 0.2.0**
@@ -83,10 +84,10 @@ Kolejność według wartości dla użytkownika:
 | 1 | ~~Czy dostępne jest konto testowe?~~ **Rozstrzygnięte 2026-11-11: nie.** API działa tylko dla kont premium; jedyne dostępne konto to produkcyjne konto właściciela z rzeczywistymi danymi. Skutki: TESTING.md, sekcja „Praca na koncie produkcyjnym". | — |
 | 2 | ~~Jak API traktuje pominięte opcjonalne segmenty ścieżki?~~ **Rozstrzygnięte 2026-11-12:** pominięty segment usuwamy razem z kluczem; filtry działają (ARCHITECTURE.md). | — |
 | 3 | ~~W jakiej strefie czasowej są znaczniki `start_time` / `end_time` / `modify_date`?~~ **Rozstrzygnięte 2026-11-12:** daty rezerwacji to północ UTC (ARCHITECTURE.md). | — |
-| 4 | Który wariant edycji rezerwacji zostaje: `PUT reservation/index` czy `POST reservation/update`? | M4 |
+| 4 | ~~Który wariant edycji rezerwacji zostaje: `PUT reservation/index` czy `POST reservation/update`?~~ **Rozstrzygnięte 2026-11-16: `PUT`.** Sprawdzone na rezerwacji testowej za zgodą właściciela: `PUT` zmienia tylko przesłane pola, `POST update` zastępuje całą rezerwację — czyści pominięte pola opcjonalne, a bez `start_time` odpowiada 409 (ARCHITECTURE.md). | — |
 | 5 | Czy API ma limity żądań? Specyfikacja ich nie opisuje. | M2 |
 | 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. Na planie właściciela odczyty `pricemulti` działają (2026-11-12). | M3 |
-| 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. | przed M4 |
+| 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. **Częściowo rozstrzygnięte 2026-11-16:** utworzenie, edycja (`PUT` i `POST update`) i usunięcie rezerwacji wstępnej (`stage` 2) przez API nie wysłały gościowi e-maila ani SMS-a. Otwarte: inne statusy (np. potwierdzona), synchronizacja z kanałami, pozostałe grupy zapisów. | przy kolejnych zapisach M4 |
 | 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
 | 9 | ~~Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium?~~ **Rozstrzygnięte 2026-11-15: nie.** Plik usunięty z repozytorium i z historii; zastępuje go `npm run spec:fetch` i indeks operacji. | — |
 
@@ -110,3 +111,4 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-15 | Licencja MIT; właściciel praw: Krzysztof Marciniak. Projekt opisany jako nieoficjalny, specyfikacja dostawcy wyłączona z licencji |
 | 2026-11-15 | Specyfikacji dostawcy nie rozpowszechniamy: w repozytorium tylko indeks operacji (metoda, ścieżka, krótki opis), pełna specyfikacja pobierana lokalnie; usunięta także z historii gita |
 | 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |
+| 2026-11-16 | Edycja rezerwacji przez `PUT reservation/index` (aktualizacja częściowa); `POST reservation/update` pozostaje wykluczone — zastępuje cały rekord i po cichu czyści pominięte pola |

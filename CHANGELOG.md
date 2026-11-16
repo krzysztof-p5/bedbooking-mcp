@@ -3,6 +3,14 @@
 Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje według
 [Semantic Versioning](https://semver.org/lang/pl/).
 
+## [Nieopublikowane]
+
+### Dodane
+
+- Tryb „na sucho" (`--dry-run`, `BEDBOOKING_DRY_RUN`): narzędzia zapisu i usuwania zwracają opis żądania
+  (metoda, URL, ciało) zamiast je wysyłać; odczyty działają normalnie. Opis w
+  [docs/ACCESS-MODES.md](docs/ACCESS-MODES.md#tryb-na-sucho).
+
 ## [0.1.0] — 2026-11-15
 
 Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku. Instalacja: [docs/INSTALL.md](docs/INSTALL.md).

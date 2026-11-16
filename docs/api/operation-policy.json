@@ -77,7 +77,7 @@
     "GET /api/v2/reservation/pdf/id_reservation/{id_reservation}/lang/{lang}": { "group": "reservations", "access": "read", "tool": "bedbooking_reservations_get_pdf", "status": "implemented", "note": "PDF w base64 wewnatrz JSON - zwracany jako zasob MCP" },
     "POST /api/v2/reservation/index/": { "group": "reservations", "access": "write", "tool": "bedbooking_reservations_create", "status": "planned" },
     "PUT /api/v2/reservation/index/id_reservation/{id_reservation}": { "group": "reservations", "access": "write", "tool": "bedbooking_reservations_update", "status": "planned", "note": "Aktualizacja czesciowa (mniej pol wymaganych niz wariant POST)" },
-    "POST /api/v2/reservation/update/id_reservation/{id_reservation}": { "access": "excluded", "reason": "Duplikat PUT /reservation/index - do weryfikacji na zywym API, ktory wariant zostaje" },
+    "POST /api/v2/reservation/update/id_reservation/{id_reservation}": { "access": "excluded", "reason": "Duplikat PUT /reservation/index, ale zastepuje caly rekord: pominiete pola opcjonalne sa czyszczone (sprawdzone 2026-11-16). Edycja tylko przez PUT" },
     "DELETE /api/v2/reservation/index/id_reservation/{id_reservation}": { "group": "reservations", "access": "destructive", "tool": "bedbooking_reservations_delete", "status": "planned" },
 
     "GET /api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}": { "group": "rooms", "access": "read", "tool": "bedbooking_rooms_list", "status": "implemented" },

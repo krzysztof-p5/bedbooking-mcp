@@ -320,3 +320,98 @@ describe('logging', () => {
     expect(output).not.toContain(TOKEN_A);
   });
 });
+
+describe('dry run', () => {
+  const DRY_WRITE = ['--mode', 'read-write', '--dry-run'];
+
+  test('a write is described instead of sent, with no sign-in and no request at all', async () => {
+    const { http, client } = setup(DRY_WRITE, [], { signIn: false });
+    const result = await client.execute(ADD_DAYS, {
+      form: { id_calendar: 3, days: ['2027-07-01', '2027-07-02'], note: undefined, paid: true },
+    });
+    expect(http.calls).toHaveLength(0);
+    expect(result.data).toBeNull();
+    // The same fields the real request encodes in 'a form body is URL-encoded with array fields'.
+    expect(result.dryRun).toEqual({
+      method: 'POST',
+      url: 'https://api.bed-booking.com/api/v2/calendar/addday/',
+      contentType: 'application/x-www-form-urlencoded',
+      body: { id_calendar: '3', 'days[]': ['2027-07-01', '2027-07-02'], paid: '1' },
+    });
+  });
+
+  test('a single-element array keeps its array form', async () => {
+    const { client } = setup(DRY_WRITE, [], { signIn: false });
+    const result = await client.execute(ADD_DAYS, { form: { days: ['2027-07-01'] } });
+    expect(result.dryRun?.body).toEqual({ 'days[]': ['2027-07-01'] });
+  });
+
+  test('a JSON body is described as the JSON that would be sent, with the filled path and query', async () => {
+    const { http, client } = setup(DRY_WRITE, [], { signIn: false });
+    const when = new Date('2027-07-01T00:00:00Z');
+    const result = await client.execute(SET_PRICES, {
+      pathParams: { id_object: 1, id_calendar: 2 },
+      query: { lang: 'pl' },
+      json: { rooms: [{ id_room: 1, price: 250, from: when, skipped: undefined }] },
+    });
+    expect(http.calls).toHaveLength(0);
+    expect(result.dryRun).toEqual({
+      method: 'POST',
+      url: 'https://api.bed-booking.com/api/v2/pricemulti/index/id_object/1/id_calendar/2?lang=pl',
+      contentType: 'application/json',
+      body: { rooms: [{ id_room: 1, price: 250, from: '2027-07-01T00:00:00.000Z' }] },
+    });
+  });
+
+  test('a destructive operation is described too, without a body', async () => {
+    const { http, client } = setup([...FULL_ACCESS, '--dry-run'], [], { signIn: false });
+    const result = await client.execute(DELETE_RESERVATION, { pathParams: { id_reservation: 42 } });
+    expect(http.calls).toHaveLength(0);
+    expect(result.dryRun).toEqual({
+      method: 'DELETE',
+      url: 'https://api.bed-booking.com/api/v2/reservation/index/id_reservation/42',
+    });
+  });
+
+  test('reads are still sent', async () => {
+    const { client, apiCalls } = setup(DRY_WRITE, [json(200, { messages: [], items: [{ id: 1 }] })]);
+    const result = await client.execute(LIST_CALENDARS);
+    expect(apiCalls()).toHaveLength(1);
+    expect(result.dryRun).toBeUndefined();
+    expect(result.data).toEqual([{ id: 1 }]);
+  });
+
+  test('does not bypass the access policy', async () => {
+    const readOnly = setup(['--dry-run'], [], { signIn: false });
+    await expect(
+      readOnly.client.execute(CREATE_RESERVATION, { form: { id_room: 1 } }),
+    ).rejects.toBeInstanceOf(PolicyError);
+    const noDestructive = setup(DRY_WRITE, [], { signIn: false });
+    await expect(
+      noDestructive.client.execute(DELETE_RESERVATION, { pathParams: { id_reservation: 1 } }),
+    ).rejects.toBeInstanceOf(PolicyError);
+    expect(readOnly.http.calls).toHaveLength(0);
+    expect(noDestructive.http.calls).toHaveLength(0);
+  });
+
+  test('rejects invalid requests just like a real call would', async () => {
+    const { client } = setup([...FULL_ACCESS, '--dry-run'], [], { signIn: false });
+    await expect(
+      client.execute(DELETE_RESERVATION, { pathParams: { id_reservation: '1/../../room' } }),
+    ).rejects.toBeInstanceOf(EncodingError);
+    await expect(client.execute(CREATE_RESERVATION, { form: {}, json: {} })).rejects.toBeInstanceOf(
+      TypeError,
+    );
+  });
+
+  test('logs that the call was not sent, without the payload', async () => {
+    const { client, log } = setup(DRY_WRITE, [], { signIn: false });
+    await client.execute(CREATE_RESERVATION, {
+      form: { client_name: 'Jan Kowalski', client_email: 'jan@example.com' },
+    });
+    const output = log.text();
+    expect(output).toMatch(/not sent \(dry run\).*"operation":"POST \/api\/v2\/reservation\/index\/"/);
+    expect(output).not.toContain('Kowalski');
+    expect(output).not.toContain('jan@example.com');
+  });
+});

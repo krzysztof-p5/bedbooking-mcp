@@ -216,6 +216,78 @@ describe('selectTools', () => {
   });
 });
 
+describe('dry run', () => {
+  const createReservation = defineTool({
+    operation: 'POST /api/v2/reservation/index/',
+    title: 'Create reservation',
+    description: 'Creates a reservation.',
+    input: { id_room: z.number(), client_name: z.string() },
+    request: (args) => ({ form: { id_room: args.id_room, client_name: args.client_name } }),
+    // A dry run has no response to shape; reaching this would mean it was treated as a real one.
+    output: () => {
+      throw new Error('output shaping must not run in a dry run');
+    },
+  });
+  const listCalendars = toolDefinitions.find((tool) => tool.operation === 'GET /api/v2/calendar/index')!;
+  const descriptions = async (server: Awaited<ReturnType<typeof startServer>>) =>
+    Object.fromEntries((await server.client.listTools()).tools.map((tool) => [tool.name, tool.description]));
+
+  test('a write tool returns the request it would send, marked as not sent, and reaches no network', async () => {
+    const { call, http } = await startServer({
+      definitions: [createReservation],
+      argv: ['--mode', 'read-write', '--dry-run'],
+      signIn: false,
+    });
+    const outcome = await call('bedbooking_reservations_create', { id_room: 7, client_name: 'Jan Testowy' });
+    expect(outcome.isError).toBe(false);
+    expect(outcome.json).toEqual({
+      dry_run: true,
+      notice: expect.stringMatching(/NOT sent.*nothing was changed/),
+      tool: 'bedbooking_reservations_create',
+      access: 'write',
+      request: {
+        method: 'POST',
+        url: `${API}/api/v2/reservation/index/`,
+        contentType: 'application/x-www-form-urlencoded',
+        body: { id_room: '7', client_name: 'Jan Testowy' },
+      },
+    });
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test('write tools announce dry-run mode in their description; read tools do not', async () => {
+    const dry = await startServer({
+      definitions: [createReservation, listCalendars],
+      argv: ['--mode', 'read-write', '--dry-run'],
+      signIn: false,
+    });
+    const dryTools = await descriptions(dry);
+    expect(dryTools.bedbooking_reservations_create).toMatch(/^\[Dry-run mode: .*nothing is changed/);
+    expect(dryTools.bedbooking_reservations_create).toContain('Creates a reservation.');
+    expect(dryTools.bedbooking_calendars_list).not.toMatch(/dry-run/i);
+
+    const live = await startServer({
+      definitions: [createReservation],
+      argv: ['--mode', 'read-write'],
+      signIn: false,
+    });
+    expect((await descriptions(live)).bedbooking_reservations_create).toBe('Creates a reservation.');
+  });
+
+  test('read tools still query the API and shape their results', async () => {
+    const { call, apiCalls } = await startServer({
+      definitions: [listCalendars],
+      argv: ['--dry-run'],
+      responders: [ok([{ id: '12', name: 'Kalendarz' }])],
+    });
+    const outcome = await call('bedbooking_calendars_list');
+    expect(outcome.isError).toBe(false);
+    expect(outcome.text).not.toMatch(/dry_run/);
+    expect(outcome.text).toContain('Kalendarz');
+    expect(apiCalls()).toHaveLength(1);
+  });
+});
+
 describe('requests built by each tool', () => {
   const cases: [string, Record<string, unknown>, { method?: string; path: string; body?: string }][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],

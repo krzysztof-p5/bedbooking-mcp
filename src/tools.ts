@@ -25,6 +25,14 @@ export function annotationsFor(access: AccessLevel) {
   };
 }
 
+const DRY_RUN_NOTICE =
+  'DRY RUN: this request was NOT sent to BedBooking and nothing was changed. ' +
+  'Tell the user it is a preview; do not say the change was made.';
+
+/** Prefix for the description of a write tool when the server runs in dry-run mode. */
+export const DRY_RUN_DESCRIPTION =
+  '[Dry-run mode: this tool only shows the request it would send; nothing is changed in BedBooking.] ';
+
 /**
  * Pairs every tool definition with its operation and keeps those the access
  * policy allows. A definition without a catalogued operation is a programming
@@ -45,7 +53,7 @@ export function selectTools({ definitions, operations, config }: Omit<ToolRegist
 
 /** Registers the permitted tools on the server and returns their names. */
 export function registerTools(server: McpServer, registration: ToolRegistration): string[] {
-  const { api, logger } = registration;
+  const { api, logger, config } = registration;
   const names: string[] = [];
 
   for (const { definition, operation } of selectTools(registration)) {
@@ -54,13 +62,27 @@ export function registerTools(server: McpServer, registration: ToolRegistration)
       operation.tool,
       {
         title: definition.title,
-        description: definition.description,
+        description:
+          config.dryRun && operation.access !== 'read'
+            ? DRY_RUN_DESCRIPTION + definition.description
+            : definition.description,
         inputSchema: definition.input,
         annotations: annotationsFor(operation.access),
       },
       async (args: Record<string, unknown>) => {
         try {
           const result = await api.execute(operation.key, definition.request(args as never));
+          if (result.dryRun) {
+            // The tool's own output shaping expects a real response, so it is skipped.
+            const preview = {
+              dry_run: true,
+              notice: DRY_RUN_NOTICE,
+              tool: operation.tool,
+              access: operation.access,
+              request: result.dryRun,
+            };
+            return { content: [{ type: 'text' as const, text: JSON.stringify(preview, null, 2) }] };
+          }
           let content: ToolContent[];
           if (definition.content) {
             content = definition.content(result, args as never);

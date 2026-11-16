@@ -139,6 +139,20 @@ Tryb służy do sprawdzenia, co asystent zrobiłby na koncie, bez ryzyka dla pra
 przed pierwszym narzędziem zapisu, bo projekt nie ma konta testowego ([TESTING.md](TESTING.md)).
 Blokada działa w strażniku klienta HTTP, czyli w tym samym miejscu co kontrola polityki.
 
+Szczegóły działania:
+
+- Najpierw polityka, potem blokada: tryb „na sucho" niczego nie odblokowuje. Narzędzie zapisu w trybie
+  `read-only` dalej jest odrzucane, a błędne argumenty (np. wartość zmieniająca ścieżkę) dają ten sam błąd
+  co przy prawdziwym wywołaniu.
+- Przy zablokowanym żądaniu nie ma żadnego ruchu sieciowego — także logowania po token. Podgląd działa więc
+  nawet bez skonfigurowanych poświadczeń.
+- Wynik narzędzia ma pola `dry_run: true`, `notice` (że nic nie wysłano), `tool`, `access` i `request`:
+  `method`, pełny `url` z parametrami zapytania, `contentType` i `body` — pola formularza dokładnie tak, jak
+  zostałyby zakodowane (tablice pod kluczem `nazwa[]`), albo wysyłany JSON.
+- Opis każdego narzędzia `write` / `destructive` zaczyna się wtedy od „[Dry-run mode: …]", żeby model już przed
+  wywołaniem wiedział, że to podgląd, i nie zgłaszał użytkownikowi wykonania zmiany.
+- Do logu trafia tylko klucz operacji z dopiskiem `not sent (dry run)`, bez ciała żądania.
+
 ## Rozszerzenia po v1
 
 - Lista dozwolonych kalendarzy/obiektów (`BEDBOOKING_CALENDARS`) dla kont z wieloma obiektami.

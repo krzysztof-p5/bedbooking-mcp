@@ -126,12 +126,14 @@ describe('repository policy under real configurations', () => {
   const levels = (ops: Operation[]) => new Set(ops.map((op) => op.access));
 
   test('no excluded or credential operation is loaded', () => {
-    expect(policy.operations).toHaveLength(67);
+    expect(policy.operations).toHaveLength(66);
     const paths = policy.operations.map((op) => `${op.method} ${op.path}`);
     for (const forbidden of ['/user/register', '/user/reset', '/user/password', '/authorize']) {
       expect(paths.filter((path) => path.includes(forbidden))).toEqual([]);
     }
     expect(paths).not.toContain('PUT /api/v2/user/index/');
+    // Out of scope by the owner's decision: a calendar cannot be deleted through the API.
+    expect(paths).not.toContain('POST /api/v2/calendar/index/');
   });
 
   test('an unconfigured server permits reads only', () => {
@@ -144,13 +146,13 @@ describe('repository policy under real configurations', () => {
   test('read-write adds writes but nothing destructive', () => {
     const ops = allowed(['--mode', 'read-write']);
     expect(levels(ops)).toEqual(new Set(['read', 'write']));
-    expect(ops).toHaveLength(62);
+    expect(ops).toHaveLength(61);
     expect(ops.map((op) => op.tool)).not.toContain('bedbooking_reservations_delete');
   });
 
   test('destructive operations need the explicit flag', () => {
     const ops = allowed(['--mode', 'read-write', '--allow-destructive']);
-    expect(ops).toHaveLength(67);
+    expect(ops).toHaveLength(66);
     expect(ops.map((op) => op.tool)).toContain('bedbooking_reservations_delete');
   });
 

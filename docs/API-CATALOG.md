@@ -5,14 +5,14 @@
 
 ## Podsumowanie
 
-- Operacje w API: **75**, w zakresie MCP: **67**, wykluczone: **8**
-- Postep implementacji: **40 / 67**
-- Poziomy dostepu: odczyt 34, zapis 28, destrukcyjne 5
+- Operacje w API: **75**, w zakresie MCP: **66**, wykluczone: **9**
+- Postep implementacji: **40 / 66**
+- Poziomy dostepu: odczyt 34, zapis 27, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
 | `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 7/7 |
-| `calendars` | Kalendarze i oznaczone dni | 4 | 3 | 1 | 7/8 |
+| `calendars` | Kalendarze i oznaczone dni | 4 | 2 | 1 | 7/7 |
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 3/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 2/5 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 2/4 |
@@ -41,7 +41,6 @@
 |---|---|---|---|---|
 | `bedbooking_calendars_list` | odczyt | `GET /api/v2/calendar/index` | ✅ gotowe | Get all calendars |
 | `bedbooking_calendars_get` | odczyt | `GET /api/v2/calendar/index/id_calendar/{id_calendar}` | ✅ gotowe | Get a single calendar |
-| `bedbooking_calendars_create` | zapis | `POST /api/v2/calendar/index/` | ⬜ planowane | Add a new calendar |
 | `bedbooking_calendar_days_get` | odczyt | `GET /api/v2/calendar/days/id_calendar/{id_calendar}` | ✅ gotowe | Get marked days for calendar |
 | `bedbooking_calendar_days_replace` | destrukcyjne | `POST /api/v2/calendar/days/` | ✅ gotowe | Nadpisuje caly zestaw oznaczonych dni |
 | `bedbooking_calendar_days_add` | zapis | `POST /api/v2/calendar/addday/` | ✅ gotowe | Add marked days for calendar |
@@ -149,6 +148,7 @@
 
 | Endpoint | Powod |
 |---|---|
+| `POST /api/v2/calendar/index/` | Decyzja wlasciciela (2026-11-19): brak potrzeby drugiego kalendarza; pola security_code i identifier nieopisane, a kalendarza nie da sie usunac przez API |
 | `GET /api/v2/misc/info/icalendar_notification_status/{icalendar_notification_status}/booking_notification_status/{booking_notification_status}/icalendar_notification_id_row/{icalendar_notification_id_row}/booking_notification_id_row/{booking_notification_id_row}/` | Endpoint techniczny aplikacji Android, bez wartosci dla asystenta |
 | `POST /api/v2/object/logo/id_calendar/{id_calendar}` | Upload pliku (multipart) - poza zakresem v1 |
 | `DELETE /api/v2/object/logo/id_calendar/{id_calendar}` | Bez uploadu logo usuwanie nie ma sensu - poza zakresem v1 |

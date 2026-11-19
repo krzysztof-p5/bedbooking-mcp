@@ -42,7 +42,7 @@ ani testów powtarzających implementację.
 3. Mapowanie odpowiedzi: koperta `{messages, items}`, błąd 412 z komunikatami, 403.
 4. Adnotacje zgodne z poziomem dostępu.
 
-Punkty 1, 2 i 4 realizujemy testami tabelarycznymi generowanymi z katalogu, a nie kopiowaniem testu 67 razy.
+Punkty 1, 2 i 4 realizujemy testami tabelarycznymi generowanymi z katalogu, a nie kopiowaniem testu 66 razy.
 
 ## Zasady
 

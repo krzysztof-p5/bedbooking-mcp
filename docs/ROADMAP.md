@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-19:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe. Narzędzia API: 40 / 67.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe. Narzędzia API: 40 / 66.
 
 ## M0 — Planowanie
 
@@ -54,14 +54,14 @@ Kolejność według wartości dla użytkownika:
       udogodnienia czytane poprawnie (błąd: `items` jako obiekt), kilka pokoi w macierzy cen przez `?id_room[]=`
 - [x] **Wydanie 0.1.0 — serwer read-only nadający się do codziennego użytku** (2026-11-15, tag `v0.1.0`, [CHANGELOG](../CHANGELOG.md))
 
-## M4 — Narzędzia zapisu (28) i destrukcyjne (5)
+## M4 — Narzędzia zapisu (27) i destrukcyjne (5)
 
 - [x] `reservations`: utworzenie, edycja (`PUT`, częściowa), usunięcie — sprawdzone na żywym koncie na rezerwacji
       testowej za zgodą właściciela (2026-11-16)
 - [x] `calendars`: dni oznaczone — dodanie, usunięcie, zastąpienie całego zestawu (destrukcyjne) (2026-11-17);
       dodanie sprawdzone na żywym koncie za zgodą właściciela (2026-11-19), usunięcie i zastąpienie — tylko testy
       kontraktowe. Przeznaczenie funkcji do wyjaśnienia (pytanie 11)
-- [ ] `calendars`: nowy kalendarz — wstrzymane do wyjaśnienia pytania 10
+- [x] `calendars`: nowy kalendarz — **pominięty** decyzją właściciela (2026-11-19), operacja `excluded`
 - [ ] `prices`: ceny, restrykcje, podatki, wyżywienie
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
@@ -93,7 +93,7 @@ Kolejność według wartości dla użytkownika:
 | 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. Na planie właściciela odczyty `pricemulti` działają (2026-11-12). | M3 |
 | 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. **Częściowo rozstrzygnięte 2026-11-16:** utworzenie, edycja (`PUT` i `POST update`) i usunięcie rezerwacji wstępnej (`stage` 2) przez API nie wysłały gościowi e-maila ani SMS-a. Otwarte: inne statusy (np. potwierdzona), synchronizacja z kanałami, pozostałe grupy zapisów. | przy kolejnych zapisach M4 |
 | 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
-| 10 | Co robi `POST calendar/index/` (nowy kalendarz)? Pola `security_code` i `identifier` są w specyfikacji opisane jako „???”, API nie ma operacji usunięcia kalendarza (pomyłki nie da się cofnąć), a dodatkowy kalendarz może mieć skutki abonamentowe. Do ustalenia z dokumentacją dostawcy lub właścicielem, zanim powstanie narzędzie. | przed `bedbooking_calendars_create` |
+| 10 | ~~Co robi `POST calendar/index/` (nowy kalendarz)?~~ **Rozstrzygnięte 2026-11-19: pomijamy.** Właściciel ma jeden kalendarz i nie widzi potrzeby tworzenia drugiego; operacja `excluded`. Pierwotne pytanie: Pola `security_code` i `identifier` są w specyfikacji opisane jako „???”, API nie ma operacji usunięcia kalendarza (pomyłki nie da się cofnąć), a dodatkowy kalendarz może mieć skutki abonamentowe. Do ustalenia z dokumentacją dostawcy lub właścicielem, zanim powstanie narzędzie. | — |
 | 11 | Do czego służą dni oznaczone w kalendarzu i co się zmienia w zaznaczone dni (ceny, dostępność, kanały sprzedaży, widok gościa)? API i specyfikacja tego nie opisują; 2026-11-19 dodanie 3 dni przez API dało tylko zaznaczenie widoczne w panelu, właściciel nie zauważył innych skutków. **Do wyjaśnienia z supportem BedBooking**; od odpowiedzi zależą opisy narzędzi `bedbooking_calendar_days_*` (albo ich wycofanie, jeśli funkcja okaże się bezużyteczna). | przed wydaniem 0.2.0 |
 | 9 | ~~Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium?~~ **Rozstrzygnięte 2026-11-15: nie.** Plik usunięty z repozytorium i z historii; zastępuje go `npm run spec:fetch` i indeks operacji. | — |
 
@@ -118,3 +118,4 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-15 | Specyfikacji dostawcy nie rozpowszechniamy: w repozytorium tylko indeks operacji (metoda, ścieżka, krótki opis), pełna specyfikacja pobierana lokalnie; usunięta także z historii gita |
 | 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |
 | 2026-11-16 | Edycja rezerwacji przez `PUT reservation/index` (aktualizacja częściowa); `POST reservation/update` pozostaje wykluczone — zastępuje cały rekord i po cichu czyści pominięte pola |
+| 2026-11-19 | Tworzenie kalendarza (`POST calendar/index/`) poza zakresem: brak potrzeby, nieopisane pola, kalendarza nie da się usunąć przez API |

@@ -22,7 +22,7 @@
 
     "GET /api/v2/calendar/index": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_list", "status": "implemented" },
     "GET /api/v2/calendar/index/id_calendar/{id_calendar}": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_get", "status": "implemented" },
-    "POST /api/v2/calendar/index/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendars_create", "status": "planned" },
+    "POST /api/v2/calendar/index/": { "access": "excluded", "reason": "Decyzja wlasciciela (2026-11-19): brak potrzeby drugiego kalendarza; pola security_code i identifier nieopisane, a kalendarza nie da sie usunac przez API" },
     "GET /api/v2/calendar/days/id_calendar/{id_calendar}": { "group": "calendars", "access": "read", "tool": "bedbooking_calendar_days_get", "status": "implemented" },
     "POST /api/v2/calendar/days/": { "group": "calendars", "access": "destructive", "tool": "bedbooking_calendar_days_replace", "status": "implemented", "note": "Nadpisuje caly zestaw oznaczonych dni" },
     "POST /api/v2/calendar/addday/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendar_days_add", "status": "implemented" },

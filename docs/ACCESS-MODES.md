@@ -9,7 +9,7 @@ Każda operacja API ma jeden poziom, przypisany ręcznie w [api/operation-policy
 | Poziom | Znaczenie | Przykłady | Liczba |
 |---|---|---|---:|
 | `read` | Nie zmienia danych | lista rezerwacji, wolne pokoje, cennik | 34 |
-| `write` | Tworzy lub zmienia dane, da się odwrócić kolejną edycją | dodanie rezerwacji, zmiana cen | 28 |
+| `write` | Tworzy lub zmienia dane, da się odwrócić kolejną edycją | dodanie rezerwacji, zmiana cen | 27 |
 | `destructive` | Usuwa dane lub nadpisuje je hurtowo | usunięcie rezerwacji lub pokoju, reset szablonów | 5 |
 | `excluded` | Nigdy nie jest udostępniane | zmiana hasła, rejestracja konta | 8 |
 

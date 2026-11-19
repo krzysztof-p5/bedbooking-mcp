@@ -67,7 +67,7 @@ kodowanie, opis dla modelu). Test pilnuje, by każda operacja ze statusem `imple
 ### Narzędzia definiowane deklaratywnie
 
 Jedna definicja operacji = metoda, szablon ścieżki, schemat `zod` parametrów, sposób kodowania. Z niej powstaje
-narzędzie MCP, walidacja wejścia i żądanie HTTP. Dzięki temu 67 narzędzi nie oznacza 67 ręcznie pisanych
+narzędzie MCP, walidacja wejścia i żądanie HTTP. Dzięki temu 66 narzędzi nie oznacza 66 ręcznie pisanych
 handlerów, a testy budowy żądań można prowadzić tabelarycznie.
 
 ## Specyfika API, którą trzeba obsłużyć

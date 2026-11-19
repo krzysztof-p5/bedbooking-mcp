@@ -19,7 +19,7 @@ Odbiorcy: Claude Desktop, Claude Code oraz dowolny inny klient zgodny z MCP.
 
 | Obszar | Opis |
 |---|---|
-| Narzędzia MCP | 67 operacji w 11 grupach: 34 odczytu, 28 zapisu, 5 destrukcyjnych |
+| Narzędzia MCP | 66 operacji w 11 grupach: 34 odczytu, 27 zapisu, 5 destrukcyjnych |
 | Poświadczenia | Bezpieczne przechowywanie loginu i hasła, CLI do logowania — [SECURITY.md](SECURITY.md) |
 | Tryby pracy | read-only (domyślny), read-write, osobna zgoda na operacje destrukcyjne, ograniczenie do grup — [ACCESS-MODES.md](ACCESS-MODES.md) |
 | Transport | stdio (uruchamianie lokalne przez klienta MCP) |
@@ -36,7 +36,8 @@ Grupy narzędzi: `reservations`, `calendars`, `rooms`, `amenities`, `objects`, `
 | Rejestracja konta, reset i zmiana hasła, zmiana e-maila | Operacje na tożsamości konta — nigdy przez asystenta. Blokada jest wymuszona testem. |
 | Upload i usuwanie logo obiektu | Wymaga przesyłania plików (multipart); mała wartość |
 | `misc/info` | Endpoint techniczny aplikacji Android |
-| `POST reservation/update` | Duplikat `PUT reservation/index`; jeden z wariantów zostanie wybrany po weryfikacji na żywym API |
+| `POST reservation/update` | Duplikat `PUT reservation/index`, który zastępuje cały rekord i czyści pominięte pola (sprawdzone 2026-11-16); edycja tylko przez `PUT` |
+| Tworzenie kalendarza (`POST calendar/index/`) | Decyzja właściciela (2026-11-19): brak potrzeby drugiego kalendarza; pola nieopisane w specyfikacji, a kalendarza nie da się usunąć przez API |
 | Transport HTTP (zdalny serwer MCP) | Wymaga własnego uwierzytelniania klientów i hostingu sekretów; do rozważenia po v1 |
 | Obsługa wielu kont jednocześnie | v1 obsługuje jedno konto na proces; profile poświadczeń są przewidziane w formacie magazynu |
 | Buforowanie danych na dysku | Dane gości to dane osobowe — nie utrwalamy ich lokalnie |

@@ -75,10 +75,10 @@
     "GET /api/v2/reservation/list/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}": { "group": "reservations", "access": "read", "tool": "bedbooking_reservations_list", "status": "implemented" },
     "GET /api/v2/reservation/price/id_room/{id_room}/date_from/{date_from}/date_to/{date_to}/persons/{persons}/kids/{kids}/kids_age/{kids_age}/service/{service}/service_persons/{service_persons}/": { "group": "reservations", "access": "read", "tool": "bedbooking_reservations_quote_price", "status": "implemented" },
     "GET /api/v2/reservation/pdf/id_reservation/{id_reservation}/lang/{lang}": { "group": "reservations", "access": "read", "tool": "bedbooking_reservations_get_pdf", "status": "implemented", "note": "PDF w base64 wewnatrz JSON - zwracany jako zasob MCP" },
-    "POST /api/v2/reservation/index/": { "group": "reservations", "access": "write", "tool": "bedbooking_reservations_create", "status": "planned" },
-    "PUT /api/v2/reservation/index/id_reservation/{id_reservation}": { "group": "reservations", "access": "write", "tool": "bedbooking_reservations_update", "status": "planned", "note": "Aktualizacja czesciowa (mniej pol wymaganych niz wariant POST)" },
+    "POST /api/v2/reservation/index/": { "group": "reservations", "access": "write", "tool": "bedbooking_reservations_create", "status": "implemented" },
+    "PUT /api/v2/reservation/index/id_reservation/{id_reservation}": { "group": "reservations", "access": "write", "tool": "bedbooking_reservations_update", "status": "implemented", "note": "Aktualizacja czesciowa (mniej pol wymaganych niz wariant POST)" },
     "POST /api/v2/reservation/update/id_reservation/{id_reservation}": { "access": "excluded", "reason": "Duplikat PUT /reservation/index, ale zastepuje caly rekord: pominiete pola opcjonalne sa czyszczone (sprawdzone 2026-11-16). Edycja tylko przez PUT" },
-    "DELETE /api/v2/reservation/index/id_reservation/{id_reservation}": { "group": "reservations", "access": "destructive", "tool": "bedbooking_reservations_delete", "status": "planned" },
+    "DELETE /api/v2/reservation/index/id_reservation/{id_reservation}": { "group": "reservations", "access": "destructive", "tool": "bedbooking_reservations_delete", "status": "implemented" },
 
     "GET /api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}": { "group": "rooms", "access": "read", "tool": "bedbooking_rooms_list", "status": "implemented" },
     "GET /api/v2/room/index/id_room/{id_room}/id_calendar/{id_calendar}": { "group": "rooms", "access": "read", "tool": "bedbooking_rooms_get", "status": "implemented" },

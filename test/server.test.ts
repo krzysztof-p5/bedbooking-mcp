@@ -26,7 +26,8 @@ describe('MCP server', () => {
       argv: ['--mode', 'read-write', '--allow-destructive'],
       signIn: false,
     });
-    const outcome = await call('bedbooking_reservations_delete', { id_reservation: 1 });
+    // Permitted by the mode but not implemented, so never registered.
+    const outcome = await call('bedbooking_rooms_delete', { id_room: 1, id_calendar: 1 });
     expect(outcome.isError).toBe(true);
     expect(http.calls).toHaveLength(0);
   });

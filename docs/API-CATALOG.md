@@ -6,12 +6,12 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **67**, wykluczone: **8**
-- Postep implementacji: **34 / 67**
+- Postep implementacji: **37 / 67**
 - Poziomy dostepu: odczyt 34, zapis 28, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
-| `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 4/7 |
+| `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 7/7 |
 | `calendars` | Kalendarze i oznaczone dni | 4 | 3 | 1 | 4/8 |
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 3/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 2/5 |
@@ -28,9 +28,9 @@
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
 | `bedbooking_reservations_get` | odczyt | `GET /api/v2/reservation/index/id_reservation/{id_reservation}` | ✅ gotowe | Get a single reservation |
-| `bedbooking_reservations_update` | zapis | `PUT /api/v2/reservation/index/id_reservation/{id_reservation}` | ⬜ planowane | Aktualizacja czesciowa (mniej pol wymaganych niz wariant POST) |
-| `bedbooking_reservations_delete` | destrukcyjne | `DELETE /api/v2/reservation/index/id_reservation/{id_reservation}` | ⬜ planowane | Delete a single reservation |
-| `bedbooking_reservations_create` | zapis | `POST /api/v2/reservation/index/` | ⬜ planowane | Add a new reservation |
+| `bedbooking_reservations_update` | zapis | `PUT /api/v2/reservation/index/id_reservation/{id_reservation}` | ✅ gotowe | Aktualizacja czesciowa (mniej pol wymaganych niz wariant POST) |
+| `bedbooking_reservations_delete` | destrukcyjne | `DELETE /api/v2/reservation/index/id_reservation/{id_reservation}` | ✅ gotowe | Delete a single reservation |
+| `bedbooking_reservations_create` | zapis | `POST /api/v2/reservation/index/` | ✅ gotowe | Add a new reservation |
 | `bedbooking_reservations_list` | odczyt | `GET /api/v2/reservation/list/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}` | ✅ gotowe | Get a list reservation |
 | `bedbooking_reservations_quote_price` | odczyt | `GET /api/v2/reservation/price/id_room/{id_room}/date_from/{date_from}/date_to/{date_to}/persons/{persons}/kids/{kids}/kids_age/{kids_age}/service/{service}/service_persons/{service_persons}/` | ✅ gotowe | Get the price for reservation |
 | `bedbooking_reservations_get_pdf` | odczyt | `GET /api/v2/reservation/pdf/id_reservation/{id_reservation}/lang/{lang}` | ✅ gotowe | PDF w base64 wewnatrz JSON - zwracany jako zasob MCP |

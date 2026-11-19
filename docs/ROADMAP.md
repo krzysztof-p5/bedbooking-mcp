@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-15:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho" gotowy, następne są narzędzia zapisu. Narzędzia API: 34 / 67.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho" i zapis rezerwacji gotowe. Narzędzia API: 37 / 67.
 
 ## M0 — Planowanie
 
@@ -56,7 +56,8 @@ Kolejność według wartości dla użytkownika:
 
 ## M4 — Narzędzia zapisu (28) i destrukcyjne (5)
 
-- [ ] `reservations`: utworzenie, edycja, usunięcie
+- [x] `reservations`: utworzenie, edycja (`PUT`, częściowa), usunięcie — sprawdzone na żywym koncie na rezerwacji
+      testowej za zgodą właściciela (2026-11-16)
 - [ ] `calendars`: dni oznaczone, nowy kalendarz
 - [ ] `prices`: ceny, restrykcje, podatki, wyżywienie
 - [ ] `rooms`, `amenities`, `objects`

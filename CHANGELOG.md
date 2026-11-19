@@ -10,6 +10,13 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 - Tryb „na sucho" (`--dry-run`, `BEDBOOKING_DRY_RUN`): narzędzia zapisu i usuwania zwracają opis żądania
   (metoda, URL, ciało) zamiast je wysyłać; odczyty działają normalnie. Opis w
   [docs/ACCESS-MODES.md](docs/ACCESS-MODES.md#tryb-na-sucho).
+- Narzędzia zapisu rezerwacji (tryb `read-write`): `bedbooking_reservations_create`, `bedbooking_reservations_update`
+  (zmienia tylko podane pola) i `bedbooking_reservations_delete` (wymaga `--allow-destructive`; sukces dopiero gdy
+  BedBooking oznaczy rekord jako usunięty).
+
+### Zmienione
+
+- `bedbooking_reservations_get` oznacza rezerwację usuniętą polem `"deleted": true` (API nadal ją zwraca po usunięciu).
 
 ## [0.1.0] — 2026-11-15
 

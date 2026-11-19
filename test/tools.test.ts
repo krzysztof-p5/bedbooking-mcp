@@ -288,6 +288,196 @@ describe('dry run', () => {
   });
 });
 
+describe('reservation writes', () => {
+  const FULL = ['--mode', 'read-write', '--allow-destructive'];
+  const NEW_RESERVATION = {
+    id_calendar: 12,
+    id_room: 7,
+    date_from: '2027-07-01',
+    date_to: '2027-07-05',
+    status: 'preliminary',
+    client_name: 'Jan Testowy',
+    client_email: 'jan.testowy@example.com',
+    adults: 2,
+  };
+
+  test('are offered only when the mode allows them; delete needs the destructive flag', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv: [...argv, '--groups', 'reservations'], signIn: false })).toolNames())
+        .filter((name) => /_(create|update|delete)$/.test(name))
+        .sort();
+    expect(await names([])).toEqual([]);
+    expect(await names(['--mode', 'read-write'])).toEqual([
+      'bedbooking_reservations_create',
+      'bedbooking_reservations_update',
+    ]);
+    expect(await names(FULL)).toEqual([
+      'bedbooking_reservations_create',
+      'bedbooking_reservations_delete',
+      'bedbooking_reservations_update',
+    ]);
+  });
+
+  test('create returns the saved reservation with readable dates and status', async () => {
+    const { call } = await startServer({
+      argv: FULL,
+      responders: [json(200, { messages: ['OK'], items: [{ ...RESERVATION, deleted: '0' }] })],
+    });
+    const outcome = await call('bedbooking_reservations_create', NEW_RESERVATION);
+    expect(outcome.isError).toBe(false);
+    expect(outcome.json).toMatchObject({
+      messages: ['OK'],
+      result: { id: '9001', status: 'preliminary', start_date: '2027-07-01', end_date: '2027-07-05' },
+    });
+    // An active reservation carries no deleted marker at all.
+    expect((outcome.json as { result: object }).result).not.toHaveProperty('deleted');
+  });
+
+  test('update returns the reservation as saved', async () => {
+    const { call } = await startServer({
+      argv: FULL,
+      responders: [
+        json(200, {
+          messages: ['updated record'],
+          items: [{ ...RESERVATION, end_time: '1814832000', stay_length: '5' }],
+        }),
+      ],
+    });
+    const outcome = await call('bedbooking_reservations_update', {
+      id_reservation: 9001,
+      id_calendar: 12,
+      id_room: 7,
+      date_to: '2027-07-06',
+    });
+    expect(outcome.json).toMatchObject({
+      messages: ['updated record'],
+      result: { id: '9001', end_date: '2027-07-06', stay_length: '5' },
+    });
+  });
+
+  test.each([
+    [
+      'a stay that ends before it starts',
+      'bedbooking_reservations_create',
+      { ...NEW_RESERVATION, date_to: '2027-07-01' },
+      /date_to must be after date_from/,
+    ],
+    [
+      'a missing status',
+      'bedbooking_reservations_create',
+      { ...NEW_RESERVATION, status: undefined },
+      /status/,
+    ],
+    [
+      'an invalid e-mail',
+      'bedbooking_reservations_create',
+      { ...NEW_RESERVATION, client_email: 'not-an-email' },
+      /client_email/,
+    ],
+    [
+      'a blank guest name',
+      'bedbooking_reservations_create',
+      { ...NEW_RESERVATION, client_name: '   ' },
+      /client_name/,
+    ],
+    ['a negative price', 'bedbooking_reservations_create', { ...NEW_RESERVATION, price: -1 }, /price/],
+    [
+      'an update that changes nothing',
+      'bedbooking_reservations_update',
+      { id_reservation: 9001, id_calendar: 12, id_room: 7 },
+      /nothing to change/,
+    ],
+    [
+      'an update with reversed dates',
+      'bedbooking_reservations_update',
+      { id_reservation: 9001, id_calendar: 12, id_room: 7, date_from: '2027-07-05', date_to: '2027-07-01' },
+      /date_to must be after date_from/,
+    ],
+    [
+      'an update without the room the API requires',
+      'bedbooking_reservations_update',
+      { id_reservation: 9001, id_calendar: 12, date_to: '2027-07-06' },
+      /id_room/,
+    ],
+  ])('rejects %s without sending anything', async (_name, tool, args, message) => {
+    const { call, http } = await startServer({ argv: FULL, signIn: false });
+    const outcome = await call(tool, args);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test('delete reports success only when BedBooking marks the record as deleted', async () => {
+    const { call } = await startServer({
+      argv: FULL,
+      responders: [
+        json(200, { messages: ['updated record'], items: [{ ...RESERVATION, deleted: '1' }] }),
+        json(200, { messages: ['updated record'], items: [{ ...RESERVATION, deleted: '0' }] }),
+        json(200, { messages: [], items: [] }),
+      ],
+    });
+    const confirmed = await call('bedbooking_reservations_delete', { id_reservation: 9001 });
+    expect(confirmed.isError).toBe(false);
+    expect(confirmed.json).toEqual({
+      messages: ['updated record'],
+      result: {
+        deleted: true,
+        id_reservation: 9001,
+        id_room: '7',
+        start_date: '2027-07-01',
+        end_date: '2027-07-05',
+      },
+    });
+    // The result names no guest: confirming a deletion needs only the stay.
+    expect(confirmed.text).not.toContain('Testowy');
+
+    for (const response of ['record still active', 'no record returned']) {
+      const unconfirmed = await call('bedbooking_reservations_delete', { id_reservation: 9001 });
+      expect(unconfirmed.isError, response).toBe(true);
+      expect(unconfirmed.text, response).toMatch(/did not confirm that reservation 9001 was deleted/);
+    }
+  });
+
+  test('a deleted reservation is marked as deleted when read', async () => {
+    const { call } = await startServer({
+      responders: [ok([{ ...RESERVATION, deleted: '1' }]), ok([{ ...RESERVATION, deleted: '0' }])],
+    });
+    expect((await call('bedbooking_reservations_get', { id_reservation: 9001 })).json).toMatchObject({
+      id: '9001',
+      deleted: true,
+    });
+    expect((await call('bedbooking_reservations_get', { id_reservation: 9001 })).json).not.toHaveProperty(
+      'deleted',
+    );
+  });
+
+  test('guest data sent in a write is not logged', async () => {
+    const { call, log } = await startServer({
+      argv: FULL,
+      responders: [json(200, { messages: ['OK'], items: [RESERVATION] })],
+    });
+    await call('bedbooking_reservations_create', { ...NEW_RESERVATION, client_phone: '+48 600 111 222' });
+    expect(log.text()).not.toContain('Testowy');
+    expect(log.text()).not.toContain('jan.testowy@example.com');
+    expect(log.text()).not.toContain('600 111 222');
+  });
+
+  test('in dry-run mode create shows the request and sends nothing', async () => {
+    const { call, http } = await startServer({ argv: [...FULL, '--dry-run'], signIn: false });
+    const outcome = await call('bedbooking_reservations_create', NEW_RESERVATION);
+    expect(outcome.json).toMatchObject({
+      dry_run: true,
+      tool: 'bedbooking_reservations_create',
+      request: {
+        method: 'POST',
+        url: `${API}/api/v2/reservation/index/`,
+        body: { id_room: '7', start_time: '1814400000', stage: '2', deleted: '0' },
+      },
+    });
+    expect(http.calls).toHaveLength(0);
+  });
+});
+
 describe('requests built by each tool', () => {
   const cases: [string, Record<string, unknown>, { method?: string; path: string; body?: string }][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
@@ -489,10 +679,87 @@ describe('requests built by each tool', () => {
       { id_object: 3, id_room: 7 },
       { path: '/api/v2/amentity/index/id_object/3/id_room/7' },
     ],
+    [
+      'bedbooking_reservations_create',
+      {
+        id_calendar: 12,
+        id_room: 7,
+        date_from: '2027-07-01',
+        date_to: '2027-07-05',
+        status: 'confirmed',
+        client_name: 'Jan Testowy',
+        client_email: 'jan.testowy@example.com',
+        adults: 2,
+      },
+      {
+        method: 'POST',
+        path: '/api/v2/reservation/index/',
+        body:
+          'id_calendar=12&id_room=7&start_time=1814400000&end_time=1814745600&stage=1' +
+          '&client_name=Jan+Testowy&client_email=jan.testowy%40example.com' +
+          '&persons=2&kids=0&kids_age=%5B%5D&service=OV&service_persons=0&deleted=0',
+      },
+    ],
+    [
+      'bedbooking_reservations_create',
+      {
+        id_calendar: 12,
+        id_room: 7,
+        date_from: '2027-07-01',
+        date_to: '2027-07-05',
+        status: 'preliminary',
+        client_name: 'Jan Testowy',
+        client_email: 'jan.testowy@example.com',
+        client_phone: '+48 600 000 000',
+        adults: 2,
+        children_ages: [5, 12],
+        price: 1250.5,
+        board: 'HB',
+        description: 'Late arrival',
+      },
+      {
+        method: 'POST',
+        path: '/api/v2/reservation/index/',
+        // Children ages as the JSON list the API stores; meals for everyone by default.
+        body:
+          'id_calendar=12&id_room=7&start_time=1814400000&end_time=1814745600&stage=2' +
+          '&client_name=Jan+Testowy&client_email=jan.testowy%40example.com&client_phone=%2B48+600+000+000' +
+          '&persons=2&kids=2&kids_age=%5B5%2C12%5D&price=1250.5&service=HB&service_persons=4' +
+          '&description=Late+arrival&deleted=0',
+      },
+    ],
+    [
+      'bedbooking_reservations_update',
+      { id_reservation: 9001, id_calendar: 12, id_room: 7, date_to: '2027-07-06' },
+      {
+        method: 'PUT',
+        path: '/api/v2/reservation/index/id_reservation/9001',
+        // Only the changed field besides the two IDs the API always requires.
+        body: 'id_calendar=12&id_room=7&end_time=1814832000',
+      },
+    ],
+    [
+      'bedbooking_reservations_update',
+      { id_reservation: 9001, id_calendar: 12, id_room: 8, status: 'cancelled', children_ages: [] },
+      {
+        method: 'PUT',
+        path: '/api/v2/reservation/index/id_reservation/9001',
+        body: 'id_calendar=12&id_room=8&stage=5&kids=0&kids_age=%5B%5D',
+      },
+    ],
+    [
+      'bedbooking_reservations_delete',
+      { id_reservation: 9001 },
+      { method: 'DELETE', path: '/api/v2/reservation/index/id_reservation/9001' },
+    ],
   ];
 
   test.each(cases)('%s %j', async (tool, args, expected) => {
-    const { call, apiCalls } = await startServer({ responders: [ok([])] });
+    const writes = policy.operations.find((op) => op.tool === tool)!.access !== 'read';
+    const { call, apiCalls } = await startServer({
+      argv: writes ? ['--mode', 'read-write', '--allow-destructive'] : [],
+      responders: [ok([])],
+    });
     await call(tool, args);
     expect(apiCalls()).toHaveLength(1);
     const [request] = apiCalls();

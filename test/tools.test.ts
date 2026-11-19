@@ -478,6 +478,118 @@ describe('reservation writes', () => {
   });
 });
 
+describe('marked day writes', () => {
+  const FULL = ['--mode', 'read-write', '--allow-destructive'];
+
+  test('add and remove need read-write; replacing the whole set also needs the destructive flag', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv: [...argv, '--groups', 'calendars'], signIn: false })).toolNames())
+        .filter(
+          (name) => name.startsWith('bedbooking_calendar_days_') && name !== 'bedbooking_calendar_days_get',
+        )
+        .sort();
+    expect(await names([])).toEqual([]);
+    expect(await names(['--mode', 'read-write'])).toEqual([
+      'bedbooking_calendar_days_add',
+      'bedbooking_calendar_days_remove',
+    ]);
+    expect(await names(FULL)).toEqual([
+      'bedbooking_calendar_days_add',
+      'bedbooking_calendar_days_remove',
+      'bedbooking_calendar_days_replace',
+    ]);
+  });
+
+  test('add and remove report the days they sent, without duplicates and in order', async () => {
+    const { call } = await startServer({ argv: FULL, responders: [ok([]), ok([])] });
+    expect(
+      (
+        await call('bedbooking_calendar_days_add', {
+          id_calendar: 12,
+          days: ['2027-12-24', '2027-05-01', '2027-12-24'],
+        })
+      ).json,
+    ).toEqual({ id_calendar: 12, marked: ['2027-05-01', '2027-12-24'] });
+    expect(
+      (await call('bedbooking_calendar_days_remove', { id_calendar: 12, days: ['2027-05-01'] })).json,
+    ).toEqual({
+      id_calendar: 12,
+      unmarked: ['2027-05-01'],
+    });
+  });
+
+  test('replace returns the set of marked days BedBooking saved', async () => {
+    const { call } = await startServer({
+      argv: FULL,
+      responders: [
+        ok([
+          { id: '8', id_calendar: '12', marked_day: '2027-11-11' },
+          { id: '7', id_calendar: '12', marked_day: '2027-05-03' },
+        ]),
+      ],
+    });
+    expect(
+      (
+        await call('bedbooking_calendar_days_replace', {
+          id_calendar: 12,
+          days: ['2027-11-11', '2027-05-03'],
+        })
+      ).json,
+    ).toEqual({ marked_days: ['2027-05-03', '2027-11-11'] });
+  });
+
+  test.each([
+    ['an empty list', 'bedbooking_calendar_days_add', { id_calendar: 12, days: [] }, /days/],
+    // An empty replacement would wipe every marked day; that is not what "replace" should be used for.
+    ['an empty replacement', 'bedbooking_calendar_days_replace', { id_calendar: 12, days: [] }, /days/],
+    [
+      'a day that does not exist',
+      'bedbooking_calendar_days_add',
+      { id_calendar: 12, days: ['2027-02-30'] },
+      /days/,
+    ],
+    [
+      'a day in the wrong format',
+      'bedbooking_calendar_days_remove',
+      { id_calendar: 12, days: ['24.12.2027'] },
+      /days/,
+    ],
+    [
+      'more than a year of days',
+      'bedbooking_calendar_days_add',
+      {
+        id_calendar: 12,
+        days: Array.from({ length: 367 }, (_, i) =>
+          new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10),
+        ),
+      },
+      /days/,
+    ],
+    ['a missing calendar', 'bedbooking_calendar_days_add', { days: ['2027-05-01'] }, /id_calendar/],
+  ])('rejects %s without sending anything', async (_name, tool, args, message) => {
+    const { call, http } = await startServer({ argv: FULL, signIn: false });
+    const outcome = await call(tool, args);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test('in dry-run mode replace shows the request and sends nothing', async () => {
+    const { call, http } = await startServer({ argv: [...FULL, '--dry-run'], signIn: false });
+    const outcome = await call('bedbooking_calendar_days_replace', { id_calendar: 12, days: ['2027-05-03'] });
+    expect(outcome.json).toMatchObject({
+      dry_run: true,
+      tool: 'bedbooking_calendar_days_replace',
+      request: {
+        method: 'POST',
+        url: `${API}/api/v2/calendar/days/`,
+        body: { id_calendar: '12', 'days[]': ['2027-05-03'] },
+      },
+    });
+    expect(http.calls).toHaveLength(0);
+  });
+});
+
 describe('requests built by each tool', () => {
   const cases: [string, Record<string, unknown>, { method?: string; path: string; body?: string }][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
@@ -751,6 +863,29 @@ describe('requests built by each tool', () => {
       'bedbooking_reservations_delete',
       { id_reservation: 9001 },
       { method: 'DELETE', path: '/api/v2/reservation/index/id_reservation/9001' },
+    ],
+    [
+      'bedbooking_calendar_days_add',
+      { id_calendar: 12, days: ['2027-12-24', '2027-05-01', '2027-12-24'] },
+      {
+        method: 'POST',
+        path: '/api/v2/calendar/addday/',
+        body: 'id_calendar=12&days%5B%5D=2027-05-01&days%5B%5D=2027-12-24',
+      },
+    ],
+    [
+      'bedbooking_calendar_days_remove',
+      { id_calendar: 12, days: ['2027-05-01'] },
+      { method: 'POST', path: '/api/v2/calendar/delday/', body: 'id_calendar=12&days%5B%5D=2027-05-01' },
+    ],
+    [
+      'bedbooking_calendar_days_replace',
+      { id_calendar: 12, days: ['2027-11-11', '2027-05-03'] },
+      {
+        method: 'POST',
+        path: '/api/v2/calendar/days/',
+        body: 'id_calendar=12&days%5B%5D=2027-05-03&days%5B%5D=2027-11-11',
+      },
     ],
   ];
 

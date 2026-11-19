@@ -24,9 +24,9 @@
     "GET /api/v2/calendar/index/id_calendar/{id_calendar}": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_get", "status": "implemented" },
     "POST /api/v2/calendar/index/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendars_create", "status": "planned" },
     "GET /api/v2/calendar/days/id_calendar/{id_calendar}": { "group": "calendars", "access": "read", "tool": "bedbooking_calendar_days_get", "status": "implemented" },
-    "POST /api/v2/calendar/days/": { "group": "calendars", "access": "destructive", "tool": "bedbooking_calendar_days_replace", "status": "planned", "note": "Nadpisuje caly zestaw oznaczonych dni" },
-    "POST /api/v2/calendar/addday/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendar_days_add", "status": "planned" },
-    "POST /api/v2/calendar/delday/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendar_days_remove", "status": "planned" },
+    "POST /api/v2/calendar/days/": { "group": "calendars", "access": "destructive", "tool": "bedbooking_calendar_days_replace", "status": "implemented", "note": "Nadpisuje caly zestaw oznaczonych dni" },
+    "POST /api/v2/calendar/addday/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendar_days_add", "status": "implemented" },
+    "POST /api/v2/calendar/delday/": { "group": "calendars", "access": "write", "tool": "bedbooking_calendar_days_remove", "status": "implemented" },
     "GET /api/v2/misc/changeinfo/last_sync_date/{last_sync_date}/id_calendar/{id_calendar}/": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_has_changes", "status": "implemented" },
 
     "GET /api/v2/invoice/index/id_reservation/{id_reservation}": { "group": "invoices", "access": "read", "tool": "bedbooking_invoices_get", "status": "implemented" },

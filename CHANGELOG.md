@@ -13,6 +13,9 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 - Narzędzia zapisu rezerwacji (tryb `read-write`): `bedbooking_reservations_create`, `bedbooking_reservations_update`
   (zmienia tylko podane pola) i `bedbooking_reservations_delete` (wymaga `--allow-destructive`; sukces dopiero gdy
   BedBooking oznaczy rekord jako usunięty).
+- Narzędzia dni oznaczonych w kalendarzu (tryb `read-write`): `bedbooking_calendar_days_add`,
+  `bedbooking_calendar_days_remove` i `bedbooking_calendar_days_replace` (zastępuje cały zestaw; wymaga
+  `--allow-destructive`).
 
 ### Zmienione
 

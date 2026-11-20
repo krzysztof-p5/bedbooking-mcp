@@ -32,6 +32,110 @@ export function presentMatrixRoom(raw: unknown): unknown {
 const daysBetween = (from: string, to: string) =>
   (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 
+/** Rejects a reversed period or one longer than MAX_MATRIX_DAYS (both ends included). */
+function checkPeriod(from: string, to: string) {
+  if (from > to) throw new InputError('date_from must not be after date_to');
+  if (daysBetween(from, to) + 1 > MAX_MATRIX_DAYS) {
+    throw new InputError(`the period can span at most ${MAX_MATRIX_DAYS} days; ask for it in parts`);
+  }
+}
+
+/** Highest guest count a nightly price can be given for. */
+export const MAX_PRICED_GUESTS = 30;
+
+const nightlyPrices = z
+  // Keys are checked here rather than with a key schema, whose error says only "Invalid key in record".
+  .record(z.string(), z.number().max(1_000_000).nullable())
+  .superRefine((prices, ctx) => {
+    const keys = Object.keys(prices);
+    if (keys.length === 0) ctx.addIssue({ code: 'custom', message: 'give at least one price' });
+    for (const [guests, price] of Object.entries(prices)) {
+      if (!/^[1-9]\d*$/.test(guests) || Number(guests) > MAX_PRICED_GUESTS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [guests],
+          message: `"${guests}" is not a guest count: keys are "1", "2", ... up to "${MAX_PRICED_GUESTS}"`,
+        });
+      }
+      // BedBooking saves 0 as "0.00" and marks those days as an error; null is what removes a price.
+      if (price !== null && price <= 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [guests],
+          message: `price for ${guests} must be above 0; to remove a price pass null`,
+        });
+      }
+    }
+  })
+  .describe(
+    'Nightly price keyed by the number of guests, e.g. {"1": 250, "2": 290}, in the calendar currency. ' +
+      'null removes the price for that number of guests, e.g. {"3": null}; 0 is not allowed. ' +
+      'Same shape as "standard" in bedbooking_prices_get_matrix.',
+  );
+
+/** Prices as the API stores them: amounts as strings with two decimals (null = no price), keys in guest order. */
+const asPriceStrings = (prices: Record<string, number | null>) =>
+  Object.fromEntries(
+    Object.entries(prices)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([guests, price]) => [guests, price === null ? null : price.toFixed(2)]),
+  );
+
+/**
+ * Restrictions of a period in the own price list. BedBooking keeps only these two there: max stay,
+ * exact stay, closed arrival/departure and the rest are accepted and silently dropped (checked on the
+ * live API), so they are not offered. A write replaces all restrictions of the period, so both are required.
+ */
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+type Weekday = (typeof WEEKDAYS)[number];
+
+const periodRestrictions = z
+  .object({
+    min_stay: z.number().int().min(0).max(365).describe('Minimum stay in nights; 0 = no minimum'),
+    min_days_before_arrival: z
+      .number()
+      .int()
+      .min(0)
+      .max(365)
+      .describe('Minimum notice: how many days before arrival a booking must be made; 0 = none'),
+    weekdays: z
+      .array(z.enum(WEEKDAYS))
+      .min(1)
+      .optional()
+      .describe(
+        'Days of the week the restrictions apply to, e.g. ["sat", "sun"]; every day when omitted. ' +
+          'The other days of the period LOSE their restrictions.',
+      ),
+  })
+  .strict()
+  .describe(
+    'Restrictions for the period, replacing the current ones on every day of it: give both values ' +
+      '(read the current ones with bedbooking_prices_get_matrix)',
+  );
+
+/**
+ * The API's per-weekday flags: index 0 unused, then Monday to Sunday. Checked on the live API: with
+ * Saturday and Sunday set over a whole week, only those two dates got the restriction — and the days
+ * left out lost the restrictions they had.
+ */
+function weekdayFlags(weekdays: readonly Weekday[] | undefined): boolean[] {
+  const chosen = new Set(weekdays ?? WEEKDAYS);
+  return [false, ...WEEKDAYS.map((day) => chosen.has(day))];
+}
+
+const HOURS_PER_DAY = 24;
+
+function asApiRestrictions(restrictions: z.infer<typeof periodRestrictions>) {
+  const days = weekdayFlags(restrictions.weekdays);
+  return {
+    restriction_min_stay: restrictions.min_stay,
+    restriction_min_stay_days: days,
+    // The API counts hours; the panel shows whole days (24 is shown as 1 day — checked with the owner).
+    restriction_min_before_arrival: restrictions.min_days_before_arrival * HOURS_PER_DAY,
+    restriction_min_before_arrival_days: days,
+  };
+}
+
 export const priceTools = [
   defineTool({
     operation: 'GET /api/v2/pricemulti/rooms/id_calendar/{id_calendar}',
@@ -66,7 +170,8 @@ export const priceTools = [
       '(bedbooking = own price list, booking = Booking.com rate plans, airbnb). ' +
       'Each period has price_day_from, price_day_to and "standard": the nightly price keyed by the number of guests. ' +
       'An empty "prices" means the room has no price list for those dates. ' +
-      'Restrictions (minimum stay etc.) are not here — see bedbooking_prices_get_settings. ' +
+      'Each room also has "restrictions" per channel: periods (restriction_day_from, restriction_day_to) with ' +
+      'restriction_min_stay and other limits, 0 = not set; a day without a period uses the defaults from bedbooking_prices_get_settings. ' +
       `For the total of a specific stay use bedbooking_reservations_quote_price. ` +
       `Periods are limited to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
     input: {
@@ -82,10 +187,7 @@ export const priceTools = [
         .describe('Only these rooms; all rooms when omitted'),
     },
     request: (args) => {
-      if (args.date_from > args.date_to) throw new InputError('date_from must not be after date_to');
-      if (daysBetween(args.date_from, args.date_to) + 1 > MAX_MATRIX_DAYS) {
-        throw new InputError(`the period can span at most ${MAX_MATRIX_DAYS} days; ask for it in parts`);
-      }
+      checkPeriod(args.date_from, args.date_to);
       const rooms = [...new Set(args.id_rooms ?? [])];
       return {
         pathParams: {
@@ -114,5 +216,64 @@ export const priceTools = [
       requiredPathParams: ['id_object', 'id_calendar'],
     }),
     output: (result) => compact(withoutSecrets(asArray(result.data)[0] ?? result.data)),
+  }),
+
+  defineTool({
+    operation: 'POST /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}',
+    title: 'Set prices and restrictions',
+    description:
+      'Sets the nightly prices and/or the restrictions (minimum stay, minimum days of notice before arrival) of the own BedBooking ' +
+      'price list (not Booking.com or Airbnb rate plans) for one period and one or more rooms. ' +
+      'Prices are stored per night: only the nights in the period and the guest counts given change, so prices for ' +
+      'other guest counts stay as they were, and a period partly covered is split. ' +
+      'To remove prices (e.g. to take a room out of sale) pass null for each guest count; a price of 0 is refused, ' +
+      'because BedBooking marks such days as an error. ' +
+      'Restrictions are replaced as a whole on every day of the period, so give both values (0 = none); ' +
+      'with "weekdays" they apply only on those days and the other days of the period are left without restrictions ' +
+      '(to keep different weekday and weekend rules, make two calls over the right dates). Without "restrictions" ' +
+      'they stay as they are, and without "prices" the prices stay as they are. ' +
+      'Read the current prices and restrictions with bedbooking_prices_get_matrix first and confirm the change with ' +
+      'the user: guests booking online see them, and channel prices derived from them may follow. ' +
+      `Periods are limited to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
+    input: {
+      id_object: objectId,
+      id_calendar: calendarId,
+      id_rooms: z.array(id('Room ID')).min(1).max(100).describe('Rooms to change'),
+      date_from: isoDate('First night of the period'),
+      date_to: isoDate('Last night of the period, included (the stay checks out the next day)'),
+      prices: nightlyPrices.optional(),
+      restrictions: periodRestrictions.optional(),
+    },
+    request: (args) => {
+      checkPeriod(args.date_from, args.date_to);
+      if (args.prices === undefined && args.restrictions === undefined) {
+        throw new InputError('nothing to change: give prices, restrictions or both');
+      }
+      return {
+        pathParams: { id_object: args.id_object, id_calendar: args.id_calendar },
+        requiredPathParams: ['id_object', 'id_calendar'],
+        json: {
+          pricelist: 'bedbooking',
+          id_calendar: args.id_calendar,
+          id_object: args.id_object,
+          rooms: [...new Set(args.id_rooms)],
+          periods: [{ start: args.date_from, end: args.date_to }],
+          // Left out, the prices of the period stay as they are (checked on the live API).
+          prices: args.prices === undefined ? undefined : { standard: asPriceStrings(args.prices) },
+          restrictions: args.restrictions === undefined ? undefined : asApiRestrictions(args.restrictions),
+          // 1 saves the prices without touching the restrictions of the period.
+          ignore_restrictions: args.restrictions === undefined ? 1 : 0,
+        },
+      };
+    },
+    output: (result, args) => ({
+      // "Prices already set" means the same values were there already: nothing changed.
+      changed: !result.messages.some((message) => /already set/i.test(message)),
+      id_rooms: [...new Set(args.id_rooms)],
+      date_from: args.date_from,
+      date_to: args.date_to,
+      prices: args.prices === undefined ? undefined : asPriceStrings(args.prices),
+      restrictions: args.restrictions,
+    }),
   }),
 ];

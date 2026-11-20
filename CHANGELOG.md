@@ -16,6 +16,10 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 - Narzędzia dni oznaczonych w kalendarzu (tryb `read-write`): `bedbooking_calendar_days_add`,
   `bedbooking_calendar_days_remove` i `bedbooking_calendar_days_replace` (zastępuje cały zestaw; wymaga
   `--allow-destructive`).
+- `bedbooking_prices_set` (tryb `read-write`): ustawia restrykcje okresu (minimalny pobyt, minimalne wyprzedzenie
+  rezerwacji w dniach; opcjonalnie tylko w wybrane dni tygodnia) i/lub ceny za noc według liczby gości we własnym cenniku BedBooking
+  dla jednego okresu i wybranych pokoi; zmienia tylko podane noce i liczby gości, `null` usuwa cenę (np. żeby wyłączyć pokój ze sprzedaży), 0 jest odrzucane.
+  Zapis samych cen nie zmienia restrykcji, a zapis samych restrykcji nie zmienia cen.
 
 ### Zmienione
 

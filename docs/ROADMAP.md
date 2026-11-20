@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-19:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe. Narzędzia API: 40 / 66.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku. Narzędzia API: 41 / 66.
 
 ## M0 — Planowanie
 
@@ -63,6 +63,17 @@ Kolejność według wartości dla użytkownika:
       kontraktowe. Przeznaczenie funkcji do wyjaśnienia (pytanie 11)
 - [x] `calendars`: nowy kalendarz — **pominięty** decyzją właściciela (2026-11-19), operacja `excluded`
 - [ ] `prices`: ceny, restrykcje, podatki, wyżywienie
+  - [x] `bedbooking_prices_set`: ceny za noc we własnym cenniku BedBooking, jeden okres, wybrane pokoje; restrykcje
+        bez zmian (`ignore_restrictions`) (2026-11-19); testy kontraktowe
+  - [x] Weryfikacja `bedbooking_prices_set` na żywo (2026-11-20, za zgodą właściciela, pokój techniczny bez cennika):
+        ostatnia noc włącznie, zapis per noc; cenę usuwa `null` (0 i pusty napis zapisują „0.00”, które panel oznacza jako błąd)
+  - [x] Restrykcje w okresie w `bedbooking_prices_set`: minimalny pobyt i minimalne wyprzedzenie rezerwacji — jedyne,
+        które cennik BedBooking zachowuje; opcjonalnie tylko wybrane dni tygodnia (`weekdays`); sprawdzone na żywo
+        2026-11-20 (pokój techniczny), układ dni tygodnia potwierdzony w panelu
+  - [ ] Ceny kanałów (`booking`, `airbnb`)
+  - [ ] `bedbooking_prices_set_batch`
+  - [ ] Formularze ustawień (ceny, restrykcje, podatki, wyżywienie) — wymagają wszystkich pól naraz; `kids` i `taxes`
+        mają nieopisany format, więc najpierw ustalenie, czego nie wyczyścimy po cichu
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie

@@ -590,6 +590,224 @@ describe('marked day writes', () => {
   });
 });
 
+describe('price writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const SET = {
+    id_object: 3,
+    id_calendar: 12,
+    id_rooms: [7],
+    date_from: '2027-07-01',
+    date_to: '2027-07-31',
+    prices: { '1': 250, '2': 290 },
+  };
+
+  test('setting prices is offered only in read-write mode', async () => {
+    const names = async (argv: string[]) =>
+      (
+        await (await startServer({ argv: [...argv, '--groups', 'prices'], signIn: false })).toolNames()
+      ).filter((name) => name === 'bedbooking_prices_set');
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual(['bedbooking_prices_set']);
+  });
+
+  test('the result says whether anything changed and repeats the prices as saved', async () => {
+    const { call } = await startServer({
+      argv: RW,
+      responders: [
+        json(200, { messages: ['Prices saved'], items: [] }),
+        json(200, { messages: ['Prices already set'], items: [] }),
+      ],
+    });
+    expect((await call('bedbooking_prices_set', SET)).json).toEqual({
+      messages: ['Prices saved'],
+      result: {
+        changed: true,
+        id_rooms: [7],
+        date_from: '2027-07-01',
+        date_to: '2027-07-31',
+        prices: { '1': '250.00', '2': '290.00' },
+      },
+    });
+    expect((await call('bedbooking_prices_set', SET)).json).toMatchObject({
+      messages: ['Prices already set'],
+      result: { changed: false },
+    });
+  });
+
+  test('prices for large groups are accepted, up to the limit', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    const outcome = await call('bedbooking_prices_set', { ...SET, prices: { '12': 900, '30': 2000 } });
+    expect(outcome.isError).toBe(false);
+    expect(JSON.parse(String(apiCalls()[0]!.body)).prices).toEqual({
+      standard: { '12': '900.00', '30': '2000.00' },
+    });
+  });
+
+  test('null removes a price: it reaches the API as null and the result says so', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    const outcome = await call('bedbooking_prices_set', { ...SET, prices: { '2': null, '1': 180 } });
+    expect(outcome.isError).toBe(false);
+    expect(JSON.parse(String(apiCalls()[0]!.body)).prices).toEqual({
+      standard: { '1': '180.00', '2': null },
+    });
+    // A removed price must stay visible in the result, not vanish as an empty field.
+    expect((outcome.json as { prices: object }).prices).toEqual({
+      '1': '180.00',
+      '2': null,
+    });
+  });
+
+  test('restrictions alone are sent for every weekday, without prices, and replace the current ones', async () => {
+    const { call, apiCalls } = await startServer({
+      argv: RW,
+      responders: [json(200, { messages: ['Prices saved'], items: [] })],
+    });
+    const period = { ...SET, prices: undefined };
+    const outcome = await call('bedbooking_prices_set', {
+      ...period,
+      restrictions: { min_stay: 4, min_days_before_arrival: 1 },
+    });
+    expect(outcome.isError).toBe(false);
+    const body = JSON.parse(String(apiCalls()[0]!.body));
+    // No "prices" key at all: sending one would rewrite the prices of the period.
+    expect(body).not.toHaveProperty('prices');
+    const everyDay = [false, true, true, true, true, true, true, true];
+    expect(body.restrictions).toEqual({
+      restriction_min_stay: 4,
+      restriction_min_stay_days: everyDay,
+      // Days for the user, hours for the API: 1 day of notice is sent as 24.
+      restriction_min_before_arrival: 24,
+      restriction_min_before_arrival_days: everyDay,
+    });
+    expect(body.ignore_restrictions).toBe(0);
+    expect(outcome.json).toMatchObject({
+      result: { changed: true, restrictions: { min_stay: 4, min_days_before_arrival: 1 } },
+    });
+    expect((outcome.json as { result: object }).result).not.toHaveProperty('prices');
+  });
+
+  test('prices and restrictions can be set together; 0 removes a restriction', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    await call('bedbooking_prices_set', {
+      ...SET,
+      restrictions: { min_stay: 0, min_days_before_arrival: 0 },
+    });
+    const body = JSON.parse(String(apiCalls()[0]!.body));
+    expect(body.prices).toEqual({ standard: { '1': '250.00', '2': '290.00' } });
+    expect(body.restrictions).toMatchObject({ restriction_min_stay: 0, restriction_min_before_arrival: 0 });
+    expect(body.ignore_restrictions).toBe(0);
+  });
+
+  test.each([
+    // Index 0 is unused, then Monday to Sunday — the mapping checked on the live API.
+    [
+      ['sat', 'sun'],
+      [false, false, false, false, false, false, true, true],
+    ],
+    [['mon'], [false, true, false, false, false, false, false, false]],
+    [
+      ['sun', 'mon', 'sun'],
+      [false, true, false, false, false, false, false, true],
+    ],
+  ])('restrictions on %j are flagged for exactly those weekdays', async (weekdays, flags) => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    await call('bedbooking_prices_set', {
+      ...SET,
+      prices: undefined,
+      restrictions: { min_stay: 2, min_days_before_arrival: 1, weekdays },
+    });
+    const { restrictions } = JSON.parse(String(apiCalls()[0]!.body));
+    expect(restrictions.restriction_min_stay_days).toEqual(flags);
+    expect(restrictions.restriction_min_before_arrival_days).toEqual(flags);
+  });
+
+  test('a price for a single day is accepted', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    const outcome = await call('bedbooking_prices_set', {
+      ...SET,
+      date_from: '2027-07-01',
+      date_to: '2027-07-01',
+    });
+    expect(outcome.isError).toBe(false);
+    expect(apiCalls()).toHaveLength(1);
+  });
+
+  test.each([
+    ['no prices', { ...SET, prices: {} }, /at least one price/],
+    ['neither prices nor restrictions', { ...SET, prices: undefined }, /nothing to change/],
+    // The API zeroes a restriction left out, so a half-given set would silently clear the other one.
+    [
+      'restrictions with one value missing',
+      { ...SET, restrictions: { min_stay: 3 } },
+      /min_days_before_arrival/,
+    ],
+    // Accepted by the API but silently dropped from the own price list: refused rather than ignored.
+    [
+      'a restriction the own price list does not keep',
+      { ...SET, restrictions: { min_stay: 3, min_days_before_arrival: 0, max_stay: 10 } },
+      /max_stay/,
+    ],
+    [
+      'an empty list of weekdays',
+      { ...SET, restrictions: { min_stay: 2, min_days_before_arrival: 0, weekdays: [] } },
+      /weekdays/,
+    ],
+    [
+      'a weekday spelled out',
+      { ...SET, restrictions: { min_stay: 2, min_days_before_arrival: 0, weekdays: ['saturday'] } },
+      /weekdays/,
+    ],
+    [
+      'a negative minimum stay',
+      { ...SET, restrictions: { min_stay: -1, min_days_before_arrival: 0 } },
+      /min_stay/,
+    ],
+    ['a price for zero guests', { ...SET, prices: { '0': 100 } }, /"0" is not a guest count/],
+    ['a key that is not a guest count', { ...SET, prices: { two: 100 } }, /"two" is not a guest count/],
+    ['too many guests', { ...SET, prices: { '31': 100 } }, /up to "30"/],
+    ['a negative price', { ...SET, prices: { '1': -5 } }, /price for 1 must be above 0/],
+    // BedBooking stores 0 and marks the days as an error; null is the way to remove a price.
+    ['a price of 0', { ...SET, prices: { '1': 0 } }, /to remove a price pass null/],
+    ['no rooms', { ...SET, id_rooms: [] }, /id_rooms/],
+    [
+      'a reversed period',
+      { ...SET, date_from: '2027-07-31', date_to: '2027-07-01' },
+      /date_from must not be after date_to/,
+    ],
+    [
+      'a period longer than a year',
+      { ...SET, date_from: '2027-01-01', date_to: '2028-01-02' },
+      /at most 366 days/,
+    ],
+  ])('rejects %s without sending anything', async (_name, args, message) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_prices_set', args);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test('in dry-run mode the JSON body is shown and nothing is sent', async () => {
+    const { call, http } = await startServer({ argv: [...RW, '--dry-run'], signIn: false });
+    const outcome = await call('bedbooking_prices_set', SET);
+    expect(outcome.json).toMatchObject({
+      dry_run: true,
+      request: {
+        method: 'POST',
+        url: `${API}/api/v2/pricemulti/index/id_object/3/id_calendar/12`,
+        contentType: 'application/json',
+        body: {
+          pricelist: 'bedbooking',
+          rooms: [7],
+          prices: { standard: { '1': '250.00', '2': '290.00' } },
+          ignore_restrictions: 1,
+        },
+      },
+    });
+    expect(http.calls).toHaveLength(0);
+  });
+});
+
 describe('requests built by each tool', () => {
   const cases: [string, Record<string, unknown>, { method?: string; path: string; body?: string }][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
@@ -863,6 +1081,30 @@ describe('requests built by each tool', () => {
       'bedbooking_reservations_delete',
       { id_reservation: 9001 },
       { method: 'DELETE', path: '/api/v2/reservation/index/id_reservation/9001' },
+    ],
+    [
+      'bedbooking_prices_set',
+      {
+        id_object: 3,
+        id_calendar: 12,
+        id_rooms: [8, 7, 8],
+        date_from: '2027-07-01',
+        date_to: '2027-08-31',
+        prices: { '2': 290, '1': 250.5 },
+      },
+      {
+        method: 'POST',
+        path: '/api/v2/pricemulti/index/id_object/3/id_calendar/12',
+        body: JSON.stringify({
+          pricelist: 'bedbooking',
+          id_calendar: 12,
+          id_object: 3,
+          rooms: [8, 7],
+          periods: [{ start: '2027-07-01', end: '2027-08-31' }],
+          prices: { standard: { '1': '250.50', '2': '290.00' } },
+          ignore_restrictions: 1,
+        }),
+      },
     ],
     [
       'bedbooking_calendar_days_add',
@@ -1176,6 +1418,32 @@ describe('results', () => {
       date_to: '2027-07-14',
     });
     expect(outcome.json).toEqual({ rooms: [{ id_room: '7', prices: { bedbooking: [period] } }] });
+  });
+
+  test('the price matrix keeps the restrictions of each room', async () => {
+    const restriction = {
+      restriction_day_from: '2027-08-01',
+      restriction_day_to: '2027-08-06',
+      restriction_min_stay: 4,
+      restriction_max_stay: 0,
+    };
+    const { call } = await startServer({
+      responders: [
+        ok([
+          { id_room: '7', prices: {}, restrictions: { bedbooking: [restriction], booking: [], airbnb: [] } },
+        ]),
+      ],
+    });
+    const outcome = await call('bedbooking_prices_get_matrix', {
+      id_object: 3,
+      id_calendar: 12,
+      date_from: '2027-08-01',
+      date_to: '2027-08-06',
+    });
+    // 0 means "not set" and must survive: dropping it would change what a restriction says.
+    expect(outcome.json).toEqual({
+      rooms: [{ id_room: '7', prices: {}, restrictions: { bedbooking: [restriction] } }],
+    });
   });
 
   test('a room without prices in the period keeps an empty prices object', async () => {

@@ -64,7 +64,7 @@
     "GET /api/v2/pricemulti/room/id_calendar/{id_calendar}/id_room/{id_room}": { "group": "prices", "access": "read", "tool": "bedbooking_prices_get_room", "status": "implemented" },
     "GET /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}/start/{start}/end/{end}/id_room/{id_room}/": { "group": "prices", "access": "read", "tool": "bedbooking_prices_get_matrix", "status": "implemented" },
     "GET /api/v2/pricemulti/settings/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "read", "tool": "bedbooking_prices_get_settings", "status": "implemented" },
-    "POST /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_set", "status": "planned" },
+    "POST /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_set", "status": "implemented" },
     "POST /api/v2/pricemulti/batch/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_set_batch", "status": "planned" },
     "POST /api/v2/pricemulti/prices/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_update_price_settings", "status": "planned" },
     "POST /api/v2/pricemulti/restrictions/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_update_restrictions", "status": "planned" },

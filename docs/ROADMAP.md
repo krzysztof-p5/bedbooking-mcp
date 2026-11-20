@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-19:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku. Narzędzia API: 41 / 66.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku (`prices_set`, `prices_set_batch`). Narzędzia API: 42 / 66.
 
 ## M0 — Planowanie
 
@@ -71,7 +71,9 @@ Kolejność według wartości dla użytkownika:
         które cennik BedBooking zachowuje; opcjonalnie tylko wybrane dni tygodnia (`weekdays`); sprawdzone na żywo
         2026-11-20 (pokój techniczny), układ dni tygodnia potwierdzony w panelu
   - [ ] Ceny kanałów (`booking`, `airbnb`)
-  - [ ] `bedbooking_prices_set_batch`
+  - [x] `bedbooking_prices_set_batch`: wiele okresów i pokoi w jednym żądaniu; restrykcje we wszystkich pozycjach albo
+        w żadnej (`ignore_restrictions` dotyczy całej paczki), noce pokoju nie mogą się nakładać między pozycjami
+        (2026-11-20); testy kontraktowe, **niezweryfikowane na żywym API** (operacja hurtowa, TESTING.md)
   - [ ] Formularze ustawień (ceny, restrykcje, podatki, wyżywienie) — wymagają wszystkich pól naraz; `kids` i `taxes`
         mają nieopisany format, więc najpierw ustalenie, czego nie wyczyścimy po cichu
 - [ ] `rooms`, `amenities`, `objects`

@@ -6,7 +6,7 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **66**, wykluczone: **9**
-- Postep implementacji: **41 / 66**
+- Postep implementacji: **42 / 66**
 - Poziomy dostepu: odczyt 34, zapis 27, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
@@ -16,7 +16,7 @@
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 3/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 2/5 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 2/4 |
-| `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 5/10 |
+| `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 6/10 |
 | `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 2/3 |
 | `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 2/5 |
 | `templates` | Szablony e-mail/SMS | 3 | 1 | 1 | 3/5 |
@@ -86,7 +86,7 @@
 | `bedbooking_prices_get_room` | odczyt | `GET /api/v2/pricemulti/room/id_calendar/{id_calendar}/id_room/{id_room}` | ✅ gotowe | Get room with integration settings |
 | `bedbooking_prices_get_matrix` | odczyt | `GET /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}/start/{start}/end/{end}/id_room/{id_room}/` | ✅ gotowe | Get prices matrix |
 | `bedbooking_prices_set` | zapis | `POST /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}` | ✅ gotowe | POST Prices |
-| `bedbooking_prices_set_batch` | zapis | `POST /api/v2/pricemulti/batch/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Prices batch |
+| `bedbooking_prices_set_batch` | zapis | `POST /api/v2/pricemulti/batch/id_object/{id_object}/id_calendar/{id_calendar}` | ✅ gotowe | POST Prices batch |
 | `bedbooking_prices_get_settings` | odczyt | `GET /api/v2/pricemulti/settings/id_object/{id_object}/id_calendar/{id_calendar}` | ✅ gotowe | Get prices settings |
 | `bedbooking_prices_update_price_settings` | zapis | `POST /api/v2/pricemulti/prices/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Prices settings |
 | `bedbooking_prices_update_restrictions` | zapis | `POST /api/v2/pricemulti/restrictions/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Restrictions settings |

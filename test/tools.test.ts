@@ -808,6 +808,173 @@ describe('price writes', () => {
   });
 });
 
+describe('batch price writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const JULY = { id_rooms: [7], date_from: '2027-07-01', date_to: '2027-07-31', prices: { '2': 300 } };
+  const AUGUST = { id_rooms: [7], date_from: '2027-08-01', date_to: '2027-08-31', prices: { '2': 350 } };
+  const BATCH = { id_object: 3, id_calendar: 12, items: [JULY, AUGUST] };
+  const bodyOf = (call: { body?: unknown }) => JSON.parse(String(call.body));
+
+  test('setting prices in a batch is offered only in read-write mode', async () => {
+    const names = async (argv: string[]) =>
+      (
+        await (await startServer({ argv: [...argv, '--groups', 'prices'], signIn: false })).toolNames()
+      ).filter((name) => name === 'bedbooking_prices_set_batch');
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual(['bedbooking_prices_set_batch']);
+  });
+
+  test('without restrictions every item carries only its prices and the batch keeps restrictions', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    await call('bedbooking_prices_set_batch', BATCH);
+    const body = bodyOf(apiCalls()[0]!);
+    expect(body.ignore_restrictions).toBe(1);
+    for (const item of body.items) expect(item).not.toHaveProperty('restrictions');
+  });
+
+  test('restrictions in every item are sent per item and the batch changes restrictions', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    await call('bedbooking_prices_set_batch', {
+      ...BATCH,
+      items: [
+        { ...JULY, restrictions: { min_stay: 7, min_days_before_arrival: 0 } },
+        { ...AUGUST, restrictions: { min_stay: 3, min_days_before_arrival: 2, weekdays: ['sat'] } },
+      ],
+    });
+    const body = bodyOf(apiCalls()[0]!);
+    expect(body.ignore_restrictions).toBe(0);
+    expect(body.items[0].restrictions).toMatchObject({
+      restriction_min_stay: 7,
+      restriction_min_before_arrival: 0,
+    });
+    expect(body.items[1].restrictions).toEqual({
+      restriction_min_stay: 3,
+      restriction_min_stay_days: [false, false, false, false, false, false, true, false],
+      restriction_min_before_arrival: 48,
+      restriction_min_before_arrival_days: [false, false, false, false, false, false, true, false],
+    });
+  });
+
+  test('the result reports per item whether it changed, matched by the index the API returns', async () => {
+    const { call } = await startServer({
+      argv: RW,
+      responders: [
+        json(200, {
+          messages: ['Some prices were already set'],
+          // Out of order on purpose: matching must go by index, not by position.
+          items: [
+            { index: 1, status: 'saved' },
+            { index: 0, status: 'already_set' },
+          ],
+        }),
+      ],
+    });
+    const outcome = await call('bedbooking_prices_set_batch', {
+      ...BATCH,
+      items: [JULY, { ...AUGUST, prices: { '1': 280, '2': null } }],
+    });
+    expect(outcome.json).toEqual({
+      messages: ['Some prices were already set'],
+      result: {
+        items: [
+          {
+            changed: false,
+            id_rooms: [7],
+            date_from: '2027-07-01',
+            date_to: '2027-07-31',
+            prices: { '2': '300.00' },
+          },
+          {
+            changed: true,
+            id_rooms: [7],
+            date_from: '2027-08-01',
+            date_to: '2027-08-31',
+            // A removed price stays visible as null.
+            prices: { '1': '280.00', '2': null },
+          },
+        ],
+      },
+    });
+  });
+
+  test('without per-item statuses the result does not claim anything changed', async () => {
+    const { call } = await startServer({ argv: RW, responders: [ok([])] });
+    const outcome = await call('bedbooking_prices_set_batch', BATCH);
+    for (const item of (outcome.json as { items: object[] }).items)
+      expect(item).not.toHaveProperty('changed');
+  });
+
+  test('different rooms may share the same nights, and one room may have back-to-back periods', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    const outcome = await call('bedbooking_prices_set_batch', {
+      ...BATCH,
+      items: [JULY, { ...JULY, id_rooms: [8] }, AUGUST],
+    });
+    expect(outcome.isError).toBe(false);
+    expect(apiCalls()).toHaveLength(1);
+  });
+
+  test.each([
+    ['no items', { ...BATCH, items: [] }, /items/],
+    ['more than 50 items', { ...BATCH, items: Array.from({ length: 51 }, () => JULY) }, /items/],
+    // The API requires prices in every item; restrictions alone go through bedbooking_prices_set.
+    ['an item without prices', { ...BATCH, items: [{ ...JULY, prices: undefined }] }, /prices/],
+    ['a price of 0 in an item', { ...BATCH, items: [JULY, { ...AUGUST, prices: { '1': 0 } }] }, /pass null/],
+    [
+      'a reversed period, naming the item',
+      { ...BATCH, items: [JULY, { ...AUGUST, date_from: '2027-08-31', date_to: '2027-08-01' }] },
+      /items\[1\]: date_from must not be after date_to/,
+    ],
+    [
+      'a period longer than a year',
+      { ...BATCH, items: [{ ...JULY, date_to: '2028-07-31' }] },
+      /items\[0\]: .*at most 366 days/,
+    ],
+    // ignore_restrictions is batch-wide: an item without restrictions would have them cleared.
+    [
+      'restrictions in only some items',
+      { ...BATCH, items: [{ ...JULY, restrictions: { min_stay: 2, min_days_before_arrival: 0 } }, AUGUST] },
+      /every item or in none/,
+    ],
+    [
+      'the same night of a room in two items',
+      {
+        ...BATCH,
+        items: [JULY, AUGUST, { ...JULY, id_rooms: [8, 7], date_from: '2027-07-31', date_to: '2027-08-02' }],
+      },
+      /items\[0\] and items\[2\] both set room 7/,
+    ],
+    [
+      'a restriction the own price list does not keep',
+      {
+        ...BATCH,
+        items: [{ ...JULY, restrictions: { min_stay: 2, min_days_before_arrival: 0, max_stay: 9 } }],
+      },
+      /max_stay/,
+    ],
+  ])('rejects %s without sending anything', async (_name, args, message) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_prices_set_batch', args);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test('in dry-run mode the JSON body is shown and nothing is sent', async () => {
+    const { call, http } = await startServer({ argv: [...RW, '--dry-run'], signIn: false });
+    const outcome = await call('bedbooking_prices_set_batch', BATCH);
+    expect(outcome.json).toMatchObject({
+      dry_run: true,
+      request: {
+        method: 'POST',
+        url: `${API}/api/v2/pricemulti/batch/id_object/3/id_calendar/12`,
+        body: { pricelist: 'bedbooking', ignore_restrictions: 1 },
+      },
+    });
+    expect(http.calls).toHaveLength(0);
+  });
+});
+
 describe('requests built by each tool', () => {
   const cases: [string, Record<string, unknown>, { method?: string; path: string; body?: string }][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
@@ -1102,6 +1269,44 @@ describe('requests built by each tool', () => {
           rooms: [8, 7],
           periods: [{ start: '2027-07-01', end: '2027-08-31' }],
           prices: { standard: { '1': '250.50', '2': '290.00' } },
+          ignore_restrictions: 1,
+        }),
+      },
+    ],
+    [
+      'bedbooking_prices_set_batch',
+      {
+        id_object: 3,
+        id_calendar: 12,
+        items: [
+          {
+            id_rooms: [8, 7, 8],
+            date_from: '2027-07-01',
+            date_to: '2027-07-31',
+            prices: { '2': 290, '1': 250 },
+          },
+          { id_rooms: [7], date_from: '2027-08-01', date_to: '2027-08-31', prices: { '1': null } },
+        ],
+      },
+      {
+        method: 'POST',
+        path: '/api/v2/pricemulti/batch/id_object/3/id_calendar/12',
+        body: JSON.stringify({
+          pricelist: 'bedbooking',
+          id_calendar: 12,
+          id_object: 3,
+          items: [
+            {
+              rooms: [8, 7],
+              periods: [{ start: '2027-07-01', end: '2027-07-31' }],
+              prices: { standard: { '1': '250.00', '2': '290.00' } },
+            },
+            {
+              rooms: [7],
+              periods: [{ start: '2027-08-01', end: '2027-08-31' }],
+              prices: { standard: { '1': null } },
+            },
+          ],
           ignore_restrictions: 1,
         }),
       },

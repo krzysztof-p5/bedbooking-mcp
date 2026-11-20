@@ -20,6 +20,9 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
   rezerwacji w dniach; opcjonalnie tylko w wybrane dni tygodnia) i/lub ceny za noc według liczby gości we własnym cenniku BedBooking
   dla jednego okresu i wybranych pokoi; zmienia tylko podane noce i liczby gości, `null` usuwa cenę (np. żeby wyłączyć pokój ze sprzedaży), 0 jest odrzucane.
   Zapis samych cen nie zmienia restrykcji, a zapis samych restrykcji nie zmienia cen.
+- `bedbooking_prices_set_batch` (tryb `read-write`): ceny za noc (i opcjonalnie restrykcje) dla wielu okresów i pokoi
+  w jednym żądaniu, z wynikiem „zmienione / bez zmian” dla każdej pozycji. Restrykcje trzeba podać we wszystkich pozycjach
+  albo w żadnej, a ta sama noc pokoju nie może się powtórzyć w dwóch pozycjach. Niezweryfikowane na żywym API.
 
 ### Zmienione
 

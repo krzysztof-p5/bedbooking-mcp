@@ -3,8 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-19:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku (`prices_set`, `prices_set_batch`). Narzędzia API: 42 / 66.
+**Stan na 2026-11-23:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; zostają formularze ustawień). Narzędzia API: 42 / 66.
 
 ## M0 — Planowanie
 
@@ -67,13 +67,18 @@ Kolejność według wartości dla użytkownika:
         bez zmian (`ignore_restrictions`) (2026-11-19); testy kontraktowe
   - [x] Weryfikacja `bedbooking_prices_set` na żywo (2026-11-20, za zgodą właściciela, pokój techniczny bez cennika):
         ostatnia noc włącznie, zapis per noc; cenę usuwa `null` (0 i pusty napis zapisują „0.00”, które panel oznacza jako błąd)
-  - [x] Restrykcje w okresie w `bedbooking_prices_set`: minimalny pobyt i minimalne wyprzedzenie rezerwacji — jedyne,
-        które cennik BedBooking zachowuje; opcjonalnie tylko wybrane dni tygodnia (`weekdays`); sprawdzone na żywo
+  - [x] Restrykcje w okresie w `bedbooking_prices_set`: minimalny pobyt i minimalne wyprzedzenie rezerwacji (cennik
+        zachowuje tylko typy włączone w ustawieniach obiektu); opcjonalnie tylko wybrane dni tygodnia (`weekdays`); sprawdzone na żywo
         2026-11-20 (pokój techniczny), układ dni tygodnia potwierdzony w panelu
-  - [ ] Ceny kanałów (`booking`, `airbnb`)
   - [x] `bedbooking_prices_set_batch`: wiele okresów i pokoi w jednym żądaniu; restrykcje we wszystkich pozycjach albo
         w żadnej (`ignore_restrictions` dotyczy całej paczki), noce pokoju nie mogą się nakładać między pozycjami
-        (2026-11-20); testy kontraktowe, **niezweryfikowane na żywym API** (operacja hurtowa, TESTING.md)
+        (2026-11-20); sprawdzone na żywo 2026-11-23 za zgodą właściciela (pokój w sprzedaży, termin zablokowany,
+        wysokie ceny testowe, stan przywrócony) — także przeniesienie cen i restrykcji do Booking.com
+  - [x] Restrykcja „minimalny pobyt przez” (`min_stay_through`) — jedyna minimalna długość pobytu, którą BedBooking
+        przekazuje do Booking.com; `min_stay` (w dniu przyjazdu) zostaje z ostrzeżeniem (2026-11-23, sprawdzone na żywo)
+  - [x] Niezależne plany cenowe Booking.com (`booking_rate_plan_id`) w obu narzędziach; plan zależny wylicza
+        BedBooking i nie zapisujemy go bezpośrednio (2026-11-23, sprawdzone na żywo w BedBooking)
+  - [ ] Ceny Airbnb — zakładamy to samo zachowanie co plany Booking.com; do zrobienia, gdy będzie potrzebne
   - [ ] Formularze ustawień (ceny, restrykcje, podatki, wyżywienie) — wymagają wszystkich pól naraz; `kids` i `taxes`
         mają nieopisany format, więc najpierw ustalenie, czego nie wyczyścimy po cichu
 - [ ] `rooms`, `amenities`, `objects`

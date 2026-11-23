@@ -665,7 +665,7 @@ describe('price writes', () => {
     const period = { ...SET, prices: undefined };
     const outcome = await call('bedbooking_prices_set', {
       ...period,
-      restrictions: { min_stay: 4, min_days_before_arrival: 1 },
+      restrictions: { min_stay: 4, min_stay_through: 5, min_days_before_arrival: 1 },
     });
     expect(outcome.isError).toBe(false);
     const body = JSON.parse(String(apiCalls()[0]!.body));
@@ -675,13 +675,19 @@ describe('price writes', () => {
     expect(body.restrictions).toEqual({
       restriction_min_stay: 4,
       restriction_min_stay_days: everyDay,
+      // The minimum length of stay Booking.com receives (checked with the owner).
+      restriction_min_stay_thru: 5,
+      restriction_min_stay_thru_days: everyDay,
       // Days for the user, hours for the API: 1 day of notice is sent as 24.
       restriction_min_before_arrival: 24,
       restriction_min_before_arrival_days: everyDay,
     });
     expect(body.ignore_restrictions).toBe(0);
     expect(outcome.json).toMatchObject({
-      result: { changed: true, restrictions: { min_stay: 4, min_days_before_arrival: 1 } },
+      result: {
+        changed: true,
+        restrictions: { min_stay: 4, min_stay_through: 5, min_days_before_arrival: 1 },
+      },
     });
     expect((outcome.json as { result: object }).result).not.toHaveProperty('prices');
   });
@@ -690,11 +696,15 @@ describe('price writes', () => {
     const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
     await call('bedbooking_prices_set', {
       ...SET,
-      restrictions: { min_stay: 0, min_days_before_arrival: 0 },
+      restrictions: { min_stay: 0, min_stay_through: 0, min_days_before_arrival: 0 },
     });
     const body = JSON.parse(String(apiCalls()[0]!.body));
     expect(body.prices).toEqual({ standard: { '1': '250.00', '2': '290.00' } });
-    expect(body.restrictions).toMatchObject({ restriction_min_stay: 0, restriction_min_before_arrival: 0 });
+    expect(body.restrictions).toMatchObject({
+      restriction_min_stay: 0,
+      restriction_min_stay_thru: 0,
+      restriction_min_before_arrival: 0,
+    });
     expect(body.ignore_restrictions).toBe(0);
   });
 
@@ -714,11 +724,32 @@ describe('price writes', () => {
     await call('bedbooking_prices_set', {
       ...SET,
       prices: undefined,
-      restrictions: { min_stay: 2, min_days_before_arrival: 1, weekdays },
+      restrictions: { min_stay: 2, min_stay_through: 0, min_days_before_arrival: 1, weekdays },
     });
     const { restrictions } = JSON.parse(String(apiCalls()[0]!.body));
     expect(restrictions.restriction_min_stay_days).toEqual(flags);
+    expect(restrictions.restriction_min_stay_thru_days).toEqual(flags);
     expect(restrictions.restriction_min_before_arrival_days).toEqual(flags);
+  });
+
+  test('with a Booking.com rate plan the write goes to that plan instead of the own price list', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([]), ok([])] });
+    const outcome = await call('bedbooking_prices_set', {
+      ...SET,
+      booking_rate_plan_id: 555001,
+      restrictions: { min_stay: 0, min_stay_through: 3, min_days_before_arrival: 0 },
+    });
+    const body = JSON.parse(String(apiCalls()[0]!.body));
+    expect(body).toMatchObject({ pricelist: 'booking', external_pricing_id: 555001 });
+    expect(body.restrictions).toMatchObject({ restriction_min_stay_thru: 3 });
+    // The result names the plan, so the model can tell the user which prices it changed.
+    expect(outcome.json).toMatchObject({ booking_rate_plan_id: 555001 });
+
+    // Without it the own price list is written and no plan ID is sent.
+    await call('bedbooking_prices_set', SET);
+    const own = JSON.parse(String(apiCalls()[1]!.body));
+    expect(own.pricelist).toBe('bedbooking');
+    expect(own).not.toHaveProperty('external_pricing_id');
   });
 
   test('a price for a single day is accepted', async () => {
@@ -741,25 +772,45 @@ describe('price writes', () => {
       { ...SET, restrictions: { min_stay: 3 } },
       /min_days_before_arrival/,
     ],
+    // Left out, the API would clear the minimum stay through that Booking.com shows.
+    [
+      'restrictions without the minimum stay through',
+      { ...SET, restrictions: { min_stay: 3, min_days_before_arrival: 0 } },
+      /min_stay_through/,
+    ],
     // Accepted by the API but silently dropped from the own price list: refused rather than ignored.
     [
       'a restriction the own price list does not keep',
-      { ...SET, restrictions: { min_stay: 3, min_days_before_arrival: 0, max_stay: 10 } },
+      {
+        ...SET,
+        restrictions: { min_stay: 3, min_stay_through: 0, min_days_before_arrival: 0, max_stay: 10 },
+      },
       /max_stay/,
     ],
     [
       'an empty list of weekdays',
-      { ...SET, restrictions: { min_stay: 2, min_days_before_arrival: 0, weekdays: [] } },
+      {
+        ...SET,
+        restrictions: { min_stay: 2, min_stay_through: 0, min_days_before_arrival: 0, weekdays: [] },
+      },
       /weekdays/,
     ],
     [
       'a weekday spelled out',
-      { ...SET, restrictions: { min_stay: 2, min_days_before_arrival: 0, weekdays: ['saturday'] } },
+      {
+        ...SET,
+        restrictions: {
+          min_stay: 2,
+          min_stay_through: 0,
+          min_days_before_arrival: 0,
+          weekdays: ['saturday'],
+        },
+      },
       /weekdays/,
     ],
     [
       'a negative minimum stay',
-      { ...SET, restrictions: { min_stay: -1, min_days_before_arrival: 0 } },
+      { ...SET, restrictions: { min_stay: -1, min_stay_through: 0, min_days_before_arrival: 0 } },
       /min_stay/,
     ],
     ['a price for zero guests', { ...SET, prices: { '0': 100 } }, /"0" is not a guest count/],
@@ -837,8 +888,11 @@ describe('batch price writes', () => {
     await call('bedbooking_prices_set_batch', {
       ...BATCH,
       items: [
-        { ...JULY, restrictions: { min_stay: 7, min_days_before_arrival: 0 } },
-        { ...AUGUST, restrictions: { min_stay: 3, min_days_before_arrival: 2, weekdays: ['sat'] } },
+        { ...JULY, restrictions: { min_stay: 7, min_stay_through: 0, min_days_before_arrival: 0 } },
+        {
+          ...AUGUST,
+          restrictions: { min_stay: 3, min_stay_through: 4, min_days_before_arrival: 2, weekdays: ['sat'] },
+        },
       ],
     });
     const body = bodyOf(apiCalls()[0]!);
@@ -850,6 +904,8 @@ describe('batch price writes', () => {
     expect(body.items[1].restrictions).toEqual({
       restriction_min_stay: 3,
       restriction_min_stay_days: [false, false, false, false, false, false, true, false],
+      restriction_min_stay_thru: 4,
+      restriction_min_stay_thru_days: [false, false, false, false, false, false, true, false],
       restriction_min_before_arrival: 48,
       restriction_min_before_arrival_days: [false, false, false, false, false, false, true, false],
     });
@@ -904,6 +960,15 @@ describe('batch price writes', () => {
       expect(item).not.toHaveProperty('changed');
   });
 
+  test('with a Booking.com rate plan the whole batch goes to that plan', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    const outcome = await call('bedbooking_prices_set_batch', { ...BATCH, booking_rate_plan_id: 555001 });
+    const body = bodyOf(apiCalls()[0]!);
+    expect(body).toMatchObject({ pricelist: 'booking', external_pricing_id: 555001 });
+    expect(body.items).toHaveLength(2);
+    expect(outcome.json).toMatchObject({ booking_rate_plan_id: 555001 });
+  });
+
   test('different rooms may share the same nights, and one room may have back-to-back periods', async () => {
     const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
     const outcome = await call('bedbooking_prices_set_batch', {
@@ -933,7 +998,13 @@ describe('batch price writes', () => {
     // ignore_restrictions is batch-wide: an item without restrictions would have them cleared.
     [
       'restrictions in only some items',
-      { ...BATCH, items: [{ ...JULY, restrictions: { min_stay: 2, min_days_before_arrival: 0 } }, AUGUST] },
+      {
+        ...BATCH,
+        items: [
+          { ...JULY, restrictions: { min_stay: 2, min_stay_through: 0, min_days_before_arrival: 0 } },
+          AUGUST,
+        ],
+      },
       /every item or in none/,
     ],
     [
@@ -948,7 +1019,12 @@ describe('batch price writes', () => {
       'a restriction the own price list does not keep',
       {
         ...BATCH,
-        items: [{ ...JULY, restrictions: { min_stay: 2, min_days_before_arrival: 0, max_stay: 9 } }],
+        items: [
+          {
+            ...JULY,
+            restrictions: { min_stay: 2, min_stay_through: 0, min_days_before_arrival: 0, max_stay: 9 },
+          },
+        ],
       },
       /max_stay/,
     ],

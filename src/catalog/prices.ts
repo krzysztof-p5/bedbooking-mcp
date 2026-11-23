@@ -82,16 +82,30 @@ const asPriceStrings = (prices: Record<string, number | null>) =>
   );
 
 /**
- * Restrictions of a period in the own price list. BedBooking keeps only these two there: max stay,
- * exact stay, closed arrival/departure and the rest are accepted and silently dropped (checked on the
- * live API), so they are not offered. A write replaces all restrictions of the period, so both are required.
+ * Restrictions of a period in the own price list. BedBooking keeps only the restriction types switched
+ * on in the object's price settings (bedbooking_prices_get_settings, flags restriction_* = "1"); others
+ * are accepted and silently dropped (checked on the live API). The three offered here are the ones the
+ * owner's object uses. BedBooking copies them to the Booking.com rate plan derived from the own price
+ * list, but passes on to Booking.com only "minimum stay through", not the minimum stay on arrival
+ * (checked with the owner, 2026-11-23, for writes from the API and from the panel alike).
+ * A write replaces all restrictions of the period, so every value is required.
  */
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 type Weekday = (typeof WEEKDAYS)[number];
 
+const nights = (what: string) => z.number().int().min(0).max(365).describe(what);
+
 const periodRestrictions = z
   .object({
-    min_stay: z.number().int().min(0).max(365).describe('Minimum stay in nights; 0 = no minimum'),
+    min_stay: nights(
+      'Minimum stay on arrival, in nights: a booking arriving on one of these days must be at least this long; ' +
+        '0 = no minimum. BedBooking does NOT pass it on to Booking.com — use min_stay_through for that',
+    ),
+    min_stay_through: nights(
+      'Minimum stay through, in nights: a booking that includes even one of these days must be at least this long; ' +
+        '0 = none. This is the minimum length of stay Booking.com receives. Kept only when the object has this ' +
+        'restriction switched on (restriction_min_stay_thru = "1" in bedbooking_prices_get_settings)',
+    ),
     min_days_before_arrival: z
       .number()
       .int()
@@ -109,7 +123,7 @@ const periodRestrictions = z
   })
   .strict()
   .describe(
-    'Restrictions for the period, replacing the current ones on every day of it: give both values ' +
+    'Restrictions for the period, replacing the current ones on every day of it: give every value ' +
       '(read the current ones with bedbooking_prices_get_matrix)',
   );
 
@@ -124,6 +138,24 @@ function weekdayFlags(weekdays: readonly Weekday[] | undefined): boolean[] {
 }
 
 const HOURS_PER_DAY = 24;
+
+const RATE_PLANS_NOTE =
+  'For a room linked to Booking.com, BedBooking derives the active rate plan from the own price list (prices with ' +
+  'the markup set for the room, the same restrictions — but only min_stay_through reaches Booking.com, not min_stay); ' +
+  'a derived plan is never written directly. An independent plan (in bedbooking_prices_get_room listed under ' +
+  'integrations.booking with active "0"; names in bedbooking_prices_get_settings) is set with booking_rate_plan_id.';
+
+const bookingRatePlanId = id(
+  'ID of an independent Booking.com rate plan to write instead of the own price list (external_pricing_id; ' +
+    'booking_id_pricing in bedbooking_prices_get_room, with active "0"). Never a plan with active "1": BedBooking ' +
+    'recalculates that one from the own price list. Omit for the own BedBooking price list.',
+).optional();
+
+/** The price list a write goes to: the own one, or a Booking.com rate plan by its ID. */
+const priceList = (bookingRatePlanId: number | undefined) =>
+  bookingRatePlanId === undefined
+    ? { pricelist: 'bedbooking' }
+    : { pricelist: 'booking', external_pricing_id: bookingRatePlanId };
 
 /** Most price writes one batch call takes. */
 export const MAX_BATCH_ITEMS = 50;
@@ -192,6 +224,8 @@ function asApiRestrictions(restrictions: z.infer<typeof periodRestrictions>) {
   return {
     restriction_min_stay: restrictions.min_stay,
     restriction_min_stay_days: days,
+    restriction_min_stay_thru: restrictions.min_stay_through,
+    restriction_min_stay_thru_days: days,
     // The API counts hours; the panel shows whole days (24 is shown as 1 day — checked with the owner).
     restriction_min_before_arrival: restrictions.min_days_before_arrival * HOURS_PER_DAY,
     restriction_min_before_arrival_days: days,
@@ -284,18 +318,19 @@ export const priceTools = [
     operation: 'POST /api/v2/pricemulti/index/id_object/{id_object}/id_calendar/{id_calendar}',
     title: 'Set prices and restrictions',
     description:
-      'Sets the nightly prices and/or the restrictions (minimum stay, minimum days of notice before arrival) of the own BedBooking ' +
-      'price list (not Booking.com or Airbnb rate plans) for one period and one or more rooms. ' +
+      'Sets the nightly prices and/or the restrictions (minimum stay on arrival, minimum stay through, minimum days of ' +
+      'notice before arrival) for one period and one or more rooms, in the own BedBooking price list or, with ' +
+      `booking_rate_plan_id, in an independent Booking.com rate plan. ${RATE_PLANS_NOTE} ` +
       'Prices are stored per night: only the nights in the period and the guest counts given change, so prices for ' +
       'other guest counts stay as they were, and a period partly covered is split. ' +
       'To remove prices (e.g. to take a room out of sale) pass null for each guest count; a price of 0 is refused, ' +
       'because BedBooking marks such days as an error. ' +
-      'Restrictions are replaced as a whole on every day of the period, so give both values (0 = none); ' +
+      'Restrictions are replaced as a whole on every day of the period, so give every value (0 = none); ' +
       'with "weekdays" they apply only on those days and the other days of the period are left without restrictions ' +
       '(to keep different weekday and weekend rules, make two calls over the right dates). Without "restrictions" ' +
       'they stay as they are, and without "prices" the prices stay as they are. ' +
       'Read the current prices and restrictions with bedbooking_prices_get_matrix first and confirm the change with ' +
-      'the user: guests booking online see them, and channel prices derived from them may follow. ' +
+      'the user: guests booking online see them. ' +
       `Periods are limited to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
     input: {
       id_object: objectId,
@@ -305,6 +340,7 @@ export const priceTools = [
       date_to: isoDate('Last night of the period, included (the stay checks out the next day)'),
       prices: nightlyPrices.optional(),
       restrictions: periodRestrictions.optional(),
+      booking_rate_plan_id: bookingRatePlanId,
     },
     request: (args) => {
       checkPeriod(args.date_from, args.date_to);
@@ -315,7 +351,7 @@ export const priceTools = [
         pathParams: { id_object: args.id_object, id_calendar: args.id_calendar },
         requiredPathParams: ['id_object', 'id_calendar'],
         json: {
-          pricelist: 'bedbooking',
+          ...priceList(args.booking_rate_plan_id),
           id_calendar: args.id_calendar,
           id_object: args.id_object,
           rooms: [...new Set(args.id_rooms)],
@@ -331,6 +367,7 @@ export const priceTools = [
     output: (result, args) => ({
       // "Prices already set" means the same values were there already: nothing changed.
       changed: !result.messages.some((message) => /already set/i.test(message)),
+      booking_rate_plan_id: args.booking_rate_plan_id,
       id_rooms: [...new Set(args.id_rooms)],
       date_from: args.date_from,
       date_to: args.date_to,
@@ -343,15 +380,17 @@ export const priceTools = [
     operation: 'POST /api/v2/pricemulti/batch/id_object/{id_object}/id_calendar/{id_calendar}',
     title: 'Set prices for several periods',
     description:
-      'Sets the nightly prices of the own BedBooking price list (not Booking.com or Airbnb rate plans) for several ' +
-      'periods and rooms in one request, e.g. a whole season with different prices per month. Each item works like ' +
+      'Sets the nightly prices of the own BedBooking price list or, with booking_rate_plan_id, of an independent ' +
+      'Booking.com rate plan for several periods and rooms in one request, e.g. a whole season with different prices ' +
+      `per month. ${RATE_PLANS_NOTE} Each item works like ` +
       'bedbooking_prices_set: only its nights and guest counts change, null removes a price, 0 is refused. ' +
-      'Every item needs prices; restrictions (minimum stay and days of notice, replacing the current ones in the item period) ' +
+      'Every item needs prices; restrictions (minimum stay, minimum stay through and days of notice, replacing the ' +
+      'current ones in the item period) ' +
       'must be given in every item or in none, because the API decides that for the whole batch — without them ' +
       'restrictions stay as they are. Items must not set the same night of a room twice. ' +
       'For one period use bedbooking_prices_set. Read the current prices with bedbooking_prices_get_matrix first and ' +
       'confirm the whole list with the user: guests booking online see the prices. ' +
-      `Not verified on the live API. At most ${MAX_BATCH_ITEMS} items, each period up to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
+      `At most ${MAX_BATCH_ITEMS} items, each period up to ${MAX_MATRIX_DAYS} days. ${PLAN_NOTE}`,
     input: {
       id_object: objectId,
       id_calendar: calendarId,
@@ -360,6 +399,7 @@ export const priceTools = [
         .min(1)
         .max(MAX_BATCH_ITEMS)
         .describe('Price writes: rooms, period (both ends are nights in the price) and prices for each'),
+      booking_rate_plan_id: bookingRatePlanId,
     },
     request: (args) => {
       checkBatch(args.items);
@@ -368,7 +408,7 @@ export const priceTools = [
         pathParams: { id_object: args.id_object, id_calendar: args.id_calendar },
         requiredPathParams: ['id_object', 'id_calendar'],
         json: {
-          pricelist: 'bedbooking',
+          ...priceList(args.booking_rate_plan_id),
           id_calendar: args.id_calendar,
           id_object: args.id_object,
           items: args.items.map((item) => ({
@@ -384,6 +424,7 @@ export const priceTools = [
     output: (result, args) => {
       const statuses = batchStatuses(result.data);
       return {
+        booking_rate_plan_id: args.booking_rate_plan_id,
         items: args.items.map((item, index) => {
           const status = statuses.get(index);
           return {

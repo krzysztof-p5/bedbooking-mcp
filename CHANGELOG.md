@@ -22,7 +22,11 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
   Zapis samych cen nie zmienia restrykcji, a zapis samych restrykcji nie zmienia cen.
 - `bedbooking_prices_set_batch` (tryb `read-write`): ceny za noc (i opcjonalnie restrykcje) dla wielu okresów i pokoi
   w jednym żądaniu, z wynikiem „zmienione / bez zmian” dla każdej pozycji. Restrykcje trzeba podać we wszystkich pozycjach
-  albo w żadnej, a ta sama noc pokoju nie może się powtórzyć w dwóch pozycjach. Niezweryfikowane na żywym API.
+  albo w żadnej, a ta sama noc pokoju nie może się powtórzyć w dwóch pozycjach.
+- Restrykcja „minimalny pobyt przez” (`min_stay_through`) w `bedbooking_prices_set` i `bedbooking_prices_set_batch` —
+  to ją Booking.com dostaje jako minimalną długość pobytu; `min_stay` (w dniu przyjazdu) nie jest tam przekazywany.
+  Pole jest wymagane w restrykcjach, bo zapis zastępuje cały ich zestaw.
+- `booking_rate_plan_id` w obu narzędziach zapisu cen: ceny i restrykcje niezależnego planu cenowego Booking.com.
 
 ### Zmienione
 

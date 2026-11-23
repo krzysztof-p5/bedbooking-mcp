@@ -6,7 +6,7 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **66**, wykluczone: **9**
-- Postep implementacji: **42 / 66**
+- Postep implementacji: **43 / 66**
 - Poziomy dostepu: odczyt 34, zapis 27, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
@@ -16,7 +16,7 @@
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 3/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 2/5 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 2/4 |
-| `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 6/10 |
+| `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 7/10 |
 | `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 2/3 |
 | `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 2/5 |
 | `templates` | Szablony e-mail/SMS | 3 | 1 | 1 | 3/5 |
@@ -91,7 +91,7 @@
 | `bedbooking_prices_update_price_settings` | zapis | `POST /api/v2/pricemulti/prices/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Prices settings |
 | `bedbooking_prices_update_restrictions` | zapis | `POST /api/v2/pricemulti/restrictions/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Restrictions settings |
 | `bedbooking_prices_update_taxes` | zapis | `POST /api/v2/pricemulti/taxes/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Taxes settings |
-| `bedbooking_prices_update_food` | zapis | `POST /api/v2/pricemulti/food/id_object/{id_object}/id_calendar/{id_calendar}` | ⬜ planowane | POST Food settings |
+| `bedbooking_prices_update_food` | zapis | `POST /api/v2/pricemulti/food/id_object/{id_object}/id_calendar/{id_calendar}` | ✅ gotowe | POST Food settings |
 
 ## invoices
 

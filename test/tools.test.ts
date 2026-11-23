@@ -1051,6 +1051,75 @@ describe('batch price writes', () => {
   });
 });
 
+describe('price settings writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const FOOD = {
+    id_object: 3,
+    id_calendar: 12,
+    enabled: true,
+    breakfast: { price: 45, included: false },
+    half_board: { price: 110.5, included: false },
+    full_board: { price: 0, included: true },
+  };
+
+  test('board prices are sent as the whole form, with flags as 1/0 and prices with two decimals', async () => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    await call('bedbooking_prices_update_food', FOOD);
+    expect(Object.fromEntries(new URLSearchParams(String(apiCalls()[0]!.body)))).toEqual({
+      food: '1',
+      food_bb: '45.00',
+      food_bb_included: '0',
+      food_hb: '110.50',
+      food_hb_included: '0',
+      food_fb: '0.00',
+      food_fb_included: '1',
+    });
+  });
+
+  test('the result shows the board settings the API saved, and only those', async () => {
+    const { call } = await startServer({
+      argv: RW,
+      responders: [
+        ok([
+          {
+            id_object: '3',
+            food: '1',
+            food_bb: '45.00',
+            food_bb_included: '0',
+            localtax: '0',
+            currency: '1',
+          },
+        ]),
+      ],
+    });
+    expect((await call('bedbooking_prices_update_food', FOOD)).json).toEqual({
+      settings: { food: '1', food_bb: '45.00', food_bb_included: '0' },
+    });
+  });
+
+  test('without saved settings in the response the result repeats what was sent', async () => {
+    const { call } = await startServer({ argv: RW, responders: [ok([])] });
+    expect((await call('bedbooking_prices_update_food', FOOD)).json).toMatchObject({
+      enabled: true,
+      half_board: { price: 110.5, included: false },
+    });
+  });
+
+  test.each([
+    // The form replaces every field: a value left out would be saved as empty.
+    ['a board left out', { ...FOOD, full_board: undefined }, /full_board/],
+    ['a price without its included flag', { ...FOOD, breakfast: { price: 45 } }, /included/],
+    ['a negative price', { ...FOOD, breakfast: { price: -1, included: false } }, /price/],
+    ['the switch left out', { ...FOOD, enabled: undefined }, /enabled/],
+  ])('rejects %s without sending anything', async (_name, args, message) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_prices_update_food', args);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(http.calls).toHaveLength(0);
+  });
+});
+
 describe('requests built by each tool', () => {
   const cases: [string, Record<string, unknown>, { method?: string; path: string; body?: string }][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
@@ -1385,6 +1454,22 @@ describe('requests built by each tool', () => {
           ],
           ignore_restrictions: 1,
         }),
+      },
+    ],
+    [
+      'bedbooking_prices_update_food',
+      {
+        id_object: 3,
+        id_calendar: 12,
+        enabled: false,
+        breakfast: { price: 40, included: true },
+        half_board: { price: 90, included: false },
+        full_board: { price: 120, included: false },
+      },
+      {
+        method: 'POST',
+        path: '/api/v2/pricemulti/food/id_object/3/id_calendar/12',
+        body: 'food=0&food_bb=40.00&food_bb_included=1&food_hb=90.00&food_hb_included=0&food_fb=120.00&food_fb_included=0',
       },
     ],
     [

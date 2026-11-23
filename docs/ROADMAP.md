@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-23:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; zostają formularze ustawień). Narzędzia API: 42 / 66.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; zostają formularze ustawień). Narzędzia API: 43 / 66.
 
 ## M0 — Planowanie
 
@@ -81,6 +81,10 @@ Kolejność według wartości dla użytkownika:
   - [ ] Ceny Airbnb — zakładamy to samo zachowanie co plany Booking.com; do zrobienia, gdy będzie potrzebne
   - [ ] Formularze ustawień (ceny, restrykcje, podatki, wyżywienie) — wymagają wszystkich pól naraz; `kids` i `taxes`
         mają nieopisany format, więc najpierw ustalenie, czego nie wyczyścimy po cichu
+    - [x] `bedbooking_prices_update_food`: wyżywienie (włączone, ceny BB/HB/FB, „wliczone w cenę”), cały formularz
+          wymagany (2026-11-23); testy kontraktowe, niezweryfikowane na żywo
+    - [ ] Restrykcje (`update_restrictions`): ustalić, czy pola to przełączniki typów restrykcji, czy wartości domyślne
+    - [ ] Ceny (`update_price_settings`) i podatki (`update_taxes`): ustalić format `kids` i `taxes`
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie

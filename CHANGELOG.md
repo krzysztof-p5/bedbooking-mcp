@@ -27,6 +27,9 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
   to ją Booking.com dostaje jako minimalną długość pobytu; `min_stay` (w dniu przyjazdu) nie jest tam przekazywany.
   Pole jest wymagane w restrykcjach, bo zapis zastępuje cały ich zestaw.
 - `booking_rate_plan_id` w obu narzędziach zapisu cen: ceny i restrykcje niezależnego planu cenowego Booking.com.
+- `bedbooking_prices_update_food` (tryb `read-write`): ustawienia wyżywienia obiektu — czy dostępne, ceny śniadania,
+  półpensji i pełnego wyżywienia oraz czy są wliczone w cenę pokoju. Formularz zapisywany w całości, więc wszystkie
+  wartości są wymagane.
 
 ### Zmienione
 

@@ -157,6 +157,22 @@ const priceList = (bookingRatePlanId: number | undefined) =>
     ? { pricelist: 'bedbooking' }
     : { pricelist: 'booking', external_pricing_id: bookingRatePlanId };
 
+const boardPrice = (what: string) =>
+  z
+    .object({
+      price: z.number().min(0).max(100_000).describe(`Price of ${what} in the calendar currency`),
+      included: z.boolean().describe(`true when ${what} is already included in the room price`),
+    })
+    .strict();
+
+/** Settings fields of one form, as the API returns them after a save. */
+const settingsFields = (data: unknown, prefix: string) =>
+  Object.fromEntries(
+    Object.entries(asRecord(asArray(data)[0] ?? data)).filter(([key]) => key.startsWith(prefix)),
+  );
+
+const flag = (value: boolean) => (value ? 1 : 0);
+
 /** Most price writes one batch call takes. */
 export const MAX_BATCH_ITEMS = 50;
 
@@ -438,6 +454,52 @@ export const priceTools = [
           };
         }),
       };
+    },
+  }),
+
+  defineTool({
+    operation: 'POST /api/v2/pricemulti/food/id_object/{id_object}/id_calendar/{id_calendar}',
+    title: 'Set board (meal) prices',
+    description:
+      'Sets the board (meal) settings of an object: whether guests can choose board, and the price of breakfast (BB), ' +
+      'half board (HB) and full board (FB), each possibly included in the room price. The form is saved as a whole, ' +
+      'so every value is required: read the current ones with bedbooking_prices_get_settings (food, food_bb, ' +
+      'food_bb_included, ...), change only what the user asked for and confirm it with them. ' +
+      `Guests booking online see these prices. ${PLAN_NOTE}`,
+    input: {
+      id_object: objectId,
+      id_calendar: calendarId,
+      enabled: z
+        .boolean()
+        .describe('Whether board can be chosen at all (food in bedbooking_prices_get_settings)'),
+      breakfast: boardPrice('breakfast (BB)'),
+      half_board: boardPrice('half board (HB)'),
+      full_board: boardPrice('full board (FB)'),
+    },
+    request: (args) => ({
+      pathParams: { id_object: args.id_object, id_calendar: args.id_calendar },
+      requiredPathParams: ['id_object', 'id_calendar'],
+      form: {
+        food: flag(args.enabled),
+        food_bb: args.breakfast.price.toFixed(2),
+        food_bb_included: flag(args.breakfast.included),
+        food_hb: args.half_board.price.toFixed(2),
+        food_hb_included: flag(args.half_board.included),
+        food_fb: args.full_board.price.toFixed(2),
+        food_fb_included: flag(args.full_board.included),
+      },
+    }),
+    output: (result, args) => {
+      const saved = settingsFields(result.data, 'food');
+      // Without the saved settings in the response, repeat what was sent rather than claim nothing.
+      return Object.keys(saved).length > 0
+        ? { settings: saved }
+        : {
+            enabled: args.enabled,
+            breakfast: args.breakfast,
+            half_board: args.half_board,
+            full_board: args.full_board,
+          };
     },
   }),
 ];

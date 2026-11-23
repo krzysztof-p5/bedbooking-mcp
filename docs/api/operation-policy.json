@@ -69,7 +69,7 @@
     "POST /api/v2/pricemulti/prices/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_update_price_settings", "status": "planned" },
     "POST /api/v2/pricemulti/restrictions/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_update_restrictions", "status": "planned" },
     "POST /api/v2/pricemulti/taxes/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_update_taxes", "status": "planned" },
-    "POST /api/v2/pricemulti/food/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_update_food", "status": "planned" },
+    "POST /api/v2/pricemulti/food/id_object/{id_object}/id_calendar/{id_calendar}": { "group": "prices", "access": "write", "tool": "bedbooking_prices_update_food", "status": "implemented" },
 
     "GET /api/v2/reservation/index/id_reservation/{id_reservation}": { "group": "reservations", "access": "read", "tool": "bedbooking_reservations_get", "status": "implemented" },
     "GET /api/v2/reservation/list/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}": { "group": "reservations", "access": "read", "tool": "bedbooking_reservations_list", "status": "implemented" },

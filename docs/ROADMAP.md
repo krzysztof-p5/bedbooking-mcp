@@ -98,7 +98,9 @@ Kolejność według wartości dla użytkownika:
   - [x] Usuwanie przedziałów (`remove: true`): przedział wysyłany z `id` i `"deleted": 1`, jak w panelu (żądanie
         podejrzane przez właściciela); dla opłaty dziecięcej sprawdzone na żywo 2026-11-24 (dodanie i usunięcie
         przedziału testowego, stan przywrócony); dla przedziałów wieku dzieci — ten sam format, niesprawdzone na żywo
-  - [ ] Co dzieje się z ustawionymi restrykcjami po wyłączeniu ich typu — niesprawdzone
+  - [x] Wyłączenie typu restrykcji (2026-11-24, na żywo za zgodą właściciela, pokój w sprzedaży, termin testowy):
+        **kasuje** zapisane wartości tego typu (macierz pokazuje 0 w cenniku i w planie zależnym), a ponowne włączenie
+        ich nie przywraca; opis narzędzia ostrzega i każe najpierw sprawdzić macierz. Stan przywrócony
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie

@@ -140,6 +140,12 @@ describe('catalog consistency', () => {
   });
 });
 
+test('switching restriction types warns that switching one off erases its values for good', () => {
+  const definition = toolDefinitions.find((entry) => entry.operation.includes('pricemulti/restrictions'))!;
+  expect(definition.description).toMatch(/switching a type off erases every value of that type/);
+  expect(definition.description).toMatch(/not bring them back/);
+});
+
 describe('which tools a client sees', () => {
   test('an unconfigured server offers only read tools', async () => {
     const { client } = await startServer();

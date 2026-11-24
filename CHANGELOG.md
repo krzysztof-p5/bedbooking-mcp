@@ -31,7 +31,8 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
   zapisem i odsyłają bez zmian (waluty nie zmieniają nigdy):
   - `bedbooking_prices_update_food`: wyżywienie — czy dostępne, ceny śniadania, półpensji i pełnego wyżywienia oraz
     czy są wliczone w cenę pokoju;
-  - `bedbooking_prices_update_restrictions`: które typy restrykcji obiekt stosuje (przełączniki);
+  - `bedbooking_prices_update_restrictions`: które typy restrykcji obiekt stosuje (przełączniki); wyłączenie typu
+    kasuje ustawione wartości tego typu na stałe — opis narzędzia ostrzega;
   - `bedbooking_prices_update_price_settings`: cena za osobę lub za pokój, ceny weekendowe i dziecięce, przedziały
     wieku dzieci;
   - `bedbooking_prices_update_taxes`: opłata miejscowa dla dorosłych i dzieci.

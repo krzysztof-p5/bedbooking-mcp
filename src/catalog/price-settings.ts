@@ -422,8 +422,10 @@ export const priceSettingsTools = [
     description:
       'Switches which restriction types an object uses (panel configuration: restrictions). These are ' +
       'switches, not values: the values are set per period with bedbooking_prices_set. Only switched-on ' +
-      'types are kept when restrictions are written to the own price list. What happens to restrictions ' +
-      'already set when their type is switched off has not been checked: tell the user.',
+      'types are kept when restrictions are written to the own price list. WARNING: switching a type off ' +
+      'erases every value of that type already set, in all rooms and periods, and switching it on again does ' +
+      'not bring them back (checked on the live API). Before switching a type off, check with ' +
+      'bedbooking_prices_get_matrix whether it is in use and tell the user what would be lost.',
     input: restrictionsInput,
     build: restrictionsForm,
   }),

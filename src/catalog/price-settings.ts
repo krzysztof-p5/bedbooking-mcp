@@ -209,8 +209,10 @@ const priceSettingsInput = {
     .max(10)
     .optional()
     .describe(
-      'The complete list of child age bands: it replaces the current one, so a current band left out is ' +
-        'removed. Keep the id of each band that stays.',
+      'Child age bands ("kids" in bedbooking_prices_get_settings). ' +
+        'Every current band, with its id, plus any new bands without an id. A band is changed only through its ' +
+        'id; one sent without an id is added, even next to an identical band. Bands cannot be removed with ' +
+        'this tool (the API keeps a band left out): the user removes them in the BedBooking panel.',
     ),
 };
 
@@ -226,22 +228,43 @@ const currentChildAgeBands = (settings: Settings): ChildAgeBand[] =>
     food_discount: Number(band.food_discount ?? 0),
   }));
 
-function priceSettingsForm(args: PriceSettingsArgs, settings: Settings) {
-  const known = new Set(currentChildAgeBands(settings).map((band) => band.id));
-  const bands = args.child_age_bands ?? currentChildAgeBands(settings);
-  if (args.child_age_bands !== undefined) {
-    const seen = new Set<number>();
-    args.child_age_bands.forEach((band, index) => {
-      if (band.id === undefined) return;
-      if (!known.has(band.id)) {
-        throw new InputError(
-          `child_age_bands[${index}]: ${band.id} is not a current band; omit the id for a new band`,
-        );
-      }
-      if (seen.has(band.id)) throw new InputError(`child_age_bands: band ${band.id} is given twice`);
-      seen.add(band.id);
-    });
+/**
+ * Checks the ids of given bands against the current ones. Seen on the live API (2026-11-24): a band is
+ * changed only through its id, a band sent without one is added even next to an identical band, and a
+ * band left out is kept. So every current band must be given; a list that leaves one out is refused
+ * rather than appearing to remove it.
+ */
+function checkBandIds(
+  given: readonly { id?: number | undefined }[] | undefined,
+  current: readonly { id?: number | undefined }[],
+  what: string,
+) {
+  if (given === undefined) return;
+  const known = new Set(current.map((band) => band.id));
+  const seen = new Set<number>();
+  given.forEach((band, index) => {
+    if (band.id === undefined) return;
+    if (!known.has(band.id)) {
+      throw new InputError(`${what}[${index}]: ${band.id} is not a current band; omit the id for a new band`);
+    }
+    if (seen.has(band.id)) throw new InputError(`${what}: band ${band.id} is given twice`);
+    seen.add(band.id);
+  });
+  const missing = current.filter((band) => band.id !== undefined && !seen.has(band.id));
+  if (missing.length > 0) {
+    throw new InputError(
+      `${what}: current band ${missing.map((band) => band.id).join(', ')} is missing. Give every current band ` +
+        'with its id: bands cannot be removed through the API, the user removes them in the BedBooking panel',
+    );
   }
+}
+
+const withId = (band: { id?: number | undefined }) => (band.id === undefined ? {} : { id: String(band.id) });
+
+function priceSettingsForm(args: PriceSettingsArgs, settings: Settings) {
+  const current = currentChildAgeBands(settings);
+  checkBandIds(args.child_age_bands, current, 'child_age_bands');
+  const bands = args.child_age_bands ?? current;
   return {
     // Never changed by this tool: a different currency would reprice the whole object.
     currency: currentNumber(settings, 'currency'),
@@ -255,7 +278,7 @@ function priceSettingsForm(args: PriceSettingsArgs, settings: Settings) {
         ageFrom: band.age_from,
         ageTo: band.age_to,
         foodDiscount: band.food_discount,
-        ...(band.id === undefined ? {} : { id: String(band.id) }),
+        ...withId(band),
         age_from: band.age_from,
         age_to: band.age_to,
       })),
@@ -267,6 +290,9 @@ function priceSettingsForm(args: PriceSettingsArgs, settings: Settings) {
 
 const childTaxBand = z
   .object({
+    id: id(
+      'ID of an existing band (key in "kids_taxes" of bedbooking_prices_get_settings); omit for a new band',
+    ).optional(),
     age_from: age('Youngest age in the band'),
     age_to: age('Oldest age in the band, included'),
     price: amount('Tax per child per night'),
@@ -287,22 +313,27 @@ const taxesInput = {
     .max(10)
     .optional()
     .describe(
-      'The complete list of child tax bands ("kids_taxes" in bedbooking_prices_get_settings): it replaces ' +
-        'the current one, so a band left out is removed. An empty list removes all.',
+      'Child tax bands ("kids_taxes" in bedbooking_prices_get_settings). ' +
+        'Every current band, with its id, plus any new bands without an id. A band is changed only through its ' +
+        'id; one sent without an id is added, even next to an identical band. Bands cannot be removed with ' +
+        'this tool (the API keeps a band left out): the user removes them in the BedBooking panel.',
     ),
 };
 
 type TaxesArgs = z.infer<z.ZodObject<typeof taxesInput>>;
 
-const currentChildTaxBands = (settings: Settings) =>
+const currentChildTaxBands = (settings: Settings): z.infer<typeof childTaxBand>[] =>
   entries(settings.kids_taxes).map((band) => ({
+    id: Number(band.id),
     age_from: Number(band.age_from),
     age_to: Number(band.age_to),
     price: Number(band.taxes),
   }));
 
 function taxesForm(args: TaxesArgs, settings: Settings) {
-  const bands = args.child_bands ?? currentChildTaxBands(settings);
+  const current = currentChildTaxBands(settings);
+  checkBandIds(args.child_bands, current, 'child_bands');
+  const bands = args.child_bands ?? current;
   return {
     localtax: switchValue(args.enabled, settings, 'localtax'),
     localtax_adults:
@@ -314,6 +345,7 @@ function taxesForm(args: TaxesArgs, settings: Settings) {
         price: money(band.price),
         ageFrom: band.age_from,
         ageTo: band.age_to,
+        ...withId(band),
         age_from: band.age_from,
         age_to: band.age_to,
         taxes: money(band.price),

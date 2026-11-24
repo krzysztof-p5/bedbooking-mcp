@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-23:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — testy kontraktowe, bez zapisu na żywo). Narzędzia API: 46 / 66.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24). Narzędzia API: 46 / 66.
 
 ## M0 — Planowanie
 
@@ -83,17 +83,21 @@ Kolejność według wartości dla użytkownika:
         więc narzędzia najpierw czytają `pricemulti/settings` i odsyłają bieżące wartości z podmienionymi tylko
         podanymi polami; waluta i pola o nieznanym znaczeniu (`short_stay_price`, `long_stay_price`, `localtax_days`)
         zawsze bez zmian. Format JSON jak w panelu (żądania podejrzane przez właściciela w narzędziach przeglądarki);
-        tryb „na sucho” na żywym koncie dał treść identyczną z panelem. Testy kontraktowe, **bez zapisu na żywo**
+        tryb „na sucho” na żywym koncie dał treść identyczną z panelem
     - [x] `bedbooking_prices_update_food`: wyżywienie (włączone, ceny BB/HB/FB, „wliczone w cenę”); format JSON
-          wywnioskowany z pozostałych formularzy — jedyny nie podejrzany w panelu
+          wywnioskowany z pozostałych formularzy, potwierdzony zapisem na żywo
     - [x] `bedbooking_prices_update_restrictions`: przełączniki typów restrykcji (potwierdzone przez właściciela)
     - [x] `bedbooking_prices_update_price_settings`: cena za osobę/pokój, ceny weekendowe i dziecięce, przedziały
-          wieku dzieci (pełna lista; zachowane `id`, nowe bez `id`)
+          wieku dzieci (wszystkie obecne z `id`, nowe bez `id`)
     - [x] `bedbooking_prices_update_taxes`: opłata miejscowa — włączona, kwota za dorosłego, „wliczona”, przedziały
-          dziecięce (pełna lista)
-  - [ ] Weryfikacja formularzy ustawień na żywo (za zgodą właściciela): zapis bez zmian i jedna drobna zmiana z
-        powrotem; sprawdzić, czy zapis podatków zachowuje `localtax_kids` i co dzieje się z ustawionymi restrykcjami
-        po wyłączeniu ich typu
+          dziecięce (wszystkie obecne z `id`, nowe bez `id`)
+  - [x] Weryfikacja formularzy ustawień na żywo (2026-11-24, za zgodą właściciela): każdy formularz — jedna zmiana
+        i powrót, sprawdzone odczytem `pricemulti/settings`. Wyszło, że przedział bez `id` API **dopisuje** (zapis
+        podatków dodał duplikat przedziału dziecięcego), a przedziału pominiętego **nie usuwa** — narzędzia wysyłają
+        `id` i odrzucają listę bez któregoś z obecnych przedziałów. `localtax_kids` przetrwał zapis podatków
+  - [ ] Usuwanie przedziałów wieku / opłaty dziecięcej: mechanizm nieznany (pominięcie nie usuwa) — do podejrzenia
+        w panelu; duplikat przedziału opłaty dziecięcej z testu czeka na usunięcie
+  - [ ] Co dzieje się z ustawionymi restrykcjami po wyłączeniu ich typu — niesprawdzone
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie

@@ -36,6 +36,9 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
     wieku dzieci;
   - `bedbooking_prices_update_taxes`: opłata miejscowa dla dorosłych i dzieci.
 
+  Przedziały wieku i opłaty dziecięcej można zmieniać i dodawać, ale nie usuwać (API zachowuje pominięty przedział):
+  lista musi zawierać wszystkie obecne przedziały z ich `id`.
+
 ### Zmienione
 
 - Opisy `bedbooking_prices_get_matrix` i `bedbooking_prices_get_settings` nie twierdzą już, że ustawienia zawierają

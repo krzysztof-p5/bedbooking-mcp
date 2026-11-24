@@ -1298,19 +1298,32 @@ describe('price settings writes', () => {
       });
     });
 
-    test('given bands replace the list: a kept band keeps its id, a new one has none, a left-out one is gone', async () => {
+    test('given bands: current ones change through their id, a new one goes without an id', async () => {
       const { call, apiCalls } = await withSettings();
       await call('bedbooking_prices_update_price_settings', {
         ...WHERE,
         child_age_bands: [
+          { id: 701, age_from: 0, age_to: 2, food_discount: 100 },
           { id: 702, age_from: 3, age_to: 9, food_discount: 30 },
           { age_from: 10, age_to: 15, food_discount: 0 },
         ],
       });
       expect(savedBody(apiCalls()).kids).toEqual({
-        '0': { ageFrom: 3, ageTo: 9, foodDiscount: 30, id: '702', age_from: 3, age_to: 9 },
-        '1': { ageFrom: 10, ageTo: 15, foodDiscount: 0, age_from: 10, age_to: 15 },
+        '0': { ageFrom: 0, ageTo: 2, foodDiscount: 100, id: '701', age_from: 0, age_to: 2 },
+        '1': { ageFrom: 3, ageTo: 9, foodDiscount: 30, id: '702', age_from: 3, age_to: 9 },
+        '2': { ageFrom: 10, ageTo: 15, foodDiscount: 0, age_from: 10, age_to: 15 },
       });
+    });
+
+    test('a list that leaves out a current band is refused: the API would keep it, not remove it', async () => {
+      const { call, apiCalls } = await withSettings();
+      const outcome = await call('bedbooking_prices_update_price_settings', {
+        ...WHERE,
+        child_age_bands: [{ id: 702, age_from: 3, age_to: 11, food_discount: 50 }],
+      });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/current band 701 is missing.*removes them in the BedBooking panel/);
+      expect(methods(apiCalls())).toEqual(['GET']);
     });
 
     test('an id that is not a current band stops the save', async () => {
@@ -1382,27 +1395,42 @@ describe('price settings writes', () => {
         localtax_adults: '3.20',
         localtax_included: false,
         localtax_days: 7,
-        taxes: { '0': { price: '1.50', ageFrom: 7, ageTo: 17, age_from: 7, age_to: 17, taxes: '1.50' } },
+        // With its id: sent without one, the API would add a second, identical band (seen on the live API).
+        taxes: {
+          '0': { price: '1.50', ageFrom: 7, ageTo: 17, id: '801', age_from: 7, age_to: 17, taxes: '1.50' },
+        },
       });
     });
 
-    test('given child bands replace the list, and an empty list removes them all', async () => {
-      const replaced = await withSettings();
-      await replaced.call('bedbooking_prices_update_taxes', {
+    test('given child bands: a current one changes through its id, a new one goes without an id', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_taxes', {
         ...WHERE,
         child_bands: [
           { age_from: 0, age_to: 6, price: 0 },
-          { age_from: 7, age_to: 17, price: 2 },
+          { id: 801, age_from: 7, age_to: 17, price: 2 },
         ],
       });
-      expect(savedBody(replaced.apiCalls()).taxes).toEqual({
+      expect(savedBody(apiCalls()).taxes).toEqual({
         '0': { price: '0.00', ageFrom: 0, ageTo: 6, age_from: 0, age_to: 6, taxes: '0.00' },
-        '1': { price: '2.00', ageFrom: 7, ageTo: 17, age_from: 7, age_to: 17, taxes: '2.00' },
+        '1': { price: '2.00', ageFrom: 7, ageTo: 17, id: '801', age_from: 7, age_to: 17, taxes: '2.00' },
       });
+    });
 
-      const cleared = await withSettings();
-      await cleared.call('bedbooking_prices_update_taxes', { ...WHERE, enabled: false, child_bands: [] });
-      expect(savedBody(cleared.apiCalls())).toMatchObject({ localtax: false, taxes: {} });
+    test.each([
+      ['an empty list', [], /current band 801 is missing/],
+      ['the current band sent without its id', [{ age_from: 7, age_to: 17, price: 1.5 }], /801 is missing/],
+      [
+        'an id that is not a current band',
+        [{ id: 802, age_from: 7, age_to: 17, price: 1.5 }],
+        /802 is not a current band/,
+      ],
+    ])('refuses %s and saves nothing', async (_name, bands, message) => {
+      const { call, apiCalls } = await withSettings();
+      const outcome = await call('bedbooking_prices_update_taxes', { ...WHERE, child_bands: bands });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(message);
+      expect(methods(apiCalls())).toEqual(['GET']);
     });
 
     test('rejects overlapping child bands without sending anything', async () => {
@@ -1810,7 +1838,10 @@ describe('requests built by each tool', () => {
       {
         id_object: 3,
         id_calendar: 12,
-        child_age_bands: [{ id: 701, age_from: 0, age_to: 3, food_discount: 100 }],
+        child_age_bands: [
+          { id: 701, age_from: 0, age_to: 1, food_discount: 100 },
+          { id: 702, age_from: 2, age_to: 11, food_discount: 50 },
+        ],
       },
       {
         method: 'POST',
@@ -1824,7 +1855,10 @@ describe('requests built by each tool', () => {
           weekend_price: false,
           kids_price: true,
           price_per_person: true,
-          kids: { '0': { ageFrom: 0, ageTo: 3, foodDiscount: 100, id: '701', age_from: 0, age_to: 3 } },
+          kids: {
+            '0': { ageFrom: 0, ageTo: 1, foodDiscount: 100, id: '701', age_from: 0, age_to: 1 },
+            '1': { ageFrom: 2, ageTo: 11, foodDiscount: 50, id: '702', age_from: 2, age_to: 11 },
+          },
         }),
         current: SETTINGS,
       },
@@ -1842,7 +1876,9 @@ describe('requests built by each tool', () => {
           localtax_adults: '3.00',
           localtax_included: true,
           localtax_days: 7,
-          taxes: { '0': { price: '1.50', ageFrom: 7, ageTo: 17, age_from: 7, age_to: 17, taxes: '1.50' } },
+          taxes: {
+            '0': { price: '1.50', ageFrom: 7, ageTo: 17, id: '801', age_from: 7, age_to: 17, taxes: '1.50' },
+          },
         }),
         current: SETTINGS,
       },

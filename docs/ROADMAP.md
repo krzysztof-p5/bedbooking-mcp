@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-23:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen w toku (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; zostają formularze ustawień). Narzędzia API: 43 / 66.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — testy kontraktowe, bez zapisu na żywo). Narzędzia API: 46 / 66.
 
 ## M0 — Planowanie
 
@@ -79,12 +79,21 @@ Kolejność według wartości dla użytkownika:
   - [x] Niezależne plany cenowe Booking.com (`booking_rate_plan_id`) w obu narzędziach; plan zależny wylicza
         BedBooking i nie zapisujemy go bezpośrednio (2026-11-23, sprawdzone na żywo w BedBooking)
   - [ ] Ceny Airbnb — zakładamy to samo zachowanie co plany Booking.com; do zrobienia, gdy będzie potrzebne
-  - [ ] Formularze ustawień (ceny, restrykcje, podatki, wyżywienie) — wymagają wszystkich pól naraz; `kids` i `taxes`
-        mają nieopisany format, więc najpierw ustalenie, czego nie wyczyścimy po cichu
-    - [x] `bedbooking_prices_update_food`: wyżywienie (włączone, ceny BB/HB/FB, „wliczone w cenę”), cały formularz
-          wymagany (2026-11-23); testy kontraktowe, niezweryfikowane na żywo
-    - [ ] Restrykcje (`update_restrictions`): ustalić, czy pola to przełączniki typów restrykcji, czy wartości domyślne
-    - [ ] Ceny (`update_price_settings`) i podatki (`update_taxes`): ustalić format `kids` i `taxes`
+  - [x] Formularze ustawień (ceny, restrykcje, podatki, wyżywienie) (2026-11-24): API zapisuje formularz w całości,
+        więc narzędzia najpierw czytają `pricemulti/settings` i odsyłają bieżące wartości z podmienionymi tylko
+        podanymi polami; waluta i pola o nieznanym znaczeniu (`short_stay_price`, `long_stay_price`, `localtax_days`)
+        zawsze bez zmian. Format JSON jak w panelu (żądania podejrzane przez właściciela w narzędziach przeglądarki);
+        tryb „na sucho” na żywym koncie dał treść identyczną z panelem. Testy kontraktowe, **bez zapisu na żywo**
+    - [x] `bedbooking_prices_update_food`: wyżywienie (włączone, ceny BB/HB/FB, „wliczone w cenę”); format JSON
+          wywnioskowany z pozostałych formularzy — jedyny nie podejrzany w panelu
+    - [x] `bedbooking_prices_update_restrictions`: przełączniki typów restrykcji (potwierdzone przez właściciela)
+    - [x] `bedbooking_prices_update_price_settings`: cena za osobę/pokój, ceny weekendowe i dziecięce, przedziały
+          wieku dzieci (pełna lista; zachowane `id`, nowe bez `id`)
+    - [x] `bedbooking_prices_update_taxes`: opłata miejscowa — włączona, kwota za dorosłego, „wliczona”, przedziały
+          dziecięce (pełna lista)
+  - [ ] Weryfikacja formularzy ustawień na żywo (za zgodą właściciela): zapis bez zmian i jedna drobna zmiana z
+        powrotem; sprawdzić, czy zapis podatków zachowuje `localtax_kids` i co dzieje się z ustawionymi restrykcjami
+        po wyłączeniu ich typu
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie

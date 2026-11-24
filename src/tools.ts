@@ -46,6 +46,14 @@ export function selectTools({ definitions, operations, config }: Omit<ToolRegist
     if (operation === undefined) {
       throw new Error(`tool definition refers to an unknown or excluded operation: ${definition.operation}`);
     }
+    if (definition.current !== undefined) {
+      const read = byKey.get(definition.current.operation);
+      if (read === undefined || read.access !== 'read') {
+        throw new Error(`${operation.tool} must read its current state with a read operation`);
+      }
+      // Without the read the tool cannot keep the fields it leaves out, so it is not offered at all.
+      if (!decide(read, config).allowed) continue;
+    }
     if (decide(operation, config).allowed) selected.push({ definition, operation });
   }
   return selected;
@@ -71,7 +79,12 @@ export function registerTools(server: McpServer, registration: ToolRegistration)
       },
       async (args: Record<string, unknown>) => {
         try {
-          const result = await api.execute(operation.key, definition.request(args as never));
+          // Sent even in a dry run: it only reads, and the preview then shows the real request.
+          const current =
+            definition.current === undefined
+              ? undefined
+              : await api.execute(definition.current.operation, definition.current.request(args as never));
+          const result = await api.execute(operation.key, definition.request(args as never, current));
           if (result.dryRun) {
             // The tool's own output shaping expects a real response, so it is skipped.
             const preview = {
@@ -88,7 +101,7 @@ export function registerTools(server: McpServer, registration: ToolRegistration)
             content = definition.content(result, args as never);
           } else {
             const output = definition.output
-              ? definition.output(result, args as never)
+              ? definition.output(result, args as never, current)
               : compact(result.data);
             const payload =
               result.messages.length > 0 ? { messages: result.messages, result: output } : output;

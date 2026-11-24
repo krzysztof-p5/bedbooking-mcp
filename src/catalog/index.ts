@@ -5,6 +5,7 @@ import { dictionaryTools } from './dictionaries.js';
 import { invoiceTools } from './invoices.js';
 import { notificationTools } from './notifications.js';
 import { objectTools } from './objects.js';
+import { priceSettingsTools } from './price-settings.js';
 import { priceTools } from './prices.js';
 import { reservationTools } from './reservations.js';
 import { roomTools } from './rooms.js';
@@ -21,6 +22,7 @@ export const toolDefinitions: readonly ToolDefinition[] = [
   ...notificationTools,
   ...objectTools,
   ...priceTools,
+  ...priceSettingsTools,
   ...reservationTools,
   ...roomTools,
   ...templateTools,

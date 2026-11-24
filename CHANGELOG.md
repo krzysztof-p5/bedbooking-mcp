@@ -27,12 +27,19 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
   to ją Booking.com dostaje jako minimalną długość pobytu; `min_stay` (w dniu przyjazdu) nie jest tam przekazywany.
   Pole jest wymagane w restrykcjach, bo zapis zastępuje cały ich zestaw.
 - `booking_rate_plan_id` w obu narzędziach zapisu cen: ceny i restrykcje niezależnego planu cenowego Booking.com.
-- `bedbooking_prices_update_food` (tryb `read-write`): ustawienia wyżywienia obiektu — czy dostępne, ceny śniadania,
-  półpensji i pełnego wyżywienia oraz czy są wliczone w cenę pokoju. Formularz zapisywany w całości, więc wszystkie
-  wartości są wymagane.
+- Formularze ustawień cen obiektu (tryb `read-write`) — zmieniają tylko podane pola, resztę odczytują tuż przed
+  zapisem i odsyłają bez zmian (waluty nie zmieniają nigdy):
+  - `bedbooking_prices_update_food`: wyżywienie — czy dostępne, ceny śniadania, półpensji i pełnego wyżywienia oraz
+    czy są wliczone w cenę pokoju;
+  - `bedbooking_prices_update_restrictions`: które typy restrykcji obiekt stosuje (przełączniki);
+  - `bedbooking_prices_update_price_settings`: cena za osobę lub za pokój, ceny weekendowe i dziecięce, przedziały
+    wieku dzieci;
+  - `bedbooking_prices_update_taxes`: opłata miejscowa dla dorosłych i dzieci.
 
 ### Zmienione
 
+- Opisy `bedbooking_prices_get_matrix` i `bedbooking_prices_get_settings` nie twierdzą już, że ustawienia zawierają
+  domyślne restrykcje: to przełączniki typów restrykcji, a dzień bez okresu nie ma restrykcji.
 - `bedbooking_reservations_get` oznacza rezerwację usuniętą polem `"deleted": true` (API nadal ją zwraca po usunięciu).
 
 ## [0.1.0] — 2026-11-15

@@ -16,10 +16,15 @@ export interface ToolDefinition {
   /** Written for the model: what the tool returns and when to use it. */
   description: string;
   input: z.ZodRawShape;
+  /**
+   * A read sent before the request, whose result `request` receives: for forms the API saves as a
+   * whole, so that fields the caller leaves out keep their current values. Must be a read operation.
+   */
+  current?: { operation: string; request: (args: never) => ApiRequest };
   /** Turns validated arguments into an API request. May throw InputError. */
-  request: (args: never) => ApiRequest;
+  request: (args: never, current: ApiResult | undefined) => ApiRequest;
   /** Shapes the API result for the model. Defaults to the compacted data. */
-  output?: (result: ApiResult, args: never) => unknown;
+  output?: (result: ApiResult, args: never, current: ApiResult | undefined) => unknown;
   /** Replaces the default JSON text content, e.g. to return a file. */
   content?: (result: ApiResult, args: never) => ToolContent[];
 }
@@ -35,8 +40,9 @@ export function defineTool<Shape extends z.ZodRawShape>(definition: {
   title: string;
   description: string;
   input: Shape;
-  request: (args: z.infer<z.ZodObject<Shape>>) => ApiRequest;
-  output?: (result: ApiResult, args: z.infer<z.ZodObject<Shape>>) => unknown;
+  current?: { operation: string; request: (args: z.infer<z.ZodObject<Shape>>) => ApiRequest };
+  request: (args: z.infer<z.ZodObject<Shape>>, current: ApiResult | undefined) => ApiRequest;
+  output?: (result: ApiResult, args: z.infer<z.ZodObject<Shape>>, current: ApiResult | undefined) => unknown;
   content?: (result: ApiResult, args: z.infer<z.ZodObject<Shape>>) => ToolContent[];
 }): ToolDefinition {
   return definition as unknown as ToolDefinition;

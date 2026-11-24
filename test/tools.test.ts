@@ -23,6 +23,43 @@ const configFor = (argv: string[]) =>
 const operationOf = (key: string) => policy.operations.find((op) => op.key === key)!;
 
 // Invented sample data, shaped like the API's responses. Not taken from any account.
+/** Price settings of an object (bedbooking_prices_get_settings), with values the tests can tell apart. */
+const SETTINGS = {
+  id_object: '3',
+  currency: '2',
+  short_stay_price: '0',
+  long_stay_price: '10',
+  weekend_price: '0',
+  kids_price: '1',
+  price_per_person: '1',
+  restrictions: '1',
+  restriction_min_stay: '1',
+  restriction_min_stay_thru: '0',
+  restriction_max_stay: '0',
+  restriction_max_stay_thru: '0',
+  restriction_exact_stay: '0',
+  restriction_close_at_arrival: '1',
+  restriction_close_at_departure: '0',
+  restriction_min_before_arrival: '1',
+  restriction_max_before_arrival: '0',
+  food: '1',
+  food_bb: '30.00',
+  food_bb_included: '0',
+  food_hb: '80.00',
+  food_hb_included: '0',
+  food_fb: '0.00',
+  food_fb_included: '1',
+  localtax: '1',
+  localtax_adults: '3.00',
+  localtax_kids: '0.00',
+  localtax_days: '7',
+  localtax_included: '0',
+  kids: {
+    '701': { id: '701', age_from: 0, age_to: 2, food_discount: 100 },
+    '702': { id: '702', age_from: 3, age_to: 11, food_discount: 50 },
+  },
+  kids_taxes: { '801': { id: '801', age_from: 7, age_to: 17, taxes: '1.50' } },
+};
 const RESERVATION = {
   id: '9001',
   id_room: '7',
@@ -196,6 +233,27 @@ describe('selectTools', () => {
       readOnlyHint: false,
       destructiveHint: true,
     });
+  });
+
+  test('a tool may read its current state first only through a read operation', () => {
+    const sneaky = defineTool({
+      operation: 'POST /api/v2/reservation/index/',
+      title: 'Create reservation',
+      description: 'Its "read" step is itself a write.',
+      input: {},
+      current: {
+        operation: 'DELETE /api/v2/reservation/index/id_reservation/{id_reservation}',
+        request: () => ({}),
+      },
+      request: () => ({}),
+    });
+    expect(() =>
+      selectTools({
+        definitions: [sneaky],
+        operations: policy.operations,
+        config: configFor(['--mode', 'read-write', '--allow-destructive']),
+      }),
+    ).toThrow(/must read its current state with a read operation/);
   });
 
   test('a definition for an excluded or unknown operation is a startup error, not a silent skip', () => {
@@ -1053,75 +1111,323 @@ describe('batch price writes', () => {
 
 describe('price settings writes', () => {
   const RW = ['--mode', 'read-write'];
-  const FOOD = {
-    id_object: 3,
-    id_calendar: 12,
-    enabled: true,
-    breakfast: { price: 45, included: false },
-    half_board: { price: 110.5, included: false },
-    full_board: { price: 0, included: true },
-  };
+  const WHERE = { id_object: 3, id_calendar: 12 };
+  const SETTINGS_URL = `${API}/api/v2/pricemulti/settings/id_object/3/id_calendar/12`;
+  const formUrl = (form: string) => `${API}/api/v2/pricemulti/${form}/id_object/3/id_calendar/12`;
+  /** Sent body of the save, i.e. the last API call. */
+  const savedBody = (calls: { body?: unknown }[]) =>
+    JSON.parse(String(calls.at(-1)!.body)) as Record<string, unknown>;
+  /** Server whose settings read returns `settings` and whose save succeeds. */
+  const withSettings = (settings: unknown = SETTINGS) =>
+    startServer({ argv: RW, responders: [ok([settings]), ok([])] });
+  const methods = (calls: { method: string }[]) => calls.map((entry) => entry.method);
 
-  test('board prices are sent as the whole form, with flags as 1/0 and prices with two decimals', async () => {
-    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
-    await call('bedbooking_prices_update_food', FOOD);
-    expect(Object.fromEntries(new URLSearchParams(String(apiCalls()[0]!.body)))).toEqual({
-      food: '1',
-      food_bb: '45.00',
-      food_bb_included: '0',
-      food_hb: '110.50',
-      food_hb_included: '0',
-      food_fb: '0.00',
-      food_fb_included: '1',
+  describe('every tool', () => {
+    const calls: [string, string, Record<string, unknown>][] = [
+      ['bedbooking_prices_update_food', 'food', { enabled: false }],
+      ['bedbooking_prices_update_restrictions', 'restrictions', { max_stay: true }],
+      ['bedbooking_prices_update_price_settings', 'prices', { weekend_prices: true }],
+      ['bedbooking_prices_update_taxes', 'taxes', { included: true }],
+    ];
+
+    test.each(calls)(
+      '%s reads the current settings, then saves its form as JSON',
+      async (tool, form, change) => {
+        const { call, apiCalls } = await withSettings();
+        const outcome = await call(tool, { ...WHERE, ...change });
+        expect(outcome.isError).toBe(false);
+        expect(apiCalls().map((entry) => [entry.method, entry.url])).toEqual([
+          ['GET', SETTINGS_URL],
+          ['POST', formUrl(form)],
+        ]);
+        expect(apiCalls()[1]!.headers['Content-Type']).toBe('application/json');
+        const { id_object, id_calendar, ...saved } = savedBody(apiCalls());
+        expect({ id_object, id_calendar }).toEqual(WHERE);
+        // The result is the whole saved form, so the fields the caller did not touch are visible too.
+        expect(outcome.json).toEqual({ saved });
+      },
+    );
+
+    test.each(calls)('%s with nothing to change sends nothing at all', async (tool) => {
+      const { call, http } = await startServer({ argv: RW, signIn: false });
+      const outcome = await call(tool, WHERE);
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/nothing to change/);
+      expect(http.calls).toHaveLength(0);
+    });
+
+    test.each(calls)(
+      '%s saves nothing when the current settings cannot be read',
+      async (tool, _form, change) => {
+        const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+        const outcome = await call(tool, { ...WHERE, ...change });
+        expect(outcome.isError).toBe(true);
+        expect(outcome.text).toMatch(/could not read the current price settings/);
+        expect(methods(apiCalls())).toEqual(['GET']);
+      },
+    );
+
+    test.each(calls)('%s is offered only in read-write mode with the settings read allowed', async (tool) => {
+      const names = async (argv: string[]) =>
+        (await (await startServer({ argv, signIn: false })).toolNames()).filter((name) => name === tool);
+      expect(await names([])).toEqual([]);
+      expect(await names(RW)).toEqual([tool]);
+      // Without the read the form would lose the fields the caller leaves out.
+      expect(await names([...RW, '--deny-tools', 'bedbooking_prices_get_settings'])).toEqual([]);
+    });
+
+    test('in a dry run the settings are read but the form is only previewed', async () => {
+      const { call, apiCalls } = await startServer({
+        argv: [...RW, '--dry-run'],
+        responders: [ok([SETTINGS])],
+      });
+      const outcome = await call('bedbooking_prices_update_taxes', { ...WHERE, adult_price: 4 });
+      expect(methods(apiCalls())).toEqual(['GET']);
+      expect(outcome.json).toMatchObject({
+        dry_run: true,
+        request: {
+          method: 'POST',
+          url: formUrl('taxes'),
+          body: { localtax_adults: '4.00', localtax_days: 7 },
+        },
+      });
     });
   });
 
-  test('the result shows the board settings the API saved, and only those', async () => {
-    const { call } = await startServer({
-      argv: RW,
-      responders: [
-        ok([
-          {
-            id_object: '3',
-            food: '1',
-            food_bb: '45.00',
-            food_bb_included: '0',
-            localtax: '0',
-            currency: '1',
-          },
-        ]),
+  describe('board (meals)', () => {
+    test('only the given values change; the rest is sent back as it is, switches as booleans', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_food', {
+        ...WHERE,
+        breakfast: { price: 35.5 },
+        full_board: { included: false },
+      });
+      expect(savedBody(apiCalls())).toEqual({
+        ...WHERE,
+        food: true,
+        food_bb: '35.50',
+        food_bb_included: false,
+        food_hb: '80.00',
+        food_hb_included: false,
+        food_fb: '0.00',
+        food_fb_included: false,
+      });
+    });
+
+    test.each([
+      ['a negative price', { breakfast: { price: -1 } }, /price/],
+      ['an unknown board field', { breakfast: { price: 30, vat: 8 } }, /vat|unrecognized/i],
+    ])('rejects %s without sending anything', async (_name, change, message) => {
+      const { call, http } = await startServer({ argv: RW, signIn: false });
+      const outcome = await call('bedbooking_prices_update_food', { ...WHERE, ...change });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(message);
+      expect(http.calls).toHaveLength(0);
+    });
+
+    test('a current value missing from the settings stops the save instead of sending it empty', async () => {
+      const incomplete: Record<string, unknown> = { ...SETTINGS };
+      delete incomplete.food_hb;
+      const { call, apiCalls } = await withSettings(incomplete);
+      const outcome = await call('bedbooking_prices_update_food', { ...WHERE, enabled: false });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/no "food_hb"/);
+      expect(methods(apiCalls())).toEqual(['GET']);
+    });
+  });
+
+  describe('restriction types', () => {
+    test('switches the given types and sends every other switch as it is now', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_restrictions', {
+        ...WHERE,
+        min_stay_through: true,
+        closed_to_arrival: false,
+      });
+      expect(savedBody(apiCalls())).toEqual({
+        ...WHERE,
+        restrictions: true,
+        restriction_min_stay: true,
+        restriction_min_stay_thru: true,
+        restriction_max_stay: false,
+        restriction_max_stay_thru: false,
+        restriction_exact_stay: false,
+        restriction_close_at_arrival: false,
+        restriction_close_at_departure: false,
+        restriction_min_before_arrival: true,
+        restriction_max_before_arrival: false,
+      });
+    });
+
+    test('the main switch turns restrictions off without touching the types', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_restrictions', { ...WHERE, enabled: false });
+      expect(savedBody(apiCalls())).toMatchObject({
+        restrictions: false,
+        restriction_min_stay: true,
+        restriction_close_at_arrival: true,
+      });
+    });
+  });
+
+  describe('pricing model and child age bands', () => {
+    test('the currency and the short/long stay fields are always sent back unchanged', async () => {
+      const { call, apiCalls } = await withSettings();
+      // currency is not an argument of the tool; passing it anyway must not reach the API.
+      await call('bedbooking_prices_update_price_settings', {
+        ...WHERE,
+        price_per_person: false,
+        currency: 5,
+      });
+      expect(savedBody(apiCalls())).toMatchObject({
+        currency: 2,
+        short_stay_price: 0,
+        long_stay_price: 10,
+        price_per_person: false,
+        weekend_price: false,
+        kids_price: true,
+      });
+    });
+
+    test('without bands given, the current bands are sent back with their ids, in the panel shape', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_price_settings', { ...WHERE, weekend_prices: true });
+      expect(savedBody(apiCalls()).kids).toEqual({
+        '0': { ageFrom: 0, ageTo: 2, foodDiscount: 100, id: '701', age_from: 0, age_to: 2 },
+        '1': { ageFrom: 3, ageTo: 11, foodDiscount: 50, id: '702', age_from: 3, age_to: 11 },
+      });
+    });
+
+    test('given bands replace the list: a kept band keeps its id, a new one has none, a left-out one is gone', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_price_settings', {
+        ...WHERE,
+        child_age_bands: [
+          { id: 702, age_from: 3, age_to: 9, food_discount: 30 },
+          { age_from: 10, age_to: 15, food_discount: 0 },
+        ],
+      });
+      expect(savedBody(apiCalls()).kids).toEqual({
+        '0': { ageFrom: 3, ageTo: 9, foodDiscount: 30, id: '702', age_from: 3, age_to: 9 },
+        '1': { ageFrom: 10, ageTo: 15, foodDiscount: 0, age_from: 10, age_to: 15 },
+      });
+    });
+
+    test('an id that is not a current band stops the save', async () => {
+      const { call, apiCalls } = await withSettings();
+      const outcome = await call('bedbooking_prices_update_price_settings', {
+        ...WHERE,
+        child_age_bands: [{ id: 999, age_from: 0, age_to: 2, food_discount: 0 }],
+      });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/999 is not a current band/);
+      expect(methods(apiCalls())).toEqual(['GET']);
+    });
+
+    test('a settings response without a currency stops the save', async () => {
+      const incomplete: Record<string, unknown> = { ...SETTINGS };
+      delete incomplete.currency;
+      const { call, apiCalls } = await withSettings(incomplete);
+      const outcome = await call('bedbooking_prices_update_price_settings', {
+        ...WHERE,
+        child_prices: false,
+      });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/no "currency"/);
+      expect(methods(apiCalls())).toEqual(['GET']);
+    });
+
+    test.each([
+      [
+        'overlapping bands',
+        [
+          { age_from: 0, age_to: 5, food_discount: 0 },
+          { age_from: 5, age_to: 9, food_discount: 0 },
+        ],
+        /overlap/,
       ],
-    });
-    expect((await call('bedbooking_prices_update_food', FOOD)).json).toEqual({
-      settings: { food: '1', food_bb: '45.00', food_bb_included: '0' },
+      [
+        'a band ending before it starts',
+        [{ age_from: 9, age_to: 3, food_discount: 0 }],
+        /age_from is greater/,
+      ],
+      ['a discount over 100', [{ age_from: 0, age_to: 3, food_discount: 120 }], /food_discount/],
+      [
+        'the same band twice',
+        [
+          { id: 701, age_from: 0, age_to: 1, food_discount: 0 },
+          { id: 701, age_from: 2, age_to: 3, food_discount: 0 },
+        ],
+        /given twice/,
+      ],
+    ])('rejects %s and saves nothing', async (_name, bands, message) => {
+      const { call, apiCalls } = await withSettings();
+      const outcome = await call('bedbooking_prices_update_price_settings', {
+        ...WHERE,
+        child_age_bands: bands,
+      });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(message);
+      expect(apiCalls().filter((entry) => entry.method === 'POST')).toHaveLength(0);
     });
   });
 
-  test('without saved settings in the response the result repeats what was sent', async () => {
-    const { call } = await startServer({ argv: RW, responders: [ok([])] });
-    expect((await call('bedbooking_prices_update_food', FOOD)).json).toMatchObject({
-      enabled: true,
-      half_board: { price: 110.5, included: false },
+  describe('local tourist tax', () => {
+    test('changes the adult amount and keeps the rest, including local tax days and the child bands', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_taxes', { ...WHERE, adult_price: 3.2 });
+      expect(savedBody(apiCalls())).toEqual({
+        ...WHERE,
+        localtax: true,
+        localtax_adults: '3.20',
+        localtax_included: false,
+        localtax_days: 7,
+        taxes: { '0': { price: '1.50', ageFrom: 7, ageTo: 17, age_from: 7, age_to: 17, taxes: '1.50' } },
+      });
     });
-  });
 
-  test.each([
-    // The form replaces every field: a value left out would be saved as empty.
-    ['a board left out', { ...FOOD, full_board: undefined }, /full_board/],
-    ['a price without its included flag', { ...FOOD, breakfast: { price: 45 } }, /included/],
-    ['a negative price', { ...FOOD, breakfast: { price: -1, included: false } }, /price/],
-    ['the switch left out', { ...FOOD, enabled: undefined }, /enabled/],
-  ])('rejects %s without sending anything', async (_name, args, message) => {
-    const { call, http } = await startServer({ argv: RW, signIn: false });
-    const outcome = await call('bedbooking_prices_update_food', args);
-    expect(outcome.isError).toBe(true);
-    expect(outcome.text).toMatch(message);
-    expect(http.calls).toHaveLength(0);
+    test('given child bands replace the list, and an empty list removes them all', async () => {
+      const replaced = await withSettings();
+      await replaced.call('bedbooking_prices_update_taxes', {
+        ...WHERE,
+        child_bands: [
+          { age_from: 0, age_to: 6, price: 0 },
+          { age_from: 7, age_to: 17, price: 2 },
+        ],
+      });
+      expect(savedBody(replaced.apiCalls()).taxes).toEqual({
+        '0': { price: '0.00', ageFrom: 0, ageTo: 6, age_from: 0, age_to: 6, taxes: '0.00' },
+        '1': { price: '2.00', ageFrom: 7, ageTo: 17, age_from: 7, age_to: 17, taxes: '2.00' },
+      });
+
+      const cleared = await withSettings();
+      await cleared.call('bedbooking_prices_update_taxes', { ...WHERE, enabled: false, child_bands: [] });
+      expect(savedBody(cleared.apiCalls())).toMatchObject({ localtax: false, taxes: {} });
+    });
+
+    test('rejects overlapping child bands without sending anything', async () => {
+      const { call, http } = await startServer({ argv: RW, signIn: false });
+      const outcome = await call('bedbooking_prices_update_taxes', {
+        ...WHERE,
+        child_bands: [
+          { age_from: 0, age_to: 10, price: 1 },
+          { age_from: 8, age_to: 17, price: 2 },
+        ],
+      });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/overlap/);
+      expect(http.calls).toHaveLength(0);
+    });
   });
 });
 
 describe('requests built by each tool', () => {
-  const cases: [string, Record<string, unknown>, { method?: string; path: string; body?: string }][] = [
+  // `current`: settings that tools saving a whole form read first; the case checks the request after it.
+  const cases: [
+    string,
+    Record<string, unknown>,
+    { method?: string; path: string; body?: string; current?: unknown },
+  ][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
     ['bedbooking_calendars_get', { id_calendar: 12 }, { path: '/api/v2/calendar/index/id_calendar/12' }],
     ['bedbooking_calendar_days_get', { id_calendar: 12 }, { path: '/api/v2/calendar/days/id_calendar/12' }],
@@ -1458,18 +1764,87 @@ describe('requests built by each tool', () => {
     ],
     [
       'bedbooking_prices_update_food',
-      {
-        id_object: 3,
-        id_calendar: 12,
-        enabled: false,
-        breakfast: { price: 40, included: true },
-        half_board: { price: 90, included: false },
-        full_board: { price: 120, included: false },
-      },
+      { id_object: 3, id_calendar: 12, enabled: false, half_board: { price: 90 } },
       {
         method: 'POST',
         path: '/api/v2/pricemulti/food/id_object/3/id_calendar/12',
-        body: 'food=0&food_bb=40.00&food_bb_included=1&food_hb=90.00&food_hb_included=0&food_fb=120.00&food_fb_included=0',
+        body: JSON.stringify({
+          id_object: 3,
+          id_calendar: 12,
+          food: false,
+          food_bb: '30.00',
+          food_bb_included: false,
+          food_hb: '90.00',
+          food_hb_included: false,
+          food_fb: '0.00',
+          food_fb_included: true,
+        }),
+        current: SETTINGS,
+      },
+    ],
+    [
+      'bedbooking_prices_update_restrictions',
+      { id_object: 3, id_calendar: 12, exact_stay: true },
+      {
+        method: 'POST',
+        path: '/api/v2/pricemulti/restrictions/id_object/3/id_calendar/12',
+        body: JSON.stringify({
+          id_object: 3,
+          id_calendar: 12,
+          restrictions: true,
+          restriction_min_stay: true,
+          restriction_min_stay_thru: false,
+          restriction_max_stay: false,
+          restriction_max_stay_thru: false,
+          restriction_exact_stay: true,
+          restriction_close_at_arrival: true,
+          restriction_close_at_departure: false,
+          restriction_min_before_arrival: true,
+          restriction_max_before_arrival: false,
+        }),
+        current: SETTINGS,
+      },
+    ],
+    [
+      'bedbooking_prices_update_price_settings',
+      {
+        id_object: 3,
+        id_calendar: 12,
+        child_age_bands: [{ id: 701, age_from: 0, age_to: 3, food_discount: 100 }],
+      },
+      {
+        method: 'POST',
+        path: '/api/v2/pricemulti/prices/id_object/3/id_calendar/12',
+        body: JSON.stringify({
+          id_object: 3,
+          id_calendar: 12,
+          currency: 2,
+          short_stay_price: 0,
+          long_stay_price: 10,
+          weekend_price: false,
+          kids_price: true,
+          price_per_person: true,
+          kids: { '0': { ageFrom: 0, ageTo: 3, foodDiscount: 100, id: '701', age_from: 0, age_to: 3 } },
+        }),
+        current: SETTINGS,
+      },
+    ],
+    [
+      'bedbooking_prices_update_taxes',
+      { id_object: 3, id_calendar: 12, included: true },
+      {
+        method: 'POST',
+        path: '/api/v2/pricemulti/taxes/id_object/3/id_calendar/12',
+        body: JSON.stringify({
+          id_object: 3,
+          id_calendar: 12,
+          localtax: true,
+          localtax_adults: '3.00',
+          localtax_included: true,
+          localtax_days: 7,
+          taxes: { '0': { price: '1.50', ageFrom: 7, ageTo: 17, age_from: 7, age_to: 17, taxes: '1.50' } },
+        }),
+        current: SETTINGS,
       },
     ],
     [
@@ -1501,11 +1876,11 @@ describe('requests built by each tool', () => {
     const writes = policy.operations.find((op) => op.tool === tool)!.access !== 'read';
     const { call, apiCalls } = await startServer({
       argv: writes ? ['--mode', 'read-write', '--allow-destructive'] : [],
-      responders: [ok([])],
+      responders: [...(expected.current === undefined ? [] : [ok([expected.current])]), ok([])],
     });
     await call(tool, args);
-    expect(apiCalls()).toHaveLength(1);
-    const [request] = apiCalls();
+    expect(apiCalls()).toHaveLength(expected.current === undefined ? 1 : 2);
+    const request = apiCalls().at(-1);
     expect(request!.method).toBe(expected.method ?? 'GET');
     expect(request!.url).toBe(`${API}${expected.path}`);
     expect(request!.body).toBe(expected.body);

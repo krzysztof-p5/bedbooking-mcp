@@ -87,13 +87,17 @@ const amount = (what: string) => z.number().min(0).max(100_000).describe(`${what
 
 const age = (what: string) => z.number().int().min(0).max(17).describe(what);
 
-function checkAgeBands(bands: readonly { age_from: number; age_to: number }[], what: string) {
+function checkAgeBands(
+  bands: readonly { age_from: number; age_to: number; remove?: boolean | undefined }[],
+  what: string,
+) {
   bands.forEach((band, index) => {
     if (band.age_from > band.age_to) {
       throw new InputError(`${what}[${index}]: age_from is greater than age_to`);
     }
   });
-  const sorted = [...bands].sort((a, b) => a.age_from - b.age_from);
+  // A band being removed does not count: a new band may take its ages.
+  const sorted = bands.filter((band) => band.remove !== true).sort((a, b) => a.age_from - b.age_from);
   for (let index = 1; index < sorted.length; index++) {
     if (sorted[index]!.age_from <= sorted[index - 1]!.age_to) {
       throw new InputError(`${what}: age bands overlap`);
@@ -182,6 +186,19 @@ function restrictionsForm(args: RestrictionsArgs, settings: Settings) {
   return form;
 }
 
+// ---- child bands (shared by the prices and taxes forms) ----
+
+const REMOVE = z
+  .boolean()
+  .optional()
+  .describe('true removes this current band (needs its id); it is sent marked as deleted, as the panel does');
+
+const bandsNote = (where: string) =>
+  `Child ${where} bands: every current band with its id (from bedbooking_prices_get_settings), plus new ones ` +
+  'without an id. A band changes only through its id; one sent without an id is added, even next to an ' +
+  'identical band. To remove a band, give it with its id and remove: true (a band left out is kept by the API, ' +
+  'so a list without one of the current bands is refused).';
+
 // ---- prices (pricing model and child age bands) ----
 
 const childAgeBand = z
@@ -192,6 +209,7 @@ const childAgeBand = z
     age_from: age('Youngest age in the band'),
     age_to: age('Oldest age in the band, included'),
     food_discount: z.number().min(0).max(100).describe('Board discount for this band (food_discount)'),
+    remove: REMOVE,
   })
   .strict();
 
@@ -204,16 +222,7 @@ const priceSettingsInput = {
     .describe('true = prices depend on the number of guests, false = one price per room'),
   weekend_prices: z.boolean().optional().describe('Whether separate weekend prices are used (weekend_price)'),
   child_prices: z.boolean().optional().describe('Whether separate prices for children are used (kids_price)'),
-  child_age_bands: z
-    .array(childAgeBand)
-    .max(10)
-    .optional()
-    .describe(
-      'Child age bands ("kids" in bedbooking_prices_get_settings). ' +
-        'Every current band, with its id, plus any new bands without an id. A band is changed only through its ' +
-        'id; one sent without an id is added, even next to an identical band. Bands cannot be removed with ' +
-        'this tool (the API keeps a band left out): the user removes them in the BedBooking panel.',
-    ),
+  child_age_bands: z.array(childAgeBand).max(10).optional().describe(bandsNote('age ("kids")')),
 };
 
 type PriceSettingsArgs = z.infer<z.ZodObject<typeof priceSettingsInput>>;
@@ -228,14 +237,16 @@ const currentChildAgeBands = (settings: Settings): ChildAgeBand[] =>
     food_discount: Number(band.food_discount ?? 0),
   }));
 
+type Band = { id?: number | undefined; remove?: boolean | undefined };
+
 /**
  * Checks the ids of given bands against the current ones. Seen on the live API (2026-11-24): a band is
- * changed only through its id, a band sent without one is added even next to an identical band, and a
- * band left out is kept. So every current band must be given; a list that leaves one out is refused
- * rather than appearing to remove it.
+ * changed only through its id, a band sent without one is added even next to an identical band, a band
+ * left out is kept, and a band is removed by sending it with "deleted": 1 (as the panel does). So every
+ * current band must be given; a list that leaves one out is refused rather than appearing to remove it.
  */
 function checkBandIds(
-  given: readonly { id?: number | undefined }[] | undefined,
+  given: readonly Band[] | undefined,
   current: readonly { id?: number | undefined }[],
   what: string,
 ) {
@@ -243,6 +254,9 @@ function checkBandIds(
   const known = new Set(current.map((band) => band.id));
   const seen = new Set<number>();
   given.forEach((band, index) => {
+    if (band.remove === true && band.id === undefined) {
+      throw new InputError(`${what}[${index}]: only a current band can be removed; give its id`);
+    }
     if (band.id === undefined) return;
     if (!known.has(band.id)) {
       throw new InputError(`${what}[${index}]: ${band.id} is not a current band; omit the id for a new band`);
@@ -254,12 +268,15 @@ function checkBandIds(
   if (missing.length > 0) {
     throw new InputError(
       `${what}: current band ${missing.map((band) => band.id).join(', ')} is missing. Give every current band ` +
-        'with its id: bands cannot be removed through the API, the user removes them in the BedBooking panel',
+        'with its id; to remove one, give it with remove: true (left out, the API would keep it)',
     );
   }
 }
 
-const withId = (band: { id?: number | undefined }) => (band.id === undefined ? {} : { id: String(band.id) });
+const withId = (band: Band) => (band.id === undefined ? {} : { id: String(band.id) });
+
+/** The deletion mark the panel sends on a band it removes. */
+const deletedMark = (band: Band) => (band.remove === true ? { deleted: 1 } : {});
 
 function priceSettingsForm(args: PriceSettingsArgs, settings: Settings) {
   const current = currentChildAgeBands(settings);
@@ -279,6 +296,7 @@ function priceSettingsForm(args: PriceSettingsArgs, settings: Settings) {
         ageTo: band.age_to,
         foodDiscount: band.food_discount,
         ...withId(band),
+        ...deletedMark(band),
         age_from: band.age_from,
         age_to: band.age_to,
       })),
@@ -296,6 +314,7 @@ const childTaxBand = z
     age_from: age('Youngest age in the band'),
     age_to: age('Oldest age in the band, included'),
     price: amount('Tax per child per night'),
+    remove: REMOVE,
   })
   .strict();
 
@@ -308,16 +327,7 @@ const taxesInput = {
     .boolean()
     .optional()
     .describe('true when the tax is already included in the room price (localtax_included)'),
-  child_bands: z
-    .array(childTaxBand)
-    .max(10)
-    .optional()
-    .describe(
-      'Child tax bands ("kids_taxes" in bedbooking_prices_get_settings). ' +
-        'Every current band, with its id, plus any new bands without an id. A band is changed only through its ' +
-        'id; one sent without an id is added, even next to an identical band. Bands cannot be removed with ' +
-        'this tool (the API keeps a band left out): the user removes them in the BedBooking panel.',
-    ),
+  child_bands: z.array(childTaxBand).max(10).optional().describe(bandsNote('tax ("kids_taxes")')),
 };
 
 type TaxesArgs = z.infer<z.ZodObject<typeof taxesInput>>;
@@ -346,6 +356,7 @@ function taxesForm(args: TaxesArgs, settings: Settings) {
         ageFrom: band.age_from,
         ageTo: band.age_to,
         ...withId(band),
+        ...deletedMark(band),
         age_from: band.age_from,
         age_to: band.age_to,
         taxes: money(band.price),

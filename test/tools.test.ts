@@ -1315,6 +1315,21 @@ describe('price settings writes', () => {
       });
     });
 
+    test('a band given with remove: true is sent marked as deleted, as the panel does', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_price_settings', {
+        ...WHERE,
+        child_age_bands: [
+          { id: 701, age_from: 0, age_to: 2, food_discount: 100, remove: true },
+          { id: 702, age_from: 3, age_to: 11, food_discount: 50 },
+        ],
+      });
+      expect(savedBody(apiCalls()).kids).toEqual({
+        '0': { ageFrom: 0, ageTo: 2, foodDiscount: 100, id: '701', deleted: 1, age_from: 0, age_to: 2 },
+        '1': { ageFrom: 3, ageTo: 11, foodDiscount: 50, id: '702', age_from: 3, age_to: 11 },
+      });
+    });
+
     test('a list that leaves out a current band is refused: the API would keep it, not remove it', async () => {
       const { call, apiCalls } = await withSettings();
       const outcome = await call('bedbooking_prices_update_price_settings', {
@@ -1322,7 +1337,7 @@ describe('price settings writes', () => {
         child_age_bands: [{ id: 702, age_from: 3, age_to: 11, food_discount: 50 }],
       });
       expect(outcome.isError).toBe(true);
-      expect(outcome.text).toMatch(/current band 701 is missing.*removes them in the BedBooking panel/);
+      expect(outcome.text).toMatch(/current band 701 is missing.*remove: true/);
       expect(methods(apiCalls())).toEqual(['GET']);
     });
 
@@ -1417,8 +1432,40 @@ describe('price settings writes', () => {
       });
     });
 
+    test('removing a band: sent with its id and deleted: 1; a new band may take its ages', async () => {
+      const { call, apiCalls } = await withSettings();
+      await call('bedbooking_prices_update_taxes', {
+        ...WHERE,
+        child_bands: [
+          { id: 801, age_from: 7, age_to: 17, price: 1.5, remove: true },
+          { age_from: 7, age_to: 17, price: 2 },
+        ],
+      });
+      expect(savedBody(apiCalls()).taxes).toEqual({
+        '0': {
+          price: '1.50',
+          ageFrom: 7,
+          ageTo: 17,
+          id: '801',
+          deleted: 1,
+          age_from: 7,
+          age_to: 17,
+          taxes: '1.50',
+        },
+        '1': { price: '2.00', ageFrom: 7, ageTo: 17, age_from: 7, age_to: 17, taxes: '2.00' },
+      });
+    });
+
     test.each([
       ['an empty list', [], /current band 801 is missing/],
+      [
+        'removing a band without its id',
+        [
+          { id: 801, age_from: 7, age_to: 17, price: 1.5 },
+          { age_from: 0, age_to: 6, price: 1, remove: true },
+        ],
+        /only a current band can be removed/,
+      ],
       ['the current band sent without its id', [{ age_from: 7, age_to: 17, price: 1.5 }], /801 is missing/],
       [
         'an id that is not a current band',

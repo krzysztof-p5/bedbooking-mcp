@@ -95,8 +95,9 @@ Kolejność według wartości dla użytkownika:
         i powrót, sprawdzone odczytem `pricemulti/settings`. Wyszło, że przedział bez `id` API **dopisuje** (zapis
         podatków dodał duplikat przedziału dziecięcego), a przedziału pominiętego **nie usuwa** — narzędzia wysyłają
         `id` i odrzucają listę bez któregoś z obecnych przedziałów. `localtax_kids` przetrwał zapis podatków
-  - [ ] Usuwanie przedziałów wieku / opłaty dziecięcej: mechanizm nieznany (pominięcie nie usuwa) — do podejrzenia
-        w panelu; duplikat przedziału opłaty dziecięcej z testu czeka na usunięcie
+  - [x] Usuwanie przedziałów (`remove: true`): przedział wysyłany z `id` i `"deleted": 1`, jak w panelu (żądanie
+        podejrzane przez właściciela); dla opłaty dziecięcej sprawdzone na żywo 2026-11-24 (dodanie i usunięcie
+        przedziału testowego, stan przywrócony); dla przedziałów wieku dzieci — ten sam format, niesprawdzone na żywo
   - [ ] Co dzieje się z ustawionymi restrykcjami po wyłączeniu ich typu — niesprawdzone
 - [ ] `rooms`, `amenities`, `objects`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`

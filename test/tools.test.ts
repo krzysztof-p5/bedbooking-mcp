@@ -1527,6 +1527,8 @@ describe('room writes', () => {
     position: '3',
     custom_color: '#a1b2c3',
     fixed_price: '0.00',
+    size: '25.00',
+    additional_equipment: 'Czajnik, żelazko',
     deleted: '0',
   };
   /** Exactly what the form must carry when nothing is changed: the current values of every form field. */
@@ -1548,6 +1550,8 @@ describe('room writes', () => {
     room_service_towels: '1814400002',
     custom_color: '#a1b2c3',
     fixed_price: '0.00',
+    size: '25.00',
+    additional_equipment: 'Czajnik, żelazko',
   };
   const savedForm = (calls: { body?: unknown }[]) =>
     Object.fromEntries(new URLSearchParams(String(calls.at(-1)!.body)));
@@ -1611,6 +1615,19 @@ describe('room writes', () => {
     expect(savedForm(apiCalls()).type).toBe(code);
   });
 
+  test('area and extra equipment, missing from the documented form, are always sent back', async () => {
+    // A save without them clears both (seen on the live API), so a rename must carry them.
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, name: 'Apartament Słoneczny' });
+    expect(savedForm(apiCalls())).toMatchObject({ size: '25.00', additional_equipment: 'Czajnik, żelazko' });
+  });
+
+  test('area and extra equipment can be changed, and "" clears the equipment', async () => {
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, size: 18.5, additional_equipment: '' });
+    expect(savedForm(apiCalls())).toEqual({ ...UNCHANGED_FORM, size: '18.5', additional_equipment: '' });
+  });
+
   test('an empty description clears it instead of keeping the current one', async () => {
     const { call, apiCalls } = await withRoom();
     await call('bedbooking_rooms_update', { ...WHERE, description: '' });
@@ -1672,6 +1689,7 @@ describe('room writes', () => {
     ['negative beds', { single_beds: -1 }],
     ['a blank name', { name: '   ' }],
     ['an unknown housekeeping status', { cleaning_status: 'dirty' }],
+    ['a negative area', { size: -1 }],
   ])('rejects %s without sending anything', async (_case, change) => {
     const { call, http } = await startServer({ argv: RW, signIn: false });
     const outcome = await call('bedbooking_rooms_update', { ...WHERE, ...change });

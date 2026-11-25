@@ -66,12 +66,16 @@ const CHANGEABLE = {
   additional_beds: 'additional_beds',
   show_in_search: 'show_in_search',
   cleaning_status: 'room_service_cleaning_stage',
+  size: 'size',
+  additional_equipment: 'additional_equipment',
 } as const;
 
 /**
  * Form fields of `room/update` that the tool never changes but sends back as they are, so that the
  * save cannot reset them even if the API replaces the whole record: display position (bedbooking_rooms_sort
  * is meant for it), housekeeping timestamps, colour and `fixed_price`, whose meaning is not known.
+ * `size` and `additional_equipment` are not in the documented form, yet a save without them clears both
+ * and the API does accept them (seen on the live API, 2026-11-25): they are changeable, and always sent.
  */
 const KEPT = [
   'position',
@@ -154,8 +158,8 @@ export const roomTools = [
     operation: 'POST /api/v2/room/update/',
     title: 'Update room',
     description:
-      'Changes a room: name, description, capacity, kind, beds, visibility in the booking widget search, or ' +
-      'housekeeping status. Fields left out keep their current values (the room is read just before saving). ' +
+      'Changes a room: name, description, capacity, kind, beds, floor area, extra equipment, visibility in the ' +
+      'booking widget search, or housekeeping status. Fields left out keep their current values (the room is read just before saving). ' +
       'Address, title and channel mappings cannot be changed here. Whether Booking.com or Airbnb listings follow ' +
       'the change has not been verified. Returns the room as saved.',
     input: {
@@ -176,6 +180,12 @@ export const roomTools = [
         .boolean()
         .optional()
         .describe('Whether the booking widget search offers this room to guests'),
+      size: z.number().min(0).max(10_000).optional().describe('Floor area in square metres'),
+      additional_equipment: z
+        .string()
+        .max(2000)
+        .optional()
+        .describe('Extra equipment of the room, as free text; "" clears it'),
       cleaning_status: cleaningStatus
         .optional()
         .describe('Housekeeping status: waiting, in_progress or cleaned'),
@@ -207,6 +217,8 @@ export const roomTools = [
         show_in_search: changes.show_in_search === undefined ? undefined : changes.show_in_search ? 1 : 0,
         cleaning_status:
           changes.cleaning_status === undefined ? undefined : CLEANING_STATUS[changes.cleaning_status],
+        size: changes.size,
+        additional_equipment: changes.additional_equipment,
       };
       const form: Record<string, string | number | undefined> = { id_room, id_calendar };
       for (const [name, key] of Object.entries(CHANGEABLE)) {

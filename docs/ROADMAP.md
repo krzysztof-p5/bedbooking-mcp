@@ -103,12 +103,14 @@ Kolejność według wartości dla użytkownika:
         **kasuje** zapisane wartości tego typu (macierz pokazuje 0 w cenniku i w planie zależnym), a ponowne włączenie
         ich nie przywraca; opis narzędzia ostrzega i każe najpierw sprawdzić macierz. Stan przywrócony
 - [ ] `rooms`, `amenities`, `objects`
-  - [x] `bedbooking_rooms_update` (2026-11-25): nazwa, opis, pojemność, rodzaj, łóżka, widoczność w wyszukiwarce
-        widżetu, status sprzątania. Specyfikacja nie mówi, czy `room/update` zastępuje cały rekord, więc narzędzie
-        czyta pokój i odsyła wszystkie pola formularza (pozycję, znaczniki czasu sprzątania, kolor i `fixed_price`
-        zawsze bez zmian); testy kontraktowe, kształt pokoju sprawdzony odczytem na żywo
-  - [ ] Weryfikacja `bedbooking_rooms_update` na żywo (pokój techniczny, za zgodą właściciela): czy zapis nie
-        czyści pól spoza formularza (adres, tytuł) i czy zmiana dociera do Booking.com
+  - [x] `bedbooking_rooms_update` (2026-11-25): nazwa, opis, pojemność, rodzaj, łóżka, powierzchnia, wyposażenie
+        dodatkowe, widoczność w wyszukiwarce widżetu, status sprzątania. Narzędzie czyta pokój i odsyła wszystkie pola
+        formularza (pozycję, znaczniki czasu sprzątania, kolor i `fixed_price` zawsze bez zmian)
+  - [x] Weryfikacja `bedbooking_rooms_update` na żywo (2026-11-25, za zgodą właściciela, pokój techniczny bez
+        kanałów): adres, tytuł i reszta pól przetrwały zmianę nazwy, ale **`size` i `additional_equipment`, których
+        nie ma w specyfikacji formularza, zapis bez nich czyści**; API je przyjmuje, więc narzędzie zawsze je odsyła
+        (sprawdzone: przetrwały zmianę nazwy). Stan przywrócony
+  - [ ] Czy zmiana pokoju dociera do Booking.com / Airbnb — niesprawdzone (pokój techniczny nie ma kanałów)
   - [ ] `bedbooking_rooms_create`, `bedbooking_rooms_sort`, `bedbooking_rooms_delete`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie

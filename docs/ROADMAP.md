@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-11-25:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); zaczęta grupa `rooms` (edycja pokoju). Narzędzia API: 47 / 66.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe). Narzędzia API: 50 / 66.
 
 ## M0 — Planowanie
 
@@ -111,7 +111,14 @@ Kolejność według wartości dla użytkownika:
         nie ma w specyfikacji formularza, zapis bez nich czyści**; API je przyjmuje, więc narzędzie zawsze je odsyła
         (sprawdzone: przetrwały zmianę nazwy). Stan przywrócony
   - [ ] Czy zmiana pokoju dociera do Booking.com / Airbnb — niesprawdzone (pokój techniczny nie ma kanałów)
-  - [ ] `bedbooking_rooms_create`, `bedbooking_rooms_sort`, `bedbooking_rooms_delete`
+  - [x] `bedbooking_rooms_create`, `bedbooking_rooms_sort`, `bedbooking_rooms_delete` (2026-11-25), tylko testy
+        kontraktowe. Sortowanie czyta listę pokoi i przyjmuje wyłącznie pełną listę (co API robi z pominiętymi —
+        nieznane). Usuwanie (destrukcyjne) odmawia, gdy pokój ma rezerwację od dziś na 3 lata naprzód, i wymaga
+        potwierdzenia przez API identyfikatora usuniętego pokoju. Utworzenie: opis ostrzega, że może zmienić opłatę
+        abonamentową (niesprawdzone)
+  - [ ] Weryfikacja na żywo `rooms_create` / `rooms_sort` / `rooms_delete` (za zgodą właściciela): czy nowy pokój
+        zmienia abonament, co sortowanie robi z polem `position`, czy usunięcie jest miękkie i co dzieje się z
+        przeszłymi rezerwacjami i cennikiem usuniętego pokoju
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie
       API, opis żądania (metoda, URL, ciało) zamiast wysłania, adnotacja w opisie narzędzi zapisu

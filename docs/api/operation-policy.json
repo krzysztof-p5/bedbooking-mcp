@@ -83,10 +83,10 @@
     "GET /api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}": { "group": "rooms", "access": "read", "tool": "bedbooking_rooms_list", "status": "implemented" },
     "GET /api/v2/room/index/id_room/{id_room}/id_calendar/{id_calendar}": { "group": "rooms", "access": "read", "tool": "bedbooking_rooms_get", "status": "implemented" },
     "POST /api/v2/room/free": { "group": "rooms", "access": "read", "tool": "bedbooking_rooms_find_free", "status": "implemented", "note": "Odczyt mimo metody POST" },
-    "POST /api/v2/room/index/": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_create", "status": "planned" },
+    "POST /api/v2/room/index/": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_create", "status": "implemented" },
     "POST /api/v2/room/update/": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_update", "status": "implemented" },
-    "POST /api/v2/room/sort": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_sort", "status": "planned" },
-    "DELETE /api/v2/room/index/id_room/{id_room}": { "group": "rooms", "access": "destructive", "tool": "bedbooking_rooms_delete", "status": "planned" },
+    "POST /api/v2/room/sort": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_sort", "status": "implemented" },
+    "DELETE /api/v2/room/index/id_room/{id_room}": { "group": "rooms", "access": "destructive", "tool": "bedbooking_rooms_delete", "status": "implemented" },
 
     "GET /api/v2/misc/templates/": { "group": "templates", "access": "read", "tool": "bedbooking_templates_list", "status": "implemented" },
     "GET /api/v2/template/index/id/{id}": { "group": "templates", "access": "read", "tool": "bedbooking_templates_get", "status": "implemented" },

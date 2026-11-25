@@ -6,14 +6,14 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **66**, wykluczone: **9**
-- Postep implementacji: **47 / 66**
+- Postep implementacji: **50 / 66**
 - Poziomy dostepu: odczyt 34, zapis 27, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
 | `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 7/7 |
 | `calendars` | Kalendarze i oznaczone dni | 4 | 2 | 1 | 7/7 |
-| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 4/7 |
+| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 7/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 2/5 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 2/4 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 10/10 |
@@ -54,10 +54,10 @@
 | `bedbooking_rooms_list` | odczyt | `GET /api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}` | ✅ gotowe | Get all undeleted rooms |
 | `bedbooking_rooms_get` | odczyt | `GET /api/v2/room/index/id_room/{id_room}/id_calendar/{id_calendar}` | ✅ gotowe | Get a single room |
 | `bedbooking_rooms_update` | zapis | `POST /api/v2/room/update/` | ✅ gotowe | Update a room |
-| `bedbooking_rooms_create` | zapis | `POST /api/v2/room/index/` | ⬜ planowane | Add a new room |
-| `bedbooking_rooms_delete` | destrukcyjne | `DELETE /api/v2/room/index/id_room/{id_room}` | ⬜ planowane | Delete a room |
+| `bedbooking_rooms_create` | zapis | `POST /api/v2/room/index/` | ✅ gotowe | Add a new room |
+| `bedbooking_rooms_delete` | destrukcyjne | `DELETE /api/v2/room/index/id_room/{id_room}` | ✅ gotowe | Delete a room |
 | `bedbooking_rooms_find_free` | odczyt | `POST /api/v2/room/free` | ✅ gotowe | Odczyt mimo metody POST |
-| `bedbooking_rooms_sort` | zapis | `POST /api/v2/room/sort` | ⬜ planowane | Sort rooms |
+| `bedbooking_rooms_sort` | zapis | `POST /api/v2/room/sort` | ✅ gotowe | Sort rooms |
 
 ## amenities
 

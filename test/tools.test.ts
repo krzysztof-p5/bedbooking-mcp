@@ -1502,6 +1502,198 @@ describe('price settings writes', () => {
   });
 });
 
+describe('room writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const WHERE = { id_room: 7, id_calendar: 12 };
+  const ROOM_URL = `${API}/api/v2/room/index/id_room/7/id_calendar/12`;
+  const UPDATE_URL = `${API}/api/v2/room/update/`;
+  /** A room as the API returns it: every value a string, values the tests can tell apart. */
+  const CURRENT = {
+    ...ROOM,
+    status: '1',
+    description: 'Widok na góry',
+    title: 'Apartament z widokiem',
+    street: 'ul. Testowa 1',
+    type: '2',
+    singleBed: '1',
+    doubleBed: '1',
+    additional_beds: '0',
+    show_calendar: '1',
+    show_in_search: '1',
+    room_service_cleaning: '1814400000',
+    room_service_bedding: '1814400001',
+    room_service_towels: '1814400002',
+    room_service_cleaning_stage: '0',
+    position: '3',
+    custom_color: '#a1b2c3',
+    fixed_price: '0.00',
+    deleted: '0',
+  };
+  /** Exactly what the form must carry when nothing is changed: the current values of every form field. */
+  const UNCHANGED_FORM = {
+    id_room: '7',
+    id_calendar: '12',
+    name: 'Apartament 7',
+    description: 'Widok na góry',
+    capacity: '4',
+    type: '2',
+    singleBed: '1',
+    doubleBed: '1',
+    additional_beds: '0',
+    show_in_search: '1',
+    room_service_cleaning_stage: '0',
+    position: '3',
+    room_service_cleaning: '1814400000',
+    room_service_bedding: '1814400001',
+    room_service_towels: '1814400002',
+    custom_color: '#a1b2c3',
+    fixed_price: '0.00',
+  };
+  const savedForm = (calls: { body?: unknown }[]) =>
+    Object.fromEntries(new URLSearchParams(String(calls.at(-1)!.body)));
+  const withRoom = (room: unknown = CURRENT, saved: unknown = room) =>
+    startServer({ argv: RW, responders: [ok([room]), ok([saved], { messages: ['Room was updated'] })] });
+  const methods = (calls: { method: string }[]) => calls.map((entry) => entry.method);
+
+  test('update is offered only in read-write mode and only with the room read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames()).filter(
+        (name) => name === 'bedbooking_rooms_update',
+      );
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual(['bedbooking_rooms_update']);
+    // Without the read the save could reset the fields the caller leaves out.
+    expect(await names([...RW, '--deny-tools', 'bedbooking_rooms_get'])).toEqual([]);
+  });
+
+  test('reads the room, then saves the form with only the given field changed', async () => {
+    const { call, apiCalls } = await withRoom();
+    const outcome = await call('bedbooking_rooms_update', { ...WHERE, name: 'Apartament Słoneczny' });
+    expect(outcome.isError).toBe(false);
+    expect(apiCalls().map((entry) => [entry.method, entry.url])).toEqual([
+      ['GET', ROOM_URL],
+      ['POST', UPDATE_URL],
+    ]);
+    expect(apiCalls()[1]!.headers['Content-Type']).toMatch(/x-www-form-urlencoded/);
+    expect(savedForm(apiCalls())).toEqual({ ...UNCHANGED_FORM, name: 'Apartament Słoneczny' });
+  });
+
+  test('translates kind, housekeeping status and the search switch into the API codes', async () => {
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', {
+      ...WHERE,
+      type: 'studio',
+      cleaning_status: 'cleaned',
+      show_in_search: false,
+      capacity: 2,
+      single_beds: 0,
+      double_beds: 1,
+      additional_beds: 2,
+    });
+    expect(savedForm(apiCalls())).toEqual({
+      ...UNCHANGED_FORM,
+      type: '4',
+      room_service_cleaning_stage: '2',
+      show_in_search: '0',
+      capacity: '2',
+      singleBed: '0',
+      doubleBed: '1',
+      additional_beds: '2',
+    });
+  });
+
+  test.each([
+    ['room', '1'],
+    ['large_house', '12'],
+  ])('kind %s is sent as %s', async (type, code) => {
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, type });
+    expect(savedForm(apiCalls()).type).toBe(code);
+  });
+
+  test('an empty description clears it instead of keeping the current one', async () => {
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, description: '' });
+    expect(savedForm(apiCalls())).toEqual({ ...UNCHANGED_FORM, description: '' });
+  });
+
+  test('a form field the room does not have is left out rather than sent empty', async () => {
+    const incomplete: Record<string, unknown> = { ...CURRENT, custom_color: null };
+    delete incomplete.fixed_price;
+    const { call, apiCalls } = await withRoom(incomplete);
+    await call('bedbooking_rooms_update', { ...WHERE, capacity: 3 });
+    const form = savedForm(apiCalls());
+    expect(form).not.toHaveProperty('fixed_price');
+    expect(form).not.toHaveProperty('custom_color');
+    expect(form.capacity).toBe('3');
+  });
+
+  test('fields outside the form (address, title, mappings) are never sent', async () => {
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, capacity: 3 });
+    expect(Object.keys(savedForm(apiCalls())).sort()).toEqual(Object.keys(UNCHANGED_FORM).sort());
+  });
+
+  test('returns the room as saved, without its iCal token', async () => {
+    const { call } = await withRoom(CURRENT, { ...CURRENT, name: 'Apartament Słoneczny' });
+    const outcome = await call('bedbooking_rooms_update', { ...WHERE, name: 'Apartament Słoneczny' });
+    expect(outcome.json).toMatchObject({
+      messages: ['Room was updated'],
+      result: { id: '7', name: 'Apartament Słoneczny' },
+    });
+    expect(outcome.text).not.toContain('ICAL-FEED-SECRET-TOKEN');
+  });
+
+  test('with nothing to change sends nothing at all', async () => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_rooms_update', WHERE);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(/nothing to change/);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test.each([
+    ['the room cannot be read', [], /could not read room 7/],
+    ['the API returns another room', [{ ...CURRENT, id: '8' }], /different room than 7/],
+    ['the room is deleted', [{ ...CURRENT, deleted: '1' }], /room 7 is deleted/],
+    ['the room has no name', [{ ...CURRENT, name: '' }], /no "name"/],
+    ['the room has no kind', [{ ...CURRENT, type: null }], /no "type"/],
+  ])('saves nothing when %s', async (_case, read, message) => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok(read)] });
+    const outcome = await call('bedbooking_rooms_update', { ...WHERE, capacity: 3 });
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(methods(apiCalls())).toEqual(['GET']);
+  });
+
+  test.each([
+    ['an unknown kind', { type: 'castle' }],
+    ['a capacity of zero', { capacity: 0 }],
+    ['negative beds', { single_beds: -1 }],
+    ['a blank name', { name: '   ' }],
+    ['an unknown housekeeping status', { cleaning_status: 'dirty' }],
+  ])('rejects %s without sending anything', async (_case, change) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_rooms_update', { ...WHERE, ...change });
+    expect(outcome.isError).toBe(true);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test('in a dry run the room is read but the save is only previewed', async () => {
+    const { call, apiCalls } = await startServer({ argv: [...RW, '--dry-run'], responders: [ok([CURRENT])] });
+    const outcome = await call('bedbooking_rooms_update', { ...WHERE, cleaning_status: 'in_progress' });
+    expect(methods(apiCalls())).toEqual(['GET']);
+    expect(outcome.json).toMatchObject({
+      dry_run: true,
+      request: {
+        method: 'POST',
+        url: UPDATE_URL,
+        body: { ...UNCHANGED_FORM, room_service_cleaning_stage: '1' },
+      },
+    });
+  });
+});
+
 describe('requests built by each tool', () => {
   // `current`: settings that tools saving a whole form read first; the case checks the request after it.
   const cases: [
@@ -1617,6 +1809,17 @@ describe('requests built by each tool', () => {
         method: 'POST',
         path: '/api/v2/room/free',
         body: 'date_from=2027-07-01&date_to=2027-07-05&adults=1&kids=0&food=FB',
+      },
+    ],
+    [
+      'bedbooking_rooms_update',
+      { id_room: 7, id_calendar: 12, type: 'studio' },
+      {
+        method: 'POST',
+        path: '/api/v2/room/update/',
+        // The current room has only name, capacity and kind among the form fields; the rest is left out.
+        body: 'id_room=7&id_calendar=12&name=Apartament+7&capacity=4&type=4',
+        current: { ...ROOM, type: '1' },
       },
     ],
     ['bedbooking_objects_list', {}, { path: '/api/v2/object/index/' }],

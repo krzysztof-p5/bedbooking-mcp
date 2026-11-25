@@ -3,8 +3,8 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-11-23:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24). Narzędzia API: 46 / 66.
+**Stan na 2026-11-25:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); zaczęta grupa `rooms` (edycja pokoju). Narzędzia API: 47 / 66.
 
 ## M0 — Planowanie
 
@@ -62,7 +62,7 @@ Kolejność według wartości dla użytkownika:
       dodanie sprawdzone na żywym koncie za zgodą właściciela (2026-11-19), usunięcie i zastąpienie — tylko testy
       kontraktowe. Przeznaczenie funkcji do wyjaśnienia (pytanie 11)
 - [x] `calendars`: nowy kalendarz — **pominięty** decyzją właściciela (2026-11-19), operacja `excluded`
-- [ ] `prices`: ceny, restrykcje, podatki, wyżywienie
+- [x] `prices`: ceny, restrykcje, podatki, wyżywienie (2026-11-24; ceny Airbnb odłożone)
   - [x] `bedbooking_prices_set`: ceny za noc we własnym cenniku BedBooking, jeden okres, wybrane pokoje; restrykcje
         bez zmian (`ignore_restrictions`) (2026-11-19); testy kontraktowe
   - [x] Weryfikacja `bedbooking_prices_set` na żywo (2026-11-20, za zgodą właściciela, pokój techniczny bez cennika):
@@ -78,7 +78,8 @@ Kolejność według wartości dla użytkownika:
         przekazuje do Booking.com; `min_stay` (w dniu przyjazdu) zostaje z ostrzeżeniem (2026-11-23, sprawdzone na żywo)
   - [x] Niezależne plany cenowe Booking.com (`booking_rate_plan_id`) w obu narzędziach; plan zależny wylicza
         BedBooking i nie zapisujemy go bezpośrednio (2026-11-23, sprawdzone na żywo w BedBooking)
-  - [ ] Ceny Airbnb — zakładamy to samo zachowanie co plany Booking.com; do zrobienia, gdy będzie potrzebne
+  - [ ] Ceny Airbnb — **odłożone** decyzją właściciela (2026-11-25); zakładamy to samo zachowanie co plany
+        Booking.com, do zrobienia, gdy będzie potrzebne (nie blokuje wydania 0.2.0)
   - [x] Formularze ustawień (ceny, restrykcje, podatki, wyżywienie) (2026-11-24): API zapisuje formularz w całości,
         więc narzędzia najpierw czytają `pricemulti/settings` i odsyłają bieżące wartości z podmienionymi tylko
         podanymi polami; waluta i pola o nieznanym znaczeniu (`short_stay_price`, `long_stay_price`, `localtax_days`)
@@ -102,6 +103,13 @@ Kolejność według wartości dla użytkownika:
         **kasuje** zapisane wartości tego typu (macierz pokazuje 0 w cenniku i w planie zależnym), a ponowne włączenie
         ich nie przywraca; opis narzędzia ostrzega i każe najpierw sprawdzić macierz. Stan przywrócony
 - [ ] `rooms`, `amenities`, `objects`
+  - [x] `bedbooking_rooms_update` (2026-11-25): nazwa, opis, pojemność, rodzaj, łóżka, widoczność w wyszukiwarce
+        widżetu, status sprzątania. Specyfikacja nie mówi, czy `room/update` zastępuje cały rekord, więc narzędzie
+        czyta pokój i odsyła wszystkie pola formularza (pozycję, znaczniki czasu sprzątania, kolor i `fixed_price`
+        zawsze bez zmian); testy kontraktowe, kształt pokoju sprawdzony odczytem na żywo
+  - [ ] Weryfikacja `bedbooking_rooms_update` na żywo (pokój techniczny, za zgodą właściciela): czy zapis nie
+        czyści pól spoza formularza (adres, tytuł) i czy zmiana dociera do Booking.com
+  - [ ] `bedbooking_rooms_create`, `bedbooking_rooms_sort`, `bedbooking_rooms_delete`
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie
       API, opis żądania (metoda, URL, ciało) zamiast wysłania, adnotacja w opisie narzędzi zapisu

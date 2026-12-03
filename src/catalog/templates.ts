@@ -9,6 +9,7 @@ import {
   id,
   InputError,
   languageCode,
+  NOT_VERIFIED_LIVE,
 } from './types.js';
 
 const TEMPLATE_NOTE =
@@ -78,7 +79,7 @@ export const templateTools = [
       'Changes the title and/or content of a template guests receive (keep the #Placeholders# BedBooking fills in). ' +
       "Saving a default template creates the owner's own copy in its place; there is no way back to the default " +
       'through this server. Guests get the new text from the next message, so show the user the new text and ' +
-      'confirm before saving. Template IDs come from bedbooking_templates_list.',
+      `confirm before saving. Template IDs come from bedbooking_templates_list. ${NOT_VERIFIED_LIVE}`,
     input: {
       id: id('Template ID, from bedbooking_templates_list'),
       title: z.string().trim().min(1).max(500).optional().describe('New subject line'),

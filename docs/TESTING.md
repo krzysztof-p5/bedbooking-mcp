@@ -93,9 +93,38 @@ jest ograniczony:
   nigdy na istniejących danych gości. Po weryfikacji rekord jest usuwany, a stan sprawdzany odczytem.
 - Przed weryfikacją danej operacji ustalamy, czy wywołuje skutki poza kontem (e-mail/SMS, synchronizacja
   z booking.com / iCalendar). Jeśli tak i nie da się ich wyłączyć — nie weryfikujemy na żywo.
-- Operacji hurtowych i nieodwracalnych (`calendar_days_replace`, `templates_reset`, `prices_set_batch`,
-  edycja profilu obiektu) nie weryfikujemy na żywo bez osobnej decyzji; w dokumentacji narzędzia zaznaczamy
-  „niezweryfikowane na żywym API".
+- Operacji hurtowych i nieodwracalnych (np. `calendar_days_replace`) nie weryfikujemy na żywo bez osobnej
+  decyzji. Narzędzie zapisu, którego żądanie nigdy nie trafiło do żywego API, ma w opisie uwagę
+  `NOT_VERIFIED_LIVE` („Not yet verified on the live BedBooking API…”); test w `npm test` pilnuje, że lista
+  poniżej i opisy się zgadzają.
+
+**Wnioski z weryfikacji (M4)**
+
+- Specyfikacja bywa błędna właśnie przy zapisach: brakujące pola wymagane (`id_object` przy edycji obiektu),
+  inny format niż w panelu (JSON zamiast formularza przy udogodnieniach i obiekcie), pola zapisywane pod inną
+  nazwą (`ta_account_number` zamiast `account_number` — zapis według specyfikacji wyczyścił numer konta,
+  właściciel przywrócił go w panelu), endpoint, który zawsze odpowiada 401 (`room/sort`). Gdy zapis dotyczy pól
+  wrażliwych albo całego rekordu, najpierw właściciel podgląda żądanie panelu w narzędziach przeglądarki
+  (wklejamy tylko adres, metodę i treść, bez nagłówka `Authorization`), a narzędzie odtwarza panel.
+- Wiele zapisów zastępuje cały rekord: pole pominięte znika albo dostaje wartość domyślną (`size` pokoju,
+  daty źródła rezerwacji). Narzędzia czytają rekord przed zapisem i odsyłają go w całości.
+- Skrypt weryfikacji na żywo (tymczasowy, `test/live/tmp/`, usuwany po użyciu): przed pierwszym zapisem
+  odczytuje i zapisuje stan (poza repozytorium) tak, żeby było wiadomo, co przywracać; `fetch` przepuszcza
+  tylko zatwierdzone żądania (metoda, ścieżka, treść) z limitem liczby zapisów; po każdym zapisie porównuje
+  odczyt ze stanem wyjściowym i przy pierwszej niezgodności się zatrzymuje, bez automatycznych napraw.
+
+**Stan weryfikacji zapisów na żywo (2026-12-03)**
+
+| Grupa | Sprawdzone na żywo | Tylko testy kontraktowe |
+|---|---|---|
+| `reservations` | `create`, `update`, `delete` | — |
+| `calendars` | `calendar_days_add` | `calendar_days_remove`, `calendar_days_replace` |
+| `prices` | `set`, `set_batch` (z Booking.com), cztery formularze ustawień | usuwanie przedziałów wieku dzieci; ceny Airbnb (odłożone) |
+| `rooms` | `update` (w tym `position`), `create`, `delete` | czy zmiana pokoju dociera do Booking.com / Airbnb (odłożone) |
+| `amenities`, `objects` | `amenities_set`, `objects_update` | — |
+| `dictionaries` | `provenances_create` / `_update`, `payment_types_create` / `_update` | — |
+| `notifications` | — | `mark_read`, `mark_seen`, `delete` (na koncie brak powiadomienia do testu) |
+| `templates` | — | `templates_update` (każdy zapis zostawia własny szablon; warto najpierw podejrzeć żądanie panelu) |
 
 ## CI
 

@@ -23,6 +23,13 @@ const list = (result: { data: unknown }) => compact(asArray(result.data)) as unk
 const withoutDeleted = (entries: unknown[], keepDeleted: boolean) =>
   keepDeleted ? entries : entries.filter((entry) => Number(asRecord(entry).deleted ?? 0) !== 1);
 
+/**
+ * modify_date that lists every entry. The list returns entries changed after the given moment, and an update
+ * of a reservation source through the API zeroes its create_date and modify_date (seen live, 2026-12-03; payment
+ * types keep theirs), so with 0 an edited source would vanish from the list; -1 still returns it.
+ */
+const EVERY_ENTRY = -1;
+
 const editableListInput = {
   modified_since: isoDateTime('Only entries changed at or after this moment').optional(),
   include_deleted: includeDeleted,
@@ -41,7 +48,10 @@ function dictionaryWriteTools(dictionary: {
   noun: string;
   listTool: string;
 }) {
-  const listRequest = () => ({ pathParams: { modify_date: 0 }, requiredPathParams: ['modify_date'] });
+  const listRequest = () => ({
+    pathParams: { modify_date: EVERY_ENTRY },
+    requiredPathParams: ['modify_date'],
+  });
   const entryName = z.string().trim().min(1).max(100).describe(`Name of the ${dictionary.noun}`);
   const entries = (current: ApiResult | undefined) => {
     if (current === undefined || !Array.isArray(current.data)) {
@@ -85,7 +95,9 @@ function dictionaryWriteTools(dictionary: {
       description:
         `Renames a ${dictionary.noun}, or hides it (hidden: true) so that it is no longer offered, or shows a hidden ` +
         `one again. Hiding is the only way to remove one: past reservations keep it. The entry is read first and ` +
-        `sent back whole. Returns the entry as saved.`,
+        `sent back whole. For reservation sources the API resets the change dates to 0, so a modified_since filter ` +
+        `no longer finds the entry afterwards. ` +
+        `Returns the entry as saved.`,
       input: {
         id: id(`ID of the ${dictionary.noun}, from ${dictionary.listTool}`),
         name: entryName.optional(),
@@ -183,7 +195,9 @@ export const dictionaryTools = [
       'The id_provenance field of a reservation holds one of these IDs.',
     input: editableListInput,
     request: (args) => ({
-      pathParams: { modify_date: args.modified_since === undefined ? 0 : toUnixSeconds(args.modified_since) },
+      pathParams: {
+        modify_date: args.modified_since === undefined ? EVERY_ENTRY : toUnixSeconds(args.modified_since),
+      },
       requiredPathParams: ['modify_date'],
     }),
     output: (result, args) => ({ sources: withoutDeleted(list(result), args.include_deleted) }),
@@ -196,7 +210,9 @@ export const dictionaryTools = [
       'Lists the payment types defined by the owner (e.g. cash, transfer, card) with their IDs, as used for reservation payments.',
     input: editableListInput,
     request: (args) => ({
-      pathParams: { modify_date: args.modified_since === undefined ? 0 : toUnixSeconds(args.modified_since) },
+      pathParams: {
+        modify_date: args.modified_since === undefined ? EVERY_ENTRY : toUnixSeconds(args.modified_since),
+      },
       requiredPathParams: ['modify_date'],
     }),
     output: (result, args) => ({ payment_types: withoutDeleted(list(result), args.include_deleted) }),

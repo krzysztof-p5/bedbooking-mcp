@@ -4,6 +4,7 @@ import {
   defineTool,
   dictionaryLang,
   id,
+  NOT_VERIFIED_LIVE,
   isoDateTime,
   page,
   pagination,
@@ -60,7 +61,7 @@ export const notificationTools = [
       title,
       description:
         `Marks one notification as ${state}, as opening it in the BedBooking panel does. ` +
-        'Notification IDs come from bedbooking_notifications_list.',
+        `Notification IDs come from bedbooking_notifications_list. ${NOT_VERIFIED_LIVE}`,
       input: { id: notificationId },
       request: (args) => ({ form: { id: args.id } }),
       output: (_result, args) => ({ id: args.id, marked: state }),
@@ -72,7 +73,7 @@ export const notificationTools = [
     title: 'Delete notification',
     description:
       'Deletes one notification from the account; it cannot be restored. Deleting every notification at once ' +
-      'is not offered. Notification IDs come from bedbooking_notifications_list.',
+      `is not offered. Notification IDs come from bedbooking_notifications_list. ${NOT_VERIFIED_LIVE}`,
     input: { id: notificationId },
     // delete_all is never sent: one call removes one notification.
     request: (args) => ({ form: { id: args.id } }),

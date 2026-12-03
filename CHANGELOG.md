@@ -5,6 +5,10 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
+## [0.2.0] — 2026-12-03
+
+Narzędzia zapisu i usuwania (tryb `read-write`, usuwanie dodatkowo `--allow-destructive`) oraz tryb „na sucho".
+
 ### Dodane
 
 - Tryb „na sucho" (`--dry-run`, `BEDBOOKING_DRY_RUN`): narzędzia zapisu i usuwania zwracają opis żądania
@@ -39,12 +43,37 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
   Przedziały wieku i opłaty dziecięcej: lista musi zawierać wszystkie obecne przedziały z ich `id` (API zachowuje
   pominięty przedział); przedział do usunięcia podaje się z `remove: true`.
+- Narzędzia pokoi (tryb `read-write`): `bedbooking_rooms_update` (nazwa, opis, liczba osób, rodzaj, łóżka,
+  powierzchnia, wyposażenie dodatkowe, widoczność w wyszukiwarce, stan sprzątania i miejsce w kolejności pokoi —
+  `position`; pozostałe pola odsyła bez zmian), `bedbooking_rooms_create` i `bedbooking_rooms_delete` (wymaga
+  `--allow-destructive`; odmawia, gdy pokój ma rezerwację od dziś na 3 lata naprzód).
+- `bedbooking_amenities_set` (tryb `read-write`): udogodnienie na cały obiekt albo na wybrane pokoje oraz usuwanie
+  udogodnień; zapisuje całą mapę tak jak panel BedBooking, pozostałe wpisy bez zmian.
+- `bedbooking_objects_update` (tryb `read-write`): nazwa, adres, kraj, telefon, e-mail, strona i Facebook obiektu;
+  dane firmy i numer konta są odsyłane bez zmian i nie da się ich zmienić.
+- Słowniki (tryb `read-write`): `bedbooking_provenances_create` / `_update` (źródła rezerwacji) i
+  `bedbooking_payment_types_create` / `_update` (typy płatności) — dodanie, zmiana nazwy, ukrycie (API nie ma
+  usuwania); widoczna nazwa nie może się powtórzyć.
+- Powiadomienia: `bedbooking_notifications_mark_read`, `bedbooking_notifications_mark_seen` (tryb `read-write`) i
+  `bedbooking_notifications_delete` (jedno powiadomienie; wymaga `--allow-destructive`).
+- `bedbooking_templates_update` (tryb `read-write`): tytuł i treść szablonu wiadomości do gości; szablon domyślny
+  zapisuje się jako własna kopia.
+- Narzędzia zapisu, których nie sprawdzono na żywym API (usuwanie i zastępowanie dni oznaczonych, powiadomienia,
+  szablony), mówią o tym w opisie; pełny stan w [docs/TESTING.md](docs/TESTING.md#praca-na-koncie-produkcyjnym).
 
 ### Zmienione
 
 - Opisy `bedbooking_prices_get_matrix` i `bedbooking_prices_get_settings` nie twierdzą już, że ustawienia zawierają
   domyślne restrykcje: to przełączniki typów restrykcji, a dzień bez okresu nie ma restrykcji.
 - `bedbooking_reservations_get` oznacza rezerwację usuniętą polem `"deleted": true` (API nadal ją zwraca po usunięciu).
+- `bedbooking_provenances_list` i `bedbooking_payment_types_list` pytają API o wszystkie pozycje (`modify_date/-1`):
+  źródło rezerwacji zmienione przez API ma wyzerowaną datę zmiany i zapytanie z 0 by je pominęło.
+
+### Poza zakresem
+
+Decyzjami właściciela: tworzenie kalendarza i obiektu, wystawianie faktur, zapis ustawień konta, reset wszystkich
+szablonów, `room/sort` (API odpowiada 401; kolejność zmienia `position` w `bedbooking_rooms_update`) oraz
+`amentity/room` i `amentity/batch` (panel ich nie używa). Pełna lista w [docs/API-CATALOG.md](docs/API-CATALOG.md).
 
 ## [0.1.0] — 2026-11-15
 
@@ -85,4 +114,6 @@ Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku
 - Plik `.env` musi należeć do użytkownika i mieć uprawnienia `600`; hasło jawne i nieznane klucze są odrzucane.
 - Logi na stderr z redakcją sekretów; treści żądań i odpowiedzi nie są logowane.
 
+[Nieopublikowane]: https://github.com/krzysztof-p5/bedbooking-mcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.1.0

@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { toolDefinitions } from '../src/catalog/index.js';
-import { compact, defineTool, timestampToDate, withoutSecrets } from '../src/catalog/types.js';
+import {
+  compact,
+  defineTool,
+  NOT_VERIFIED_LIVE,
+  timestampToDate,
+  withoutSecrets,
+} from '../src/catalog/types.js';
 import { parseConfig } from '../src/config.js';
 import { SERVER_INFO_TOOL } from '../src/server.js';
 import { annotationsFor, selectTools } from '../src/tools.js';
@@ -101,6 +107,22 @@ describe('catalog consistency', () => {
   test('the implemented operations in the policy are exactly the ones that have a tool definition', () => {
     const implemented = policy.operations.filter((op) => op.status === 'implemented').map((op) => op.key);
     expect(toolDefinitions.map((definition) => definition.operation).sort()).toEqual(implemented.sort());
+  });
+
+  test('exactly the write tools never checked on the live API say so (the list in docs/TESTING.md)', () => {
+    const toolOf = new Map(policy.operations.map((op) => [op.key, op.tool]));
+    const flagged = toolDefinitions
+      .filter((definition) => definition.description.includes(NOT_VERIFIED_LIVE))
+      .map((definition) => toolOf.get(definition.operation))
+      .sort();
+    expect(flagged).toEqual([
+      'bedbooking_calendar_days_remove',
+      'bedbooking_calendar_days_replace',
+      'bedbooking_notifications_delete',
+      'bedbooking_notifications_mark_read',
+      'bedbooking_notifications_mark_seen',
+      'bedbooking_templates_update',
+    ]);
   });
 
   test('no operation has two definitions', () => {
@@ -1995,14 +2017,14 @@ describe.each([
   {
     noun: 'reservation source',
     tool: 'provenances',
-    listUrl: `${API}/api/v2/provenances/index/modify_date/0`,
+    listUrl: `${API}/api/v2/provenances/index/modify_date/-1`,
     createUrl: `${API}/api/v2/provenances/index`,
     updateUrl: (entryId: number) => `${API}/api/v2/provenances/update/id/${entryId}`,
   },
   {
     noun: 'payment type',
     tool: 'payment_types',
-    listUrl: `${API}/api/v2/typeofpaymentdictionary/index/modify_date/0`,
+    listUrl: `${API}/api/v2/typeofpaymentdictionary/index/modify_date/-1`,
     createUrl: `${API}/api/v2/typeofpaymentdictionary/index`,
     updateUrl: (entryId: number) => `${API}/api/v2/typeofpaymentdictionary/update/id/${entryId}`,
   },
@@ -2656,13 +2678,14 @@ describe('requests built by each tool', () => {
     ['bedbooking_dict_object_types', { lang: 'en' }, { path: '/api/v2/misc/objecttype/lang/en' }],
     ['bedbooking_dict_room_types', { lang: 'de' }, { path: '/api/v2/misc/roomtypes/lang/de/' }],
     ['bedbooking_dict_services', {}, { path: '/api/v2/service/index/lang/pl' }],
-    ['bedbooking_provenances_list', {}, { path: '/api/v2/provenances/index/modify_date/0' }],
+    // -1, not 0: an entry edited through the API has its dates zeroed and the list with 0 leaves it out (live).
+    ['bedbooking_provenances_list', {}, { path: '/api/v2/provenances/index/modify_date/-1' }],
     [
       'bedbooking_provenances_list',
       { modified_since: '2027-03-01T00:00:00Z' },
       { path: `/api/v2/provenances/index/modify_date/${Date.UTC(2027, 2, 1) / 1000}` },
     ],
-    ['bedbooking_payment_types_list', {}, { path: '/api/v2/typeofpaymentdictionary/index/modify_date/0' }],
+    ['bedbooking_payment_types_list', {}, { path: '/api/v2/typeofpaymentdictionary/index/modify_date/-1' }],
     [
       'bedbooking_invoices_get',
       { id_reservation: 9001 },

@@ -3,8 +3,11 @@
 Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API-CATALOG.md](API-CATALOG.md).
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
-**Stan na 2026-12-03:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe); udogodnienia (obiekt i pokoje) i edycja obiektu w formacie panelu — sprawdzone na żywo 2026-12-03; tworzenie i usuwanie pokoju sprawdzone na żywo, kolejność pokoi przez `position` w `rooms_update` — sprawdzone na żywo (`room/sort` odpowiada 401 i jest wykluczone). Punkt `rooms` / `amenities` / `objects` zamknięty. Narzędzia API: 59 / 59 — wszystkie grupy zaimplementowane; przed 0.2.0 zostaje weryfikacja na żywo nowych zapisów (słowniki, powiadomienia, szablony).
+**Stan na 2026-12-03:** M0–M4 ukończone — **wydano 0.2.0**: 59 narzędzi (34 odczytu, 21 zapisu, 4 destrukcyjne)
+w trybach `read-only` / `read-write` / `--allow-destructive`, z trybem „na sucho". Zapisy sprawdzone na prawdziwym
+koncie za zgodą właściciela, poza 6 narzędziami oznaczonymi `NOT_VERIFIED_LIVE` (stan w
+[TESTING.md](TESTING.md#praca-na-koncie-produkcyjnym)). Odłożone: ceny Airbnb, propagacja zmian pokoju do kanałów,
+pytanie 11. Dalej: M5 — przegląd bezpieczeństwa, dystrybucja, wydanie 1.0.0.
 
 ## M0 — Planowanie
 
@@ -158,19 +161,27 @@ Kolejność według wartości dla użytkownika:
         (bez `id`, z `id_type`, `id_status`, `lang` = `language` z odczytu), własny — po `id`. Niesprawdzone:
         format `lang` (odczyt daje `pl_PL`), czy zapis zastępuje domyślny na liście — przed testem na żywo warto
         podejrzeć żądanie panelu przy zapisie szablonu
-  - [ ] Weryfikacja na żywo: słowniki (zgoda właściciela na ukryte pozycje „Test MCP” — 2026-12-03),
-        powiadomienia (na koncie brak widocznych powiadomień), szablony (każdy zapis zostawia własny szablon)
+  - [x] Weryfikacja na żywo (2026-12-03, za zgodą właściciela): słowniki — utworzenie, zmiana nazwy i ukrycie
+        „Test MCP” w obu (zostały 2 ukryte pozycje „Test MCP 2”), duplikat nazwy odrzucony, inne pozycje bez zmian.
+        **Wyszło, że zapis źródła rezerwacji zeruje jego `create_date` i `modify_date`** (typy płatności daty
+        zachowują), a lista z `modify_date/0` pomija takie pozycje — listy słowników i odczyt przed zapisem używają
+        `-1`. Powiadomienia i szablony — tylko testy kontraktowe, oznaczone w opisach (`NOT_VERIFIED_LIVE`)
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie
       API, opis żądania (metoda, URL, ciało) zamiast wysłania, adnotacja w opisie narzędzi zapisu
-- [ ] Weryfikacja zapisów na koncie produkcyjnym według protokołu z TESTING.md (ręcznie, za zgodą właściciela)
-- [ ] Oznaczenie w dokumentacji narzędzi, których nie dało się bezpiecznie zweryfikować na żywo (m.in. czy zmiana
-      pokoju dociera do Booking.com / Airbnb — odłożone 2026-12-03; ceny Airbnb)
-- [ ] **Wydanie 0.2.0**
+- [x] Weryfikacja zapisów na koncie produkcyjnym według protokołu z TESTING.md (ręcznie, za zgodą właściciela) —
+      stan i wnioski w TESTING.md (2026-12-03)
+- [x] Oznaczenie w dokumentacji narzędzi, których nie dało się bezpiecznie zweryfikować na żywo (2026-12-03): tabela
+      w TESTING.md i uwaga `NOT_VERIFIED_LIVE` w opisach 6 narzędzi (dni oznaczone: usunięcie i zastąpienie,
+      powiadomienia, szablony); odłożone: ceny Airbnb, propagacja zmian pokoju do kanałów
+- [x] **Wydanie 0.2.0 — narzędzia zapisu** (2026-12-03, tag `v0.2.0`, [CHANGELOG](../CHANGELOG.md))
 
 ## M5 — Utwardzenie i dystrybucja
 
 - [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia po decyzji o npm / `.mcpb`)
 - [ ] Przegląd bezpieczeństwa całości (`/security-review`)
+- [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela
+- [ ] Weryfikacja na żywo zapisów oznaczonych `NOT_VERIFIED_LIVE`, gdy będzie okazja (powiadomienie na koncie,
+      żądanie panelu przy zapisie szablonu)
 - [x] Licencja: MIT (`LICENSE`, pole `license` w `package.json`, sekcja w README)
 - [ ] Decyzja: publikacja npm / paczka `.mcpb` — paczka z binariami musi dołączyć ich licencje (linuksowe
       binaria `@napi-rs/keyring` linkują statycznie `libdbus`: AFL-2.1 OR GPL-2.0-or-later)
@@ -190,7 +201,7 @@ Kolejność według wartości dla użytkownika:
 | 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. **Częściowo rozstrzygnięte 2026-11-16:** utworzenie, edycja (`PUT` i `POST update`) i usunięcie rezerwacji wstępnej (`stage` 2) przez API nie wysłały gościowi e-maila ani SMS-a. Otwarte: inne statusy (np. potwierdzona), synchronizacja z kanałami, pozostałe grupy zapisów. | przy kolejnych zapisach M4 |
 | 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
 | 10 | ~~Co robi `POST calendar/index/` (nowy kalendarz)?~~ **Rozstrzygnięte 2026-11-19: pomijamy.** Właściciel ma jeden kalendarz i nie widzi potrzeby tworzenia drugiego; operacja `excluded`. Pierwotne pytanie: Pola `security_code` i `identifier` są w specyfikacji opisane jako „???”, API nie ma operacji usunięcia kalendarza (pomyłki nie da się cofnąć), a dodatkowy kalendarz może mieć skutki abonamentowe. Do ustalenia z dokumentacją dostawcy lub właścicielem, zanim powstanie narzędzie. | — |
-| 11 | Do czego służą dni oznaczone w kalendarzu i co się zmienia w zaznaczone dni (ceny, dostępność, kanały sprzedaży, widok gościa)? API i specyfikacja tego nie opisują; 2026-11-19 dodanie 3 dni przez API dało tylko zaznaczenie widoczne w panelu, właściciel nie zauważył innych skutków. **Do wyjaśnienia z supportem BedBooking**; od odpowiedzi zależą opisy narzędzi `bedbooking_calendar_days_*` (albo ich wycofanie, jeśli funkcja okaże się bezużyteczna). | przed wydaniem 0.2.0 |
+| 11 | Do czego służą dni oznaczone w kalendarzu i co się zmienia w zaznaczone dni (ceny, dostępność, kanały sprzedaży, widok gościa)? API i specyfikacja tego nie opisują; 2026-11-19 dodanie 3 dni przez API dało tylko zaznaczenie widoczne w panelu, właściciel nie zauważył innych skutków. **Do wyjaśnienia z supportem BedBooking**; od odpowiedzi zależą opisy narzędzi `bedbooking_calendar_days_*` (albo ich wycofanie, jeśli funkcja okaże się bezużyteczna). 2026-12-03: decyzją właściciela nie blokuje 0.2.0 — narzędzia mówią, że przeznaczenie jest nieznane. | M5 |
 | 9 | ~~Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium?~~ **Rozstrzygnięte 2026-11-15: nie.** Plik usunięty z repozytorium i z historii; zastępuje go `npm run spec:fetch` i indeks operacji. | — |
 
 ## Dziennik decyzji
@@ -215,6 +226,7 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |
 | 2026-11-16 | Edycja rezerwacji przez `PUT reservation/index` (aktualizacja częściowa); `POST reservation/update` pozostaje wykluczone — zastępuje cały rekord i po cichu czyści pominięte pola |
 | 2026-11-19 | Tworzenie kalendarza (`POST calendar/index/`) poza zakresem: brak potrzeby, nieopisane pola, kalendarza nie da się usunąć przez API |
+| 2026-12-03 | Wydanie 0.2.0 bez odpowiedzi na pytanie 11 (dni oznaczone): narzędzia mówią, że przeznaczenie jest nieznane; pytanie przechodzi do M5 |
 | 2026-12-03 | Poza zakresem: wystawianie faktur, zapis ustawień konta i reset szablonów (decyzje właściciela). Słowniki bez usuwania — pozycje się ukrywa |
 | 2026-12-03 | Kolejność pokoi zmieniamy jak panel — `position` w `room/update` (API nie przenumerowuje pozostałych pokoi); `room/sort` poza zakresem, bo odpowiada 401 |
 | 2026-12-03 | Edycja obiektu wycofana: test na żywo pokazał, że `PUT object/index/` według specyfikacji czyści numer konta i pomija `phone2`. Zapisy o formacie wziętym tylko ze specyfikacji testujemy na żywo przed oddaniem; dla pól wrażliwych (konto, płatności) najpierw podglądamy żądanie panelu |

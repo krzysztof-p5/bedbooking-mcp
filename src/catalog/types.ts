@@ -50,6 +50,13 @@ export function defineTool<Shape extends z.ZodRawShape>(definition: {
 
 // ---- shared input fields ----
 
+/**
+ * Appended to the description of a write tool that has only contract tests: its request follows the
+ * specification but was never sent to the live API (docs/TESTING.md lists them).
+ */
+export const NOT_VERIFIED_LIVE =
+  'Not yet verified on the live BedBooking API: check the outcome with the matching read tool.';
+
 export const id = (what: string) => z.number().int().positive().describe(what);
 
 export const calendarId = id(

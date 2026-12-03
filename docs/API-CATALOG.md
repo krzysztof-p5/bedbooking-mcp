@@ -6,14 +6,14 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **63**, wykluczone: **12**
-- Postep implementacji: **52 / 63**
+- Postep implementacji: **51 / 63**
 - Poziomy dostepu: odczyt 34, zapis 24, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
 | `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 7/7 |
 | `calendars` | Kalendarze i oznaczone dni | 4 | 2 | 1 | 7/7 |
-| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 7/7 |
+| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 6/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 1 | 0 | 3/3 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 1 | 0 | 3/3 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 10/10 |
@@ -57,7 +57,7 @@
 | `bedbooking_rooms_create` | zapis | `POST /api/v2/room/index/` | ✅ gotowe | Add a new room |
 | `bedbooking_rooms_delete` | destrukcyjne | `DELETE /api/v2/room/index/id_room/{id_room}` | ✅ gotowe | Delete a room |
 | `bedbooking_rooms_find_free` | odczyt | `POST /api/v2/room/free` | ✅ gotowe | Odczyt mimo metody POST |
-| `bedbooking_rooms_sort` | zapis | `POST /api/v2/room/sort` | ✅ gotowe | Sort rooms |
+| `bedbooking_rooms_sort` | zapis | `POST /api/v2/room/sort` | ⬜ planowane | Wycofane 2026-12-03: API odpowiada 401 Unauthorized (takze ze swiezym tokenem); czeka na zadanie z panelu |
 
 ## amenities
 

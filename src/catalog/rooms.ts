@@ -72,8 +72,8 @@ const CHANGEABLE = {
 
 /**
  * Form fields of `room/update` that the tool never changes but sends back as they are, so that the
- * save cannot reset them even if the API replaces the whole record: display position (bedbooking_rooms_sort
- * is meant for it), housekeeping timestamps, colour and `fixed_price`, whose meaning is not known.
+ * save cannot reset them even if the API replaces the whole record: display position (the API refuses room/sort
+ * with 401, so nothing here changes it), housekeeping timestamps, colour and `fixed_price`, whose meaning is not known.
  * `size` and `additional_equipment` are not in the documented form, yet a save without them clears both
  * and the API does accept them (seen on the live API, 2026-11-25): they are changeable, and always sent.
  */
@@ -100,24 +100,9 @@ const showInSearch = z.boolean().describe('Whether the booking widget search off
 
 const ROOM_LIST =
   'GET /api/v2/room/index/id_calendar/{id_calendar}/modify_date/{modify_date}/page_size/{page_size}/page/{page}';
-/** Largest page the room list gives; a calendar with more rooms cannot be sorted by this tool. */
-const ROOM_LIST_MAX = 500;
-
 /** Days ahead in which a reservation stops a room from being deleted. */
 export const DELETE_LOOKAHEAD_DAYS = 3 * 366;
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
-
-/** Rooms of the calendar from the list read before the save, without deleted ones. */
-function calendarRooms(current: ApiResult | undefined): Room[] {
-  const rooms = asArray(current?.data).map(asRecord);
-  if (rooms.length === 0) {
-    throw new InputError('could not read the rooms of the calendar, so nothing was saved');
-  }
-  if (Number(current?.meta.count ?? rooms.length) > rooms.length) {
-    throw new InputError(`the calendar has more than ${ROOM_LIST_MAX} rooms; this tool cannot sort them`);
-  }
-  return rooms.filter((room) => String(room.deleted ?? '0') !== '1');
-}
 
 type Room = Record<string, unknown>;
 
@@ -311,54 +296,6 @@ export const roomTools = [
       },
     }),
     output: (result) => presentRoom(asArray(result.data)[0] ?? result.data),
-  }),
-
-  defineTool({
-    operation: 'POST /api/v2/room/sort',
-    title: 'Sort rooms',
-    description:
-      'Sets the order of rooms in the calendar. Give every room of the calendar, each once, in the new order ' +
-      '(the current rooms are read first and a list missing any of them is refused). Returns the new order with names.',
-    input: {
-      id_calendar: calendarId,
-      room_ids: z
-        .array(id('Room ID'))
-        .min(1)
-        .max(ROOM_LIST_MAX)
-        .describe('IDs of all rooms of the calendar in the new order, first one on top'),
-    },
-    current: {
-      operation: ROOM_LIST,
-      // Checked before the read: a list with a duplicate sends no request at all.
-      request: (args) => {
-        if (new Set(args.room_ids).size !== args.room_ids.length) {
-          throw new InputError('room_ids lists a room more than once');
-        }
-        return {
-          pathParams: { id_calendar: args.id_calendar, page_size: ROOM_LIST_MAX, page: 1 },
-          requiredPathParams: ['id_calendar', 'page_size', 'page'],
-        };
-      },
-    },
-    request: (args, current) => {
-      const known = new Set(calendarRooms(current).map((room) => String(room.id)));
-      const given = new Set(args.room_ids.map(String));
-      const unknown = [...given].filter((roomId) => !known.has(roomId));
-      if (unknown.length > 0) {
-        throw new InputError(
-          `not rooms of calendar ${args.id_calendar}: ${unknown.join(', ')}; nothing was saved`,
-        );
-      }
-      const missing = [...known].filter((roomId) => !given.has(roomId));
-      if (missing.length > 0) {
-        throw new InputError(`every room must be listed; missing: ${missing.join(', ')}; nothing was saved`);
-      }
-      return { form: { rooms: args.room_ids } };
-    },
-    output: (_result, args, current) => {
-      const names = new Map(calendarRooms(current).map((room) => [String(room.id), room.name]));
-      return { order: args.room_ids.map((roomId) => ({ id: roomId, name: names.get(String(roomId)) })) };
-    },
   }),
 
   defineTool({

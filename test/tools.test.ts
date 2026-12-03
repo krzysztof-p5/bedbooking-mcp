@@ -1712,10 +1712,9 @@ describe('room writes', () => {
   });
 });
 
-describe('room create, sort and delete', () => {
+describe('room create and delete', () => {
   const RW = ['--mode', 'read-write'];
   const FULL = [...RW, '--allow-destructive'];
-  const LIST_URL = `${API}/api/v2/room/index/id_calendar/12/page_size/500/page/1`;
   const room = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
     ...ROOM,
     id,
@@ -1723,10 +1722,9 @@ describe('room create, sort and delete', () => {
     deleted: '0',
     ...extra,
   });
-  const ROOMS = [room('7', 'Apartament 7'), room('8', 'Pokój 8'), room('9', 'Studio 9')];
   const methods = (calls: { method: string }[]) => calls.map((entry) => entry.method);
 
-  test('create and sort are offered in read-write mode; delete also needs the destructive flag', async () => {
+  test('create is offered in read-write mode; delete also needs the destructive flag', async () => {
     const names = async (argv: string[]) =>
       (
         await (
@@ -1736,21 +1734,18 @@ describe('room create, sort and delete', () => {
         .filter((name) => /^bedbooking_rooms_(create|sort|delete)$/.test(name))
         .sort();
     expect(await names([])).toEqual([]);
-    expect(await names(RW)).toEqual(['bedbooking_rooms_create', 'bedbooking_rooms_sort']);
-    expect(await names(FULL)).toEqual([
-      'bedbooking_rooms_create',
-      'bedbooking_rooms_delete',
-      'bedbooking_rooms_sort',
-    ]);
+    expect(await names(RW)).toEqual(['bedbooking_rooms_create']);
+    // Sorting is not offered at all: the API answers room/sort with 401 (live check, 2026-12-03).
+    expect(await names(FULL)).toEqual(['bedbooking_rooms_create', 'bedbooking_rooms_delete']);
   });
 
-  test('sort and delete are not offered without the read each of them checks first', async () => {
+  test('delete is not offered without the reservation read it checks first', async () => {
     const names = async (deny: string) =>
       (
         await (await startServer({ argv: [...FULL, '--deny-tools', deny], signIn: false })).toolNames()
-      ).filter((name) => name === 'bedbooking_rooms_sort' || name === 'bedbooking_rooms_delete');
+      ).filter((name) => name === 'bedbooking_rooms_delete');
     expect(await names('bedbooking_rooms_list')).toEqual(['bedbooking_rooms_delete']);
-    expect(await names('bedbooking_reservations_list')).toEqual(['bedbooking_rooms_sort']);
+    expect(await names('bedbooking_reservations_list')).toEqual([]);
   });
 
   describe('create', () => {
@@ -1788,74 +1783,6 @@ describe('room create, sort and delete', () => {
       const { call, http } = await startServer({ argv: RW, signIn: false });
       const outcome = await call('bedbooking_rooms_create', { ...NEW_ROOM, ...change });
       expect(outcome.isError).toBe(true);
-      expect(http.calls).toHaveLength(0);
-    });
-  });
-
-  describe('sort', () => {
-    const sorted = (roomIds: number[], rooms: unknown[] = ROOMS) =>
-      startServer({ argv: RW, responders: [ok(rooms, { count: rooms.length }), ok([])] }).then(
-        async ({ call, apiCalls }) => ({
-          outcome: await call('bedbooking_rooms_sort', { id_calendar: 12, room_ids: roomIds }),
-          apiCalls: apiCalls(),
-        }),
-      );
-
-    test('reads the rooms, sends them in the given order and returns the order with names', async () => {
-      const { outcome, apiCalls } = await sorted([9, 7, 8]);
-      expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
-        ['GET', LIST_URL],
-        ['POST', `${API}/api/v2/room/sort`],
-      ]);
-      expect(new URLSearchParams(String(apiCalls[1]!.body)).getAll('rooms[]')).toEqual(['9', '7', '8']);
-      expect(outcome.json).toEqual({
-        order: [
-          { id: 9, name: 'Studio 9' },
-          { id: 7, name: 'Apartament 7' },
-          { id: 8, name: 'Pokój 8' },
-        ],
-      });
-    });
-
-    test('a list missing a room is refused after the read, naming the room', async () => {
-      const { outcome, apiCalls } = await sorted([9, 7]);
-      expect(outcome.isError).toBe(true);
-      expect(outcome.text).toMatch(/missing: 8/);
-      expect(methods(apiCalls)).toEqual(['GET']);
-    });
-
-    test('a room of another calendar is refused, naming it', async () => {
-      const { outcome, apiCalls } = await sorted([9, 7, 8, 44]);
-      expect(outcome.text).toMatch(/not rooms of calendar 12: 44/);
-      expect(methods(apiCalls)).toEqual(['GET']);
-    });
-
-    test('a deleted room need not be listed', async () => {
-      const { outcome, apiCalls } = await sorted(
-        [8, 7],
-        [ROOMS[0], ROOMS[1], room('9', 'Studio 9', { deleted: '1' })],
-      );
-      expect(outcome.isError).toBe(false);
-      expect(new URLSearchParams(String(apiCalls[1]!.body)).getAll('rooms[]')).toEqual(['8', '7']);
-    });
-
-    test('a calendar with more rooms than one page can hold is refused', async () => {
-      const { call, apiCalls } = await startServer({ argv: RW, responders: [ok(ROOMS, { count: 501 })] });
-      const outcome = await call('bedbooking_rooms_sort', { id_calendar: 12, room_ids: [7, 8, 9] });
-      expect(outcome.text).toMatch(/more than 500 rooms/);
-      expect(methods(apiCalls())).toEqual(['GET']);
-    });
-
-    test('an unreadable room list saves nothing', async () => {
-      const { outcome, apiCalls } = await sorted([7], []);
-      expect(outcome.text).toMatch(/could not read the rooms/);
-      expect(methods(apiCalls)).toEqual(['GET']);
-    });
-
-    test('a room listed twice is refused before anything is sent', async () => {
-      const { call, http } = await startServer({ argv: RW, signIn: false });
-      const outcome = await call('bedbooking_rooms_sort', { id_calendar: 12, room_ids: [7, 8, 7, 9] });
-      expect(outcome.text).toMatch(/more than once/);
       expect(http.calls).toHaveLength(0);
     });
   });
@@ -2340,11 +2267,6 @@ describe('requests built by each tool', () => {
         path: '/api/v2/room/index/',
         body: 'id_calendar=12&name=Pok%C3%B3j+10&capacity=2&type=1',
       },
-    ],
-    [
-      'bedbooking_rooms_sort',
-      { id_calendar: 12, room_ids: [7] },
-      { method: 'POST', path: '/api/v2/room/sort', body: 'rooms%5B%5D=7', current: ROOM },
     ],
     [
       'bedbooking_rooms_delete',

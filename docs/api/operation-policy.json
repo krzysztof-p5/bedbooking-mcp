@@ -85,7 +85,7 @@
     "POST /api/v2/room/free": { "group": "rooms", "access": "read", "tool": "bedbooking_rooms_find_free", "status": "implemented", "note": "Odczyt mimo metody POST" },
     "POST /api/v2/room/index/": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_create", "status": "implemented" },
     "POST /api/v2/room/update/": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_update", "status": "implemented" },
-    "POST /api/v2/room/sort": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_sort", "status": "implemented" },
+    "POST /api/v2/room/sort": { "group": "rooms", "access": "write", "tool": "bedbooking_rooms_sort", "status": "planned", "note": "Wycofane 2026-12-03: API odpowiada 401 Unauthorized (takze ze swiezym tokenem); czeka na zadanie z panelu" },
     "DELETE /api/v2/room/index/id_room/{id_room}": { "group": "rooms", "access": "destructive", "tool": "bedbooking_rooms_delete", "status": "implemented" },
 
     "GET /api/v2/misc/templates/": { "group": "templates", "access": "read", "tool": "bedbooking_templates_list", "status": "implemented" },

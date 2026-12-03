@@ -4,7 +4,7 @@ Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.
 [API BedBooking](https://api.bed-booking.com/docs/) — rezerwacje, kalendarze, pokoje, cenniki, faktury.
 
 > **Status: wersja 0.1.0 — tylko odczyt.** Działają wszystkie 34 narzędzia odczytu (rezerwacje, pokoje,
-> kalendarze, cenniki, obiekty, faktury, słowniki i inne) z 66 planowanych; narzędzia zapisu powstają w M4.
+> kalendarze, cenniki, obiekty, faktury, słowniki i inne) z 65 planowanych; narzędzia zapisu powstają w M4.
 > Instalacja: [docs/INSTALL.md](docs/INSTALL.md). Zmiany: [CHANGELOG.md](CHANGELOG.md). Zakres i postęp:
 > [docs/ROADMAP.md](docs/ROADMAP.md) oraz [docs/API-CATALOG.md](docs/API-CATALOG.md).
 

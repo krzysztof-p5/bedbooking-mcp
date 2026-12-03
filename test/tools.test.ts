@@ -1919,12 +1919,261 @@ describe('room create, sort and delete', () => {
   });
 });
 
+describe('object amenity writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const READ_URL = `${API}/api/v2/amentity/index/id_object/3`;
+  /** Object amenities as the API returns them: amenity ID → "0" for the whole object. */
+  const AMENITIES = { '1': ['0'], '6': ['0'], '12': ['0'] };
+  const setting = (current: unknown, change: Record<string, unknown>) =>
+    startServer({ argv: RW, responders: [ok(current), ok([])] }).then(async ({ call, apiCalls }) => ({
+      outcome: await call('bedbooking_amenities_set_for_object', { id_object: 3, ...change }),
+      apiCalls: apiCalls(),
+    }));
+  const sent = (calls: { body?: unknown }[]) => new URLSearchParams(String(calls.at(-1)!.body));
+
+  test('reads the object amenities, then sends the whole list with the changes', async () => {
+    const { outcome, apiCalls } = await setting(AMENITIES, { add: [30, 2], remove: [6] });
+    expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
+      ['GET', READ_URL],
+      ['POST', `${API}/api/v2/amentity/index`],
+    ]);
+    expect(sent(apiCalls).get('id_object')).toBe('3');
+    expect(sent(apiCalls).getAll('amentities[]')).toEqual(['1', '2', '12', '30']);
+    expect(outcome.json).toEqual({ amenities: [1, 2, 12, 30], added: [2, 30], removed: [6] });
+  });
+
+  test('an object without amenities (an empty array) can get its first ones', async () => {
+    const { apiCalls } = await setting([], { add: [5] });
+    expect(sent(apiCalls).getAll('amentities[]')).toEqual(['5']);
+  });
+
+  test('is offered only in read-write mode and only with the amenity read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames()).filter(
+        (name) => name === 'bedbooking_amenities_set_for_object',
+      );
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual(['bedbooking_amenities_set_for_object']);
+    expect(await names([...RW, '--deny-tools', 'bedbooking_amenities_get'])).toEqual([]);
+  });
+
+  test.each([
+    ['nothing is given', {}, /nothing to change/],
+    ['empty lists are given', { add: [], remove: [] }, /nothing to change/],
+    ['an amenity is both added and removed', { add: [4], remove: [4] }, /both added and removed: 4/],
+  ])('sends nothing at all when %s', async (_case, change, message) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_amenities_set_for_object', { id_object: 3, ...change });
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test.each([
+    [
+      'an amenity is limited to some rooms',
+      { ...AMENITIES, '20': ['7', '8'] },
+      { add: [2] },
+      /20 are limited to some rooms/,
+    ],
+    [
+      'an amenity serves the object and a room',
+      { ...AMENITIES, '20': ['0', '7'] },
+      { add: [2] },
+      /limited to some rooms/,
+    ],
+    ['a removed amenity is not set', AMENITIES, { remove: [99] }, /does not have amenities 99/],
+    ['the change is already in place', AMENITIES, { add: [1] }, /already has exactly these/],
+    ['every amenity would be removed', AMENITIES, { remove: [1, 6, 12] }, /removing every amenity/],
+    ['the amenities cannot be read', 'not a map', { add: [2] }, /could not read the current amenities/],
+  ])('saves nothing when %s', async (_case, current, change, message) => {
+    const { outcome, apiCalls } = await setting(current, change);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(apiCalls.map((entry) => entry.method)).toEqual(['GET']);
+  });
+});
+
+describe('object profile writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const READ_URL = `${API}/api/v2/object/index/id_calendar/12`;
+  /** The object as the API returns it: secrets, bank account and fields the tool never sends. */
+  const CURRENT = {
+    ...OBJECT,
+    street: 'ul. Górska 5',
+    post_code: '34-500',
+    email: 'kontakt@example.com',
+    phone: '600100200',
+    www: 'https://example.com',
+    account_number: '00 1111 2222 3333 4444 5555 6666',
+    daynightFrom: '14:00',
+    daynightTo: '11:00',
+    id_currency: '1',
+    description: 'Opis',
+    description_fr: 'Description',
+    custom_reservation_status_colors: ['#fff', '#000'],
+    send_mail_client_reservation: '1',
+    provision: 'a:0:{}',
+  };
+  /** The fields every save carries: the ones the specification requires, as they are now. */
+  const REQUIRED_NOW = {
+    id_calendar: '12',
+    name: 'Pensjonat Testowy',
+    post_code: '34-500',
+    city: 'Zakopane',
+    street: 'ul. Górska 5',
+    email: 'kontakt@example.com',
+    phone: '600100200',
+    account_number: '00 1111 2222 3333 4444 5555 6666',
+    daynightFrom: '14:00',
+    daynightTo: '11:00',
+    id_currency: '1',
+  };
+  const updating = (change: Record<string, unknown>, current: unknown = CURRENT, saved: unknown = current) =>
+    startServer({
+      argv: RW,
+      responders: [ok([current]), ok([saved], { messages: ['Your object was updated'] })],
+    }).then(async ({ call, apiCalls }) => ({
+      outcome: await call('bedbooking_objects_update', { id_calendar: 12, ...change }),
+      apiCalls: apiCalls(),
+    }));
+  const sentForm = (calls: { body?: unknown }[]) =>
+    Object.fromEntries(new URLSearchParams(String(calls.at(-1)!.body)));
+
+  test('reads the object, then PUTs the required fields as they are plus only the given changes', async () => {
+    const { apiCalls } = await updating({ phone2: '600300400', check_in_time: '15:00' });
+    expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
+      ['GET', READ_URL],
+      ['PUT', `${API}/api/v2/object/index/`],
+    ]);
+    expect(sentForm(apiCalls)).toEqual({ ...REQUIRED_NOW, phone2: '600300400', daynightFrom: '15:00' });
+  });
+
+  test('never sends PayU keys, other settings or lists it does not change', async () => {
+    const { apiCalls } = await updating({ website: '' });
+    const form = sentForm(apiCalls);
+    expect(Object.keys(form).filter((key) => key.startsWith('payu_'))).toEqual([]);
+    for (const key of [
+      'provision',
+      'custom_reservation_status_colors',
+      'description',
+      'description_fr',
+      'iban',
+    ]) {
+      expect(form).not.toHaveProperty(key);
+    }
+    expect(form.www).toBe('');
+  });
+
+  test('descriptions change only in the languages given, the main one as "description"', async () => {
+    const { apiCalls } = await updating({ descriptions: { default: 'Nowy opis', en: 'New text', de: '' } });
+    expect(sentForm(apiCalls)).toEqual({
+      ...REQUIRED_NOW,
+      description: 'Nowy opis',
+      description_en: 'New text',
+      description_de: '',
+    });
+  });
+
+  test('notification switches and coordinates are sent in the API format', async () => {
+    const { apiCalls } = await updating({
+      reservation_email: true,
+      reservation_sms: false,
+      guest_reservation_email: false,
+      latitude: 49.2992,
+      longitude: 19.9496,
+      country_id: 1,
+    });
+    expect(sentForm(apiCalls)).toEqual({
+      ...REQUIRED_NOW,
+      send_mail_reservation: '1',
+      send_sms_reservation: '0',
+      send_mail_client_reservation: '0',
+      lat: '49.2992',
+      lon: '19.9496',
+      country: '1',
+    });
+  });
+
+  test('the bank account and PayU keys cannot be changed, even when passed', async () => {
+    const { apiCalls } = await updating({ city: 'Kościelisko', account_number: '123', payu_secret: 'X' });
+    expect(sentForm(apiCalls)).toEqual({ ...REQUIRED_NOW, city: 'Kościelisko' });
+  });
+
+  test('a changed required field replaces its current value', async () => {
+    const { apiCalls } = await updating({ name: 'Willa pod Giewontem', email: 'nowy@example.com' });
+    expect(sentForm(apiCalls)).toEqual({
+      ...REQUIRED_NOW,
+      name: 'Willa pod Giewontem',
+      email: 'nowy@example.com',
+    });
+  });
+
+  test('returns the saved object without PayU keys', async () => {
+    const { outcome } = await updating({ city: 'Kościelisko' }, CURRENT, { ...CURRENT, city: 'Kościelisko' });
+    expect(outcome.json).toMatchObject({
+      messages: ['Your object was updated'],
+      result: { city: 'Kościelisko' },
+    });
+    expect(outcome.text).not.toMatch(/PAYU|POS-AUTH/);
+  });
+
+  test('is offered only in read-write mode and only with the object read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames()).filter(
+        (name) => name === 'bedbooking_objects_update' || name === 'bedbooking_objects_create',
+      );
+    expect(await names([])).toEqual([]);
+    // Creating an object is excluded: never offered.
+    expect(await names([...RW, '--allow-destructive'])).toEqual(['bedbooking_objects_update']);
+    expect(await names([...RW, '--deny-tools', 'bedbooking_objects_get'])).toEqual([]);
+  });
+
+  test.each([
+    ['nothing is given', {}],
+    ['only empty descriptions are given', { descriptions: {} }],
+  ])('sends nothing at all when %s', async (_case, change) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_objects_update', { id_calendar: 12, ...change });
+    expect(outcome.text).toMatch(/nothing to change/);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test.each([
+    ['a time that is not HH:MM', { check_in_time: '25:00' }],
+    ['an invalid e-mail', { email: 'not-an-email' }],
+    ['a blank name', { name: '  ' }],
+    ['an unknown description language', { descriptions: { xx: 'text' } }],
+  ])('rejects %s without sending anything', async (_case, change) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_objects_update', { id_calendar: 12, ...change });
+    expect(outcome.isError).toBe(true);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test.each([
+    ['the object cannot be read', [], /could not read the object of calendar 12/],
+    [
+      'the object belongs to another calendar',
+      [{ ...CURRENT, id_calendar: '99' }],
+      /another calendar than 12/,
+    ],
+    ['a required field is missing', [{ ...CURRENT, account_number: null }], /no "account_number"/],
+  ])('saves nothing when %s', async (_case, read, message) => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok(read)] });
+    const outcome = await call('bedbooking_objects_update', { id_calendar: 12, city: 'Kościelisko' });
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(apiCalls().map((entry) => entry.method)).toEqual(['GET']);
+  });
+});
+
 describe('requests built by each tool', () => {
   // `current`: settings that tools saving a whole form read first; the case checks the request after it.
   const cases: [
     string,
     Record<string, unknown>,
-    { method?: string; path: string; body?: string; current?: unknown; currentItems?: unknown[] },
+    { method?: string; path: string; body?: string; current?: unknown; currentItems?: unknown },
   ][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
     ['bedbooking_calendars_get', { id_calendar: 12 }, { path: '/api/v2/calendar/index/id_calendar/12' }],
@@ -2065,6 +2314,39 @@ describe('requests built by each tool', () => {
       'bedbooking_rooms_delete',
       { id_room: 7, id_calendar: 12 },
       { method: 'DELETE', path: '/api/v2/room/index/id_room/7', currentItems: [] },
+    ],
+    [
+      'bedbooking_amenities_set_for_object',
+      { id_object: 3, add: [2] },
+      {
+        method: 'POST',
+        path: '/api/v2/amentity/index',
+        body: 'id_object=3&amentities%5B%5D=1&amentities%5B%5D=2',
+        currentItems: { '1': ['0'] },
+      },
+    ],
+    [
+      'bedbooking_objects_update',
+      { id_calendar: 12, phone2: '600300400' },
+      {
+        method: 'PUT',
+        path: '/api/v2/object/index/',
+        body:
+          'id_calendar=12&name=Pensjonat+Testowy&post_code=34-500&city=Zakopane&street=G%C3%B3rska+5' +
+          '&email=kontakt%40example.com&phone=600100200&account_number=0011&daynightFrom=14%3A00' +
+          '&daynightTo=11%3A00&id_currency=1&phone2=600300400',
+        current: {
+          ...OBJECT,
+          post_code: '34-500',
+          street: 'Górska 5',
+          email: 'kontakt@example.com',
+          phone: '600100200',
+          account_number: '0011',
+          daynightFrom: '14:00',
+          daynightTo: '11:00',
+          id_currency: '1',
+        },
+      },
     ],
     ['bedbooking_objects_list', {}, { path: '/api/v2/object/index/' }],
     ['bedbooking_objects_get', { id_calendar: 12 }, { path: '/api/v2/object/index/id_calendar/12' }],

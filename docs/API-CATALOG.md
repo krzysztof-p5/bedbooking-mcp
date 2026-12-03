@@ -5,17 +5,17 @@
 
 ## Podsumowanie
 
-- Operacje w API: **75**, w zakresie MCP: **66**, wykluczone: **9**
-- Postep implementacji: **50 / 66**
-- Poziomy dostepu: odczyt 34, zapis 27, destrukcyjne 5
+- Operacje w API: **75**, w zakresie MCP: **65**, wykluczone: **10**
+- Postep implementacji: **52 / 65**
+- Poziomy dostepu: odczyt 34, zapis 26, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
 | `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 7/7 |
 | `calendars` | Kalendarze i oznaczone dni | 4 | 2 | 1 | 7/7 |
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 7/7 |
-| `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 2/5 |
-| `objects` | Obiekty noclegowe (profil obiektu) | 2 | 2 | 0 | 2/4 |
+| `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 3/5 |
+| `objects` | Obiekty noclegowe (profil obiektu) | 2 | 1 | 0 | 3/3 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 10/10 |
 | `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 2/3 |
 | `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 2/5 |
@@ -64,7 +64,7 @@
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
 | `bedbooking_amenities_get` | odczyt | `GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}` | ✅ gotowe | Get list of amentities for object/room |
-| `bedbooking_amenities_set_for_object` | zapis | `POST /api/v2/amentity/index` | ⬜ planowane | Post list of amentities for object/room |
+| `bedbooking_amenities_set_for_object` | zapis | `POST /api/v2/amentity/index` | ✅ gotowe | Post list of amentities for object/room |
 | `bedbooking_amenities_set_for_room` | zapis | `POST /api/v2/amentity/room` | ⬜ planowane | Post list of amentities for object/room |
 | `bedbooking_amenities_set_batch` | zapis | `POST /api/v2/amentity/batch` | ⬜ planowane | Post list of amentities for object/room |
 | `bedbooking_amenities_list_available` | odczyt | `GET /api/v2/amentity/list/` | ✅ gotowe | Get list of amentities |
@@ -74,8 +74,7 @@
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
 | `bedbooking_objects_list` | odczyt | `GET /api/v2/object/index/` | ✅ gotowe | Get all user objects |
-| `bedbooking_objects_update` | zapis | `PUT /api/v2/object/index/` | ⬜ planowane | Update user object |
-| `bedbooking_objects_create` | zapis | `POST /api/v2/object/index/` | ⬜ planowane | Add a new user object |
+| `bedbooking_objects_update` | zapis | `PUT /api/v2/object/index/` | ✅ gotowe | Update user object |
 | `bedbooking_objects_get` | odczyt | `GET /api/v2/object/index/id_calendar/{id_calendar}` | ✅ gotowe | Get one object |
 
 ## prices
@@ -150,6 +149,7 @@
 |---|---|
 | `POST /api/v2/calendar/index/` | Decyzja wlasciciela (2026-11-19): brak potrzeby drugiego kalendarza; pola security_code i identifier nieopisane, a kalendarza nie da sie usunac przez API |
 | `GET /api/v2/misc/info/icalendar_notification_status/{icalendar_notification_status}/booking_notification_status/{booking_notification_status}/icalendar_notification_id_row/{icalendar_notification_id_row}/booking_notification_id_row/{booking_notification_id_row}/` | Endpoint techniczny aplikacji Android, bez wartosci dla asystenta |
+| `POST /api/v2/object/index/` | Decyzja wlasciciela (2026-12-03): drugi obiekt obok jedynego wlasciciela nie jest potrzebny, a API nie ma operacji usuniecia obiektu |
 | `POST /api/v2/object/logo/id_calendar/{id_calendar}` | Upload pliku (multipart) - poza zakresem v1 |
 | `DELETE /api/v2/object/logo/id_calendar/{id_calendar}` | Bez uploadu logo usuwanie nie ma sensu - poza zakresem v1 |
 | `POST /api/v2/reservation/update/id_reservation/{id_reservation}` | Duplikat PUT /reservation/index, ale zastepuje caly rekord: pominiete pola opcjonalne sa czyszczone (sprawdzone 2026-11-16). Edycja tylko przez PUT |

@@ -15,7 +15,7 @@
   },
   "operations": {
     "GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_get", "status": "implemented" },
-    "POST /api/v2/amentity/index": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_for_object", "status": "planned" },
+    "POST /api/v2/amentity/index": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_for_object", "status": "implemented" },
     "POST /api/v2/amentity/room": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_for_room", "status": "planned" },
     "POST /api/v2/amentity/batch": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_batch", "status": "planned" },
     "GET /api/v2/amentity/list/": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_list_available", "status": "implemented" },
@@ -55,8 +55,8 @@
 
     "GET /api/v2/object/index/": { "group": "objects", "access": "read", "tool": "bedbooking_objects_list", "status": "implemented" },
     "GET /api/v2/object/index/id_calendar/{id_calendar}": { "group": "objects", "access": "read", "tool": "bedbooking_objects_get", "status": "implemented" },
-    "PUT /api/v2/object/index/": { "group": "objects", "access": "write", "tool": "bedbooking_objects_update", "status": "planned" },
-    "POST /api/v2/object/index/": { "group": "objects", "access": "write", "tool": "bedbooking_objects_create", "status": "planned" },
+    "PUT /api/v2/object/index/": { "group": "objects", "access": "write", "tool": "bedbooking_objects_update", "status": "implemented" },
+    "POST /api/v2/object/index/": { "access": "excluded", "reason": "Decyzja wlasciciela (2026-12-03): drugi obiekt obok jedynego wlasciciela nie jest potrzebny, a API nie ma operacji usuniecia obiektu" },
     "POST /api/v2/object/logo/id_calendar/{id_calendar}": { "access": "excluded", "reason": "Upload pliku (multipart) - poza zakresem v1" },
     "DELETE /api/v2/object/logo/id_calendar/{id_calendar}": { "access": "excluded", "reason": "Bez uploadu logo usuwanie nie ma sensu - poza zakresem v1" },
 

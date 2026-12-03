@@ -6,7 +6,7 @@
 ## Podsumowanie
 
 - Operacje w API: **75**, w zakresie MCP: **63**, wykluczone: **12**
-- Postep implementacji: **52 / 63**
+- Postep implementacji: **51 / 63**
 - Poziomy dostepu: odczyt 34, zapis 24, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
@@ -15,7 +15,7 @@
 | `calendars` | Kalendarze i oznaczone dni | 4 | 2 | 1 | 7/7 |
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 7/7 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 1 | 0 | 3/3 |
-| `objects` | Obiekty noclegowe (profil obiektu) | 2 | 1 | 0 | 3/3 |
+| `objects` | Obiekty noclegowe (profil obiektu) | 2 | 1 | 0 | 2/3 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 10/10 |
 | `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 2/3 |
 | `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 2/5 |
@@ -72,7 +72,7 @@
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
 | `bedbooking_objects_list` | odczyt | `GET /api/v2/object/index/` | ✅ gotowe | Get all user objects |
-| `bedbooking_objects_update` | zapis | `PUT /api/v2/object/index/` | ✅ gotowe | Update user object |
+| `bedbooking_objects_update` | zapis | `PUT /api/v2/object/index/` | ⬜ planowane | Wycofane 2026-12-03: zapis wg specyfikacji wyczyscil account_number i nie zapisal phone2; czeka na zadanie z panelu |
 | `bedbooking_objects_get` | odczyt | `GET /api/v2/object/index/id_calendar/{id_calendar}` | ✅ gotowe | Get one object |
 
 ## prices

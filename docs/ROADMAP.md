@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-12-03:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe); udogodnienia (obiekt i pokoje, format z panelu) i edycja obiektu — tylko testy kontraktowe. Narzędzia API: 52 / 63.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe); udogodnienia (obiekt i pokoje, format z panelu) — tylko testy kontraktowe; edycja obiektu wycofana po teście na żywo (czyściła numer konta). Narzędzia API: 51 / 63.
 
 ## M0 — Planowanie
 
@@ -126,16 +126,16 @@ Kolejność według wartości dla użytkownika:
         zmian; nie usuwa wszystkich naraz
   - [x] `amentity/room` i `amentity/batch` — **wykluczone** (2026-12-03): panel ich nie używa, pokoje obsługuje
         `bedbooking_amenities_set`, a formatu tych endpointów specyfikacja nie opisuje
-  - [x] `bedbooking_objects_update` (2026-12-03), tylko testy kontraktowe: nazwa, adres, współrzędne, kontakt,
-        godziny przyjazdu i wyjazdu, opisy (13 języków ze specyfikacji), informacje dodatkowe, przełączniki
-        e-maili i SMS-ów o rezerwacjach (zakres wybrany przez właściciela). Wysyła pola wymagane przez specyfikację
-        w obecnej postaci (w tym numer konta) i tylko podane zmiany; kluczy PayU, list ani pozostałych ustawień nie
-        wysyła nigdy. Warunki anulowania (`cancel_*`) pominięte — znaczenie pól nieznane
+  - [ ] `bedbooking_objects_update` — **wycofane po teście na żywo (2026-12-03)**: zapis zgodny ze specyfikacją
+        (pola wymagane w postaci z odczytu + zmiana) wymaga nieopisanego `id_object`, nie zapisał `phone2`
+        i **wyczyścił numer konta** (`account_number`; właściciel przywraca go w panelu). Wróci według żądania
+        podejrzanego w panelu przy zapisie danych obiektu (format, nazwy pól, czy numer konta jest wysyłany).
+        Pierwsza wersja: commit `bbce605`
   - [x] `bedbooking_objects_create` — **wykluczone** decyzją właściciela (2026-12-03): drugi obiekt niepotrzebny,
         API nie ma operacji usunięcia obiektu
-  - [ ] Weryfikacja na żywo udogodnień i obiektu (razem z `rooms`, za zgodą właściciela): czy `PUT object/index/`
-        zachowuje pola, których nie wysyłamy (opisy w 11 językach spoza specyfikacji, klucze PayU, listy statusów),
-        i czy API przyjmuje mapę udogodnień w formacie z panelu (wynik sprawdzić `bedbooking_amenities_get`)
+  - [ ] Weryfikacja na żywo udogodnień i `rooms_create` / `rooms_sort` / `rooms_delete` (zgoda właściciela z
+        2026-12-03 na konkretny plan; wstrzymana po incydencie z edycją obiektu, przed tymi krokami): czy API
+        przyjmuje mapę udogodnień w formacie z panelu (wynik sprawdzić `bedbooking_amenities_get`)
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie
       API, opis żądania (metoda, URL, ciało) zamiast wysłania, adnotacja w opisie narzędzi zapisu
@@ -191,5 +191,6 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |
 | 2026-11-16 | Edycja rezerwacji przez `PUT reservation/index` (aktualizacja częściowa); `POST reservation/update` pozostaje wykluczone — zastępuje cały rekord i po cichu czyści pominięte pola |
 | 2026-11-19 | Tworzenie kalendarza (`POST calendar/index/`) poza zakresem: brak potrzeby, nieopisane pola, kalendarza nie da się usunąć przez API |
+| 2026-12-03 | Edycja obiektu wycofana: test na żywo pokazał, że `PUT object/index/` według specyfikacji czyści numer konta i pomija `phone2`. Zapisy o formacie wziętym tylko ze specyfikacji testujemy na żywo przed oddaniem; dla pól wrażliwych (konto, płatności) najpierw podglądamy żądanie panelu |
 | 2026-12-03 | Udogodnienia zapisujemy tak jak panel: jedną mapą obiektu i pokoi przez `amentity/index` (JSON). `amentity/room` i `amentity/batch` poza zakresem — panel ich nie używa, a ich format jest nieopisany |
 | 2026-12-03 | Tworzenie obiektu (`POST object/index/`) poza zakresem: konto ma jeden obiekt, drugi jest niepotrzebny, a API nie ma operacji usunięcia obiektu. Edycja obiektu nie zmienia numeru konta ani kluczy PayU |

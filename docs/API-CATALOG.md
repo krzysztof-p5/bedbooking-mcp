@@ -5,15 +5,15 @@
 
 ## Podsumowanie
 
-- Operacje w API: **75**, w zakresie MCP: **63**, wykluczone: **12**
-- Postep implementacji: **51 / 63**
-- Poziomy dostepu: odczyt 34, zapis 24, destrukcyjne 5
+- Operacje w API: **75**, w zakresie MCP: **62**, wykluczone: **13**
+- Postep implementacji: **51 / 62**
+- Poziomy dostepu: odczyt 34, zapis 23, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
 | `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 7/7 |
 | `calendars` | Kalendarze i oznaczone dni | 4 | 2 | 1 | 7/7 |
-| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 6/7 |
+| `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 2 | 1 | 6/6 |
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 1 | 0 | 3/3 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 1 | 0 | 3/3 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 10/10 |
@@ -57,7 +57,6 @@
 | `bedbooking_rooms_create` | zapis | `POST /api/v2/room/index/` | ✅ gotowe | Add a new room |
 | `bedbooking_rooms_delete` | destrukcyjne | `DELETE /api/v2/room/index/id_room/{id_room}` | ✅ gotowe | Delete a room |
 | `bedbooking_rooms_find_free` | odczyt | `POST /api/v2/room/free` | ✅ gotowe | Odczyt mimo metody POST |
-| `bedbooking_rooms_sort` | zapis | `POST /api/v2/room/sort` | ⬜ planowane | Wycofane 2026-12-03: API odpowiada 401 Unauthorized (takze ze swiezym tokenem); czeka na zadanie z panelu |
 
 ## amenities
 
@@ -153,6 +152,7 @@
 | `POST /api/v2/object/logo/id_calendar/{id_calendar}` | Upload pliku (multipart) - poza zakresem v1 |
 | `DELETE /api/v2/object/logo/id_calendar/{id_calendar}` | Bez uploadu logo usuwanie nie ma sensu - poza zakresem v1 |
 | `POST /api/v2/reservation/update/id_reservation/{id_reservation}` | Duplikat PUT /reservation/index, ale zastepuje caly rekord: pominiete pola opcjonalne sa czyszczone (sprawdzone 2026-11-16). Edycja tylko przez PUT |
+| `POST /api/v2/room/sort` | Decyzja (2026-12-03): API odpowiada 401 Unauthorized takze ze swiezym tokenem; panel zmienia kolejnosc przez position w room/update (bedbooking_rooms_update) |
 | `PUT /api/v2/user/index/` | Zmiana e-maila/hasla konta - nigdy przez MCP |
 | `POST /api/v2/user/register/` | Rejestracja nowego konta - nigdy przez MCP |
 | `POST /api/v2/user/reset/` | Reset hasla - nigdy przez MCP |

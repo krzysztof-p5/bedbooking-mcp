@@ -19,7 +19,7 @@ Odbiorcy: Claude Desktop, Claude Code oraz dowolny inny klient zgodny z MCP.
 
 | Obszar | Opis |
 |---|---|
-| Narzędzia MCP | 63 operacje w 11 grupach: 34 odczytu, 24 zapisu, 5 destrukcyjnych |
+| Narzędzia MCP | 62 operacje w 11 grupach: 34 odczytu, 23 zapisu, 5 destrukcyjnych |
 | Poświadczenia | Bezpieczne przechowywanie loginu i hasła, CLI do logowania — [SECURITY.md](SECURITY.md) |
 | Tryby pracy | read-only (domyślny), read-write, osobna zgoda na operacje destrukcyjne, ograniczenie do grup — [ACCESS-MODES.md](ACCESS-MODES.md) |
 | Transport | stdio (uruchamianie lokalne przez klienta MCP) |

@@ -126,7 +126,7 @@ describe('repository policy under real configurations', () => {
   const levels = (ops: Operation[]) => new Set(ops.map((op) => op.access));
 
   test('no excluded or credential operation is loaded', () => {
-    expect(policy.operations).toHaveLength(62);
+    expect(policy.operations).toHaveLength(59);
     const paths = policy.operations.map((op) => `${op.method} ${op.path}`);
     for (const forbidden of ['/user/register', '/user/reset', '/user/password', '/authorize']) {
       expect(paths.filter((path) => path.includes(forbidden))).toEqual([]);
@@ -141,6 +141,10 @@ describe('repository policy under real configurations', () => {
     expect(paths).not.toContain('POST /api/v2/amentity/batch');
     // Answers 401 even with a fresh token; rooms are reordered through room/update instead.
     expect(paths).not.toContain('POST /api/v2/room/sort');
+    // Owner's decisions: an invoice cannot be undone, account settings and a reset of every template are not needed.
+    expect(paths).not.toContain('POST /api/v2/invoice/index/id_reservation/{id_reservation}');
+    expect(paths).not.toContain('PUT /api/v2/user/update');
+    expect(paths).not.toContain('POST /api/v2/template/reset');
   });
 
   test('an unconfigured server permits reads only', () => {
@@ -153,13 +157,13 @@ describe('repository policy under real configurations', () => {
   test('read-write adds writes but nothing destructive', () => {
     const ops = allowed(['--mode', 'read-write']);
     expect(levels(ops)).toEqual(new Set(['read', 'write']));
-    expect(ops).toHaveLength(57);
+    expect(ops).toHaveLength(55);
     expect(ops.map((op) => op.tool)).not.toContain('bedbooking_reservations_delete');
   });
 
   test('destructive operations need the explicit flag', () => {
     const ops = allowed(['--mode', 'read-write', '--allow-destructive']);
-    expect(ops).toHaveLength(62);
+    expect(ops).toHaveLength(59);
     expect(ops.map((op) => op.tool)).toContain('bedbooking_reservations_delete');
   });
 

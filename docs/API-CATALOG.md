@@ -5,9 +5,9 @@
 
 ## Podsumowanie
 
-- Operacje w API: **75**, w zakresie MCP: **62**, wykluczone: **13**
-- Postep implementacji: **51 / 62**
-- Poziomy dostepu: odczyt 34, zapis 23, destrukcyjne 5
+- Operacje w API: **75**, w zakresie MCP: **59**, wykluczone: **16**
+- Postep implementacji: **59 / 59**
+- Poziomy dostepu: odczyt 34, zapis 21, destrukcyjne 4
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
@@ -17,11 +17,11 @@
 | `amenities` | Udogodnienia obiektu i pokoi | 2 | 1 | 0 | 3/3 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 1 | 0 | 3/3 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 10/10 |
-| `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 2/3 |
-| `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 2/5 |
-| `templates` | Szablony e-mail/SMS | 3 | 1 | 1 | 3/5 |
-| `dictionaries` | Slowniki: waluty, kraje, typy obiektow/pokoi, uslugi, zrodla rezerwacji, formy platnosci | 7 | 4 | 0 | 7/11 |
-| `account` | Dane konta uzytkownika (bez zmiany e-maila i hasla) | 1 | 1 | 0 | 1/2 |
+| `invoices` | Faktury do rezerwacji | 2 | 0 | 0 | 2/2 |
+| `notifications` | Powiadomienia (booking.com, iCalendar) | 2 | 2 | 1 | 5/5 |
+| `templates` | Szablony e-mail/SMS | 3 | 1 | 0 | 4/4 |
+| `dictionaries` | Slowniki: waluty, kraje, typy obiektow/pokoi, uslugi, zrodla rezerwacji, formy platnosci | 7 | 4 | 0 | 11/11 |
+| `account` | Dane konta uzytkownika (bez zmiany e-maila i hasla) | 1 | 0 | 0 | 1/1 |
 
 ## reservations
 
@@ -94,7 +94,6 @@
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
 | `bedbooking_invoices_get` | odczyt | `GET /api/v2/invoice/index/id_reservation/{id_reservation}` | ✅ gotowe | Get a single invoice from reservation |
-| `bedbooking_invoices_create` | zapis | `POST /api/v2/invoice/index/id_reservation/{id_reservation}` | ⬜ planowane | Add a single invoice to reservation |
 | `bedbooking_invoices_list_rates` | odczyt | `GET /api/v2/invoice/rates` | ✅ gotowe | Get rates |
 
 ## notifications
@@ -103,9 +102,9 @@
 |---|---|---|---|---|
 | `bedbooking_notifications_count` | odczyt | `GET /api/v2/misc/numberofnotifications/` | ✅ gotowe | Get numbers of booking.com and icalendar notifications |
 | `bedbooking_notifications_list` | odczyt | `POST /api/v2/notification/index/lang/{lang}/page/{page}/modify_date/{modify_date}` | ✅ gotowe | Odczyt mimo metody POST |
-| `bedbooking_notifications_mark_read` | zapis | `POST /api/v2/notification/read/` | ⬜ planowane | Read notifications |
-| `bedbooking_notifications_delete` | destrukcyjne | `POST /api/v2/notification/delete/` | ⬜ planowane | Delete notifications |
-| `bedbooking_notifications_mark_seen` | zapis | `POST /api/v2/notification/seen/` | ⬜ planowane | Seen notifications |
+| `bedbooking_notifications_mark_read` | zapis | `POST /api/v2/notification/read/` | ✅ gotowe | Read notifications |
+| `bedbooking_notifications_delete` | destrukcyjne | `POST /api/v2/notification/delete/` | ✅ gotowe | Delete notifications |
+| `bedbooking_notifications_mark_seen` | zapis | `POST /api/v2/notification/seen/` | ✅ gotowe | Seen notifications |
 
 ## templates
 
@@ -113,9 +112,8 @@
 |---|---|---|---|---|
 | `bedbooking_templates_list` | odczyt | `GET /api/v2/misc/templates/` | ✅ gotowe | Get templates email/sms |
 | `bedbooking_templates_get` | odczyt | `GET /api/v2/template/index/id/{id}` | ✅ gotowe | get template |
-| `bedbooking_templates_update` | zapis | `POST /api/v2/template/index/` | ⬜ planowane | update template |
+| `bedbooking_templates_update` | zapis | `POST /api/v2/template/index/` | ✅ gotowe | update template |
 | `bedbooking_templates_get_default` | odczyt | `GET /api/v2/template/default/lang/{lang}` | ✅ gotowe | get template |
-| `bedbooking_templates_reset` | destrukcyjne | `POST /api/v2/template/reset` | ⬜ planowane | Przywraca wszystkie szablony do domyslnych |
 
 ## dictionaries
 
@@ -126,18 +124,17 @@
 | `bedbooking_dict_object_types` | odczyt | `GET /api/v2/misc/objecttype/lang/{lang}` | ✅ gotowe | get types of object |
 | `bedbooking_dict_room_types` | odczyt | `GET /api/v2/misc/roomtypes/lang/{lang}/` | ✅ gotowe | Get list of room types |
 | `bedbooking_provenances_list` | odczyt | `GET /api/v2/provenances/index/modify_date/{modify_date}` | ✅ gotowe | Get the provenances list |
-| `bedbooking_provenances_create` | zapis | `POST /api/v2/provenances/index` | ⬜ planowane | Add a new provenances |
-| `bedbooking_provenances_update` | zapis | `POST /api/v2/provenances/update/id/{id}` | ⬜ planowane | Update a single provenances |
+| `bedbooking_provenances_create` | zapis | `POST /api/v2/provenances/index` | ✅ gotowe | Add a new provenances |
+| `bedbooking_provenances_update` | zapis | `POST /api/v2/provenances/update/id/{id}` | ✅ gotowe | Update a single provenances |
 | `bedbooking_dict_services` | odczyt | `GET /api/v2/service/index/lang/{lang}` | ✅ gotowe | Get user additional services |
 | `bedbooking_payment_types_list` | odczyt | `GET /api/v2/typeofpaymentdictionary/index/modify_date/{modify_date}` | ✅ gotowe | Get the list type of payment dictionary |
-| `bedbooking_payment_types_create` | zapis | `POST /api/v2/typeofpaymentdictionary/index` | ⬜ planowane | Add a new type of payment dictionary |
-| `bedbooking_payment_types_update` | zapis | `POST /api/v2/typeofpaymentdictionary/update/id/{id}` | ⬜ planowane | Update a single type of payment |
+| `bedbooking_payment_types_create` | zapis | `POST /api/v2/typeofpaymentdictionary/index` | ✅ gotowe | Add a new type of payment dictionary |
+| `bedbooking_payment_types_update` | zapis | `POST /api/v2/typeofpaymentdictionary/update/id/{id}` | ✅ gotowe | Update a single type of payment |
 
 ## account
 
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
-| `bedbooking_account_update_preferences` | zapis | `PUT /api/v2/user/update` | ⬜ planowane | Update user data |
 | `bedbooking_account_get` | odczyt | `GET /api/v2/user/index` | ✅ gotowe | Get user data |
 
 ## Wykluczone
@@ -147,13 +144,16 @@
 | `POST /api/v2/amentity/room` | Decyzja (2026-12-03): panel zapisuje udogodnienia pokoi przez amentity/index (cala mapa, obsluguje bedbooking_amenities_set); format tego endpointu nieopisany, a jedyne konto jest produkcyjne |
 | `POST /api/v2/amentity/batch` | Decyzja (2026-12-03): panel go nie uzywa; amentity/index zapisuje wszystkie pokoje naraz, a format pola rooms jest nieopisany |
 | `POST /api/v2/calendar/index/` | Decyzja wlasciciela (2026-11-19): brak potrzeby drugiego kalendarza; pola security_code i identifier nieopisane, a kalendarza nie da sie usunac przez API |
+| `POST /api/v2/invoice/index/id_reservation/{id_reservation}` | Decyzja wlasciciela (2026-12-03): faktura to nieodwracalny dokument ksiegowy (numeracja, KSeF), API nie ma usuniecia ani korekty; faktury wystawiane w panelu |
 | `GET /api/v2/misc/info/icalendar_notification_status/{icalendar_notification_status}/booking_notification_status/{booking_notification_status}/icalendar_notification_id_row/{icalendar_notification_id_row}/booking_notification_id_row/{booking_notification_id_row}/` | Endpoint techniczny aplikacji Android, bez wartosci dla asystenta |
 | `POST /api/v2/object/index/` | Decyzja wlasciciela (2026-12-03): drugi obiekt obok jedynego wlasciciela nie jest potrzebny, a API nie ma operacji usuniecia obiektu |
 | `POST /api/v2/object/logo/id_calendar/{id_calendar}` | Upload pliku (multipart) - poza zakresem v1 |
 | `DELETE /api/v2/object/logo/id_calendar/{id_calendar}` | Bez uploadu logo usuwanie nie ma sensu - poza zakresem v1 |
 | `POST /api/v2/reservation/update/id_reservation/{id_reservation}` | Duplikat PUT /reservation/index, ale zastepuje caly rekord: pominiete pola opcjonalne sa czyszczone (sprawdzone 2026-11-16). Edycja tylko przez PUT |
 | `POST /api/v2/room/sort` | Decyzja (2026-12-03): API odpowiada 401 Unauthorized takze ze swiezym tokenem; panel zmienia kolejnosc przez position w room/update (bedbooking_rooms_update) |
+| `POST /api/v2/template/reset` | Decyzja wlasciciela (2026-12-03): jednym wywolaniem kasuje wszystkie wlasne szablony wiadomosci do gosci |
 | `PUT /api/v2/user/index/` | Zmiana e-maila/hasla konta - nigdy przez MCP |
+| `PUT /api/v2/user/update` | Decyzja wlasciciela (2026-12-03): jezyk i formaty panelu maja mala wartosc dla asystenta, a zapis zmienia tez agreement i user_group |
 | `POST /api/v2/user/register/` | Rejestracja nowego konta - nigdy przez MCP |
 | `POST /api/v2/user/reset/` | Reset hasla - nigdy przez MCP |
 | `POST /api/v2/user/password/` | Zmiana hasla - nigdy przez MCP |

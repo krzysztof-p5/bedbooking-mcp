@@ -3,11 +3,14 @@ import {
   compact,
   defineTool,
   dictionaryLang,
+  id,
   isoDateTime,
   page,
   pagination,
   toUnixSeconds,
 } from './types.js';
+
+const notificationId = id('Notification ID, from bedbooking_notifications_list');
 
 export const notificationTools = [
   defineTool({
@@ -44,5 +47,35 @@ export const notificationTools = [
       pagination: pagination(result.meta, args.page),
       notifications: compact(asArray(result.data)),
     }),
+  }),
+
+  ...(
+    [
+      ['POST /api/v2/notification/read/', 'Mark notification read', 'read'],
+      ['POST /api/v2/notification/seen/', 'Mark notification seen', 'seen'],
+    ] as const
+  ).map(([operation, title, state]) =>
+    defineTool({
+      operation,
+      title,
+      description:
+        `Marks one notification as ${state}, as opening it in the BedBooking panel does. ` +
+        'Notification IDs come from bedbooking_notifications_list.',
+      input: { id: notificationId },
+      request: (args) => ({ form: { id: args.id } }),
+      output: (_result, args) => ({ id: args.id, marked: state }),
+    }),
+  ),
+
+  defineTool({
+    operation: 'POST /api/v2/notification/delete/',
+    title: 'Delete notification',
+    description:
+      'Deletes one notification from the account; it cannot be restored. Deleting every notification at once ' +
+      'is not offered. Notification IDs come from bedbooking_notifications_list.',
+    input: { id: notificationId },
+    // delete_all is never sent: one call removes one notification.
+    request: (args) => ({ form: { id: args.id } }),
+    output: (_result, args) => ({ id: args.id, deleted: true }),
   }),
 ];

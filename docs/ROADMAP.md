@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-12-03:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe); udogodnienia (obiekt i pokoje, format z panelu) — tylko testy kontraktowe; edycja obiektu wycofana po teście na żywo (czyściła numer konta). Narzędzia API: 51 / 63.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe); udogodnienia (obiekt i pokoje, format z panelu) — tylko testy kontraktowe; edycja obiektu przepisana według żądania panelu po incydencie z numerem konta — tylko testy kontraktowe. Narzędzia API: 52 / 63.
 
 ## M0 — Planowanie
 
@@ -126,14 +126,16 @@ Kolejność według wartości dla użytkownika:
         zmian; nie usuwa wszystkich naraz
   - [x] `amentity/room` i `amentity/batch` — **wykluczone** (2026-12-03): panel ich nie używa, pokoje obsługuje
         `bedbooking_amenities_set`, a formatu tych endpointów specyfikacja nie opisuje
-  - [ ] `bedbooking_objects_update` — **wycofane po teście na żywo (2026-12-03)**: zapis zgodny ze specyfikacją
-        (pola wymagane w postaci z odczytu + zmiana) wymaga nieopisanego `id_object`, nie zapisał `phone2`
-        i **wyczyścił numer konta** (`account_number`; właściciel przywraca go w panelu). Wróci według żądania
-        podejrzanego w panelu przy zapisie danych obiektu (format, nazwy pól, czy numer konta jest wysyłany).
-        Pierwsza wersja: commit `bbce605`
+  - [x] `bedbooking_objects_update` (2026-12-03), tylko testy kontraktowe — **druga wersja, według żądania panelu**.
+        Pierwsza (według specyfikacji, commit `bbce605`) w teście na żywo wymagała nieopisanego `id_object`, nie
+        zapisała `phone2` i wyczyściła numer konta (właściciel przywrócił go w panelu). Panel wysyła JSON z `id` i całą
+        sekcją danych obiektu, a konto jako `ta_account_number` — API ustawia z niego `account_number`. Narzędzie
+        wysyła tę sekcję w całości, z danymi firmy i kontem z odczytu; zmienia tylko nazwę, adres, kraj, telefon,
+        e-mail, stronę i Facebooka. Opisy, godziny, `phone2` i przełączniki powiadomień — poza zakresem, dopóki
+        nie zobaczymy żądań panelu z tych ekranów
   - [x] `bedbooking_objects_create` — **wykluczone** decyzją właściciela (2026-12-03): drugi obiekt niepotrzebny,
         API nie ma operacji usunięcia obiektu
-  - [ ] Weryfikacja na żywo udogodnień i `rooms_create` / `rooms_sort` / `rooms_delete` (zgoda właściciela z
+  - [ ] Weryfikacja na żywo drugiej wersji `objects_update`, udogodnień i `rooms_create` / `rooms_sort` / `rooms_delete` (zgoda właściciela z
         2026-12-03 na konkretny plan; wstrzymana po incydencie z edycją obiektu, przed tymi krokami): czy API
         przyjmuje mapę udogodnień w formacie z panelu (wynik sprawdzić `bedbooking_amenities_get`)
 - [ ] `invoices`, `notifications`, `templates`, `dictionaries`, `account`

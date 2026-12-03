@@ -2054,6 +2054,156 @@ describe('amenity writes', () => {
   });
 });
 
+describe('object profile writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const READ_URL = `${API}/api/v2/object/index/id_calendar/12`;
+  /** The object as the API returns it: strings, plus secrets and settings the panel's section does not carry. */
+  const CURRENT = {
+    ...OBJECT,
+    id_currency: '1',
+    country: '1',
+    street: 'ul. Górska 5',
+    post_code: '34-500',
+    type: '8',
+    phone: '600100200',
+    phone2: '',
+    email: 'kontakt@example.com',
+    www: 'https://example.com',
+    facebook: 'https://facebook.com/example',
+    company_name: 'Firma Testowa',
+    company_country: '1',
+    company_street: 'ul. Firmowa 1',
+    company_post_code: '00-001',
+    company_city: 'Warszawa',
+    company_vat_number: '1234567890',
+    account_number: '00 1111 2222 3333 4444 5555 6666',
+    ta_account_number: '00 1111 2222 3333 4444 5555 6666',
+    swift: 'TESTPLPW',
+    daynightFrom: '14:00',
+    description: 'Opis',
+    custom_reservation_status_colors: ['#fff', '#000'],
+  };
+  /** What the panel sends for that object: the whole section, numbers as numbers. */
+  const SECTION = {
+    id: 3,
+    id_currency: 1,
+    name: 'Pensjonat Testowy',
+    country: 1,
+    street: 'ul. Górska 5',
+    post_code: '34-500',
+    city: 'Zakopane',
+    type: 8,
+    phone: '600100200',
+    email: 'kontakt@example.com',
+    www: 'https://example.com',
+    facebook: 'https://facebook.com/example',
+    company_name: 'Firma Testowa',
+    company_country: 1,
+    company_street: 'ul. Firmowa 1',
+    company_post_code: '00-001',
+    company_city: 'Warszawa',
+    company_vat_number: '1234567890',
+    ta_account_number: '00 1111 2222 3333 4444 5555 6666',
+    swift: 'TESTPLPW',
+  };
+  const updating = (change: Record<string, unknown>, current: unknown = CURRENT, saved: unknown = current) =>
+    startServer({
+      argv: RW,
+      responders: [ok([current]), ok([saved], { messages: ['Your object was updated'] })],
+    }).then(async ({ call, apiCalls }) => ({
+      outcome: await call('bedbooking_objects_update', { id_calendar: 12, ...change }),
+      apiCalls: apiCalls(),
+    }));
+  const sent = (calls: { body?: unknown }[]) =>
+    JSON.parse(String(calls.at(-1)!.body)) as Record<string, unknown>;
+
+  test('reads the object, then PUTs the whole panel section as JSON with only the given changes', async () => {
+    const { apiCalls } = await updating({ phone: '+48 600 300 400', country_id: 2, website: '' });
+    expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
+      ['GET', READ_URL],
+      ['PUT', `${API}/api/v2/object/index/`],
+    ]);
+    expect(apiCalls[1]!.headers['Content-Type']).toBe('application/json');
+    expect(sent(apiCalls)).toEqual({ ...SECTION, phone: '+48 600 300 400', country: 2, www: '' });
+  });
+
+  test('always sends the bank account as ta_account_number, as read, and never account_number', async () => {
+    // Without ta_account_number the API cleared account_number in the live test; account_number itself is ignored.
+    const { apiCalls } = await updating({ facebook: 'https://facebook.com/other' });
+    const body = sent(apiCalls);
+    expect(body.ta_account_number).toBe(CURRENT.ta_account_number);
+    for (const key of ['account_number', 'phone2', 'daynightFrom', 'description', 'id_calendar'])
+      expect(body).not.toHaveProperty(key);
+    expect(Object.keys(body).filter((key) => key.startsWith('payu_'))).toEqual([]);
+    expect(JSON.stringify(body)).not.toContain('#fff');
+  });
+
+  test('company details and the bank account cannot be changed, even if passed', async () => {
+    const { apiCalls } = await updating({
+      city: 'Kościelisko',
+      ta_account_number: '99 9999',
+      company_name: 'Inna',
+      swift: 'OTHER',
+    });
+    expect(sent(apiCalls)).toEqual({ ...SECTION, city: 'Kościelisko' });
+  });
+
+  test('an optional field the object lacks goes as an empty text, as in the panel', async () => {
+    const { apiCalls } = await updating(
+      { city: 'Kościelisko' },
+      { ...CURRENT, facebook: null, swift: undefined },
+    );
+    expect(sent(apiCalls)).toMatchObject({ facebook: '', swift: '' });
+  });
+
+  test('returns the saved object without PayU keys', async () => {
+    const { outcome } = await updating({ city: 'Kościelisko' }, CURRENT, { ...CURRENT, city: 'Kościelisko' });
+    expect(outcome.json).toMatchObject({ result: { city: 'Kościelisko' } });
+    expect(outcome.text).not.toContain('PAYU-OAUTH-SECRET');
+  });
+
+  test('is offered only in read-write mode and only with the object read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames()).filter(
+        (name) => name === 'bedbooking_objects_update' || name === 'bedbooking_objects_create',
+      );
+    expect(await names([])).toEqual([]);
+    expect(await names([...RW, '--allow-destructive'])).toEqual(['bedbooking_objects_update']);
+    expect(await names([...RW, '--deny-tools', 'bedbooking_objects_get'])).toEqual([]);
+  });
+
+  test.each([
+    ['nothing is given', {}],
+    ['a blank name', { name: '  ' }],
+    ['an invalid e-mail', { email: 'not-an-email' }],
+    ['a country given as a name', { country_id: 'Polska' }],
+  ])('rejects %s without sending anything', async (_case, change) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_objects_update', { id_calendar: 12, ...change });
+    expect(outcome.isError).toBe(true);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test.each([
+    ['the object cannot be read', [], /could not read the object of calendar 12/],
+    [
+      'the object belongs to another calendar',
+      [{ ...CURRENT, id_calendar: '99' }],
+      /another calendar than 12/,
+    ],
+    ['the bank account is missing', [{ ...CURRENT, ta_account_number: undefined }], /no "ta_account_number"/],
+    ['the object has no ID', [{ ...CURRENT, id: null }], /no "id"/],
+    ['the country is not a number', [{ ...CURRENT, country: 'PL' }], /unexpected "country"/],
+    ['the change is already in place', [CURRENT], /already has these values/],
+  ])('saves nothing when %s', async (_case, read, message) => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok(read)] });
+    const outcome = await call('bedbooking_objects_update', { id_calendar: 12, city: 'Zakopane' });
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(apiCalls().map((entry) => entry.method)).toEqual(['GET']);
+  });
+});
+
 describe('requests built by each tool', () => {
   // `current`: settings that tools saving a whole form read first; the case checks the request after it.
   const cases: [
@@ -2212,6 +2362,47 @@ describe('requests built by each tool', () => {
       },
     ],
     ['bedbooking_objects_list', {}, { path: '/api/v2/object/index/' }],
+    [
+      'bedbooking_objects_update',
+      { id_calendar: 12, city: 'Kraków' },
+      {
+        method: 'PUT',
+        path: '/api/v2/object/index/',
+        body: JSON.stringify({
+          id: 3,
+          id_currency: 1,
+          name: 'Pensjonat Testowy',
+          country: 1,
+          street: 'Górska 5',
+          post_code: '34-500',
+          city: 'Kraków',
+          type: 8,
+          phone: '600100200',
+          email: 'kontakt@example.com',
+          www: '',
+          facebook: '',
+          company_name: '',
+          company_country: '',
+          company_street: '',
+          company_post_code: '',
+          company_city: '',
+          company_vat_number: '',
+          ta_account_number: '0011',
+          swift: '',
+        }),
+        current: {
+          ...OBJECT,
+          id_currency: '1',
+          country: '1',
+          street: 'Górska 5',
+          post_code: '34-500',
+          type: '8',
+          phone: '600100200',
+          email: 'kontakt@example.com',
+          ta_account_number: '0011',
+        },
+      },
+    ],
     ['bedbooking_objects_get', { id_calendar: 12 }, { path: '/api/v2/object/index/id_calendar/12' }],
     [
       'bedbooking_prices_list_rooms',

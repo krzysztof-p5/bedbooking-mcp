@@ -3,47 +3,86 @@ import type { ApiResult } from '../api/client.js';
 import { objectId } from './prices.js';
 import { asArray, asRecord, defineTool, id, InputError } from './types.js';
 
-const amenityIds = (what: string) =>
-  z
-    .array(id('Amenity ID'))
-    .max(200)
-    .optional()
-    .describe(`${what} (IDs from bedbooking_amenities_list_available)`);
-
 /**
- * The amenities of the whole object, read before the save. The API takes the object's list as a whole,
- * so the tool sends the current list with the changes applied. Amenities limited to some rooms are
- * stored in the same map; what an object save does to them is not known yet (the room format is still
- * to be confirmed from the panel), so while any exist the tool saves nothing rather than risk them.
+ * Amenities of an object as the save needs them: amenity ID → the values the read returned, where "0"
+ * means the whole object and any other value is a room the amenity is limited to. The panel saves the
+ * whole map at once (object and room assignments together), so the tool reads it, changes the given
+ * entries and sends the rest back untouched.
  */
-function wholeObjectAmenities(current: ApiResult | undefined): Set<string> {
-  if (current === undefined)
-    throw new InputError('could not read the current amenities, so nothing was saved');
-  // An object without amenities is returned as an empty array instead of a map.
+type AmenityMap = Map<string, string[]>;
+
+function currentAmenities(current: ApiResult | undefined): AmenityMap {
+  const unreadable = 'could not read the current amenities, so nothing was saved';
+  const unexpected = 'the current amenities are not in the expected shape, so nothing was saved';
+  if (current === undefined) throw new InputError(unreadable);
   const data = current.data;
+  // An object without amenities is returned as an empty array instead of a map.
   if (Array.isArray(data)) {
-    if (data.length > 0)
-      throw new InputError('the current amenities are not in the expected shape, so nothing was saved');
-    return new Set();
+    if (data.length > 0) throw new InputError(unexpected);
+    return new Map();
   }
-  if (data === null || typeof data !== 'object') {
-    throw new InputError('could not read the current amenities, so nothing was saved');
+  if (data === null || typeof data !== 'object') throw new InputError(unreadable);
+  const amenities: AmenityMap = new Map();
+  for (const [amenity, raw] of Object.entries(data)) {
+    const values = asArray(raw).map(String);
+    if (!/^\d+$/.test(amenity) || values.length === 0 || values.some((value) => !/^\d+$/.test(value))) {
+      throw new InputError(unexpected);
+    }
+    amenities.set(amenity, values);
   }
-  const assignments = presentAmenityAssignments(data) as {
-    id_amenity: string;
-    whole_object: boolean;
-    rooms: string[];
-  }[];
-  const limited = assignments.filter((entry) => entry.rooms.length > 0).map((entry) => entry.id_amenity);
-  if (limited.length > 0) {
-    throw new InputError(
-      `amenities ${limited.join(', ')} are limited to some rooms; how an object save treats them is not verified yet, ` +
-        'so nothing was saved',
-    );
-  }
-  return new Set(assignments.filter((entry) => entry.whole_object).map((entry) => entry.id_amenity));
+  return amenities;
 }
 
+type AmenityChange = { id_amenity: number; rooms?: number[] };
+type AmenityChanges = { set?: AmenityChange[]; remove?: number[] };
+
+/** The map after the changes, and the amenities whose assignment actually changes. */
+function applyChanges(before: AmenityMap, changes: AmenityChanges): { after: AmenityMap; changed: string[] } {
+  const remove = (changes.remove ?? []).map(String);
+  const notSet = remove.filter((amenity) => !before.has(amenity));
+  if (notSet.length > 0) {
+    throw new InputError(`the object does not have amenities ${notSet.join(', ')}, so nothing was saved`);
+  }
+  const after: AmenityMap = new Map(before);
+  for (const amenity of remove) after.delete(amenity);
+  for (const change of changes.set ?? []) {
+    const values = change.rooms === undefined ? ['0'] : [...new Set(change.rooms.map(String))];
+    after.set(String(change.id_amenity), values);
+  }
+  const amenities = new Set([...before.keys(), ...after.keys()]);
+  const changed = [...amenities].filter((amenity) => !sameValues(before.get(amenity), after.get(amenity)));
+  if (changed.length === 0) {
+    throw new InputError('nothing to change: the amenities are already set this way');
+  }
+  if (after.size === 0) {
+    // The API requires the list; what an empty one does is not known.
+    throw new InputError('removing every amenity is not supported, so nothing was saved');
+  }
+  return { after, changed: changed.sort((a, b) => Number(a) - Number(b)) };
+}
+
+const sameValues = (a: string[] | undefined, b: string[] | undefined) =>
+  a !== undefined && b !== undefined && a.length === b.length && a.every((value) => b.includes(value));
+
+/**
+ * The map in the shape the panel sends (captured from it): each amenity's values as an object keyed by
+ * position, the whole object as the number 0 and rooms as their ID strings —
+ * { "1": { "0": 0 }, "14": { "0": "920072", "1": "920074" } }.
+ */
+function wireAmenities(amenities: AmenityMap): Record<string, Record<string, string | number>> {
+  return Object.fromEntries(
+    [...amenities].map(([amenity, values]) => [
+      amenity,
+      Object.fromEntries(values.map((value, index) => [String(index), value === '0' ? 0 : value])),
+    ]),
+  );
+}
+
+/** One amenity's assignment for the tool output; null when the amenity is not set. */
+const assignment = (values: string[] | undefined) =>
+  values === undefined
+    ? null
+    : { whole_object: values.includes('0'), rooms: values.filter((value) => value !== '0') };
 /**
  * The amenity dictionary comes grouped by category name:
  * { "general": [{ id, name, category, deleted, ... }], "kitchen": [...] }.
@@ -110,61 +149,66 @@ export const amenityTools = [
 
   defineTool({
     operation: 'POST /api/v2/amentity/index',
-    title: 'Set amenities of an object',
+    title: 'Set amenities of an object and its rooms',
     description:
-      'Adds and/or removes amenities of the whole object (property). The current amenities are read first and ' +
-      'sent back with the changes, since the API saves the list as a whole. Refused while the object has amenities ' +
-      'limited to some rooms (that case is not verified yet). Returns the list that was sent, with what was added ' +
-      'and removed; check it with bedbooking_amenities_get.',
+      'Sets which amenities the object (property) has and where: each amenity in `set` applies either to the ' +
+      'whole object (no rooms given) or only to the listed rooms, replacing what it applied to before; amenities ' +
+      'in `remove` are taken off entirely. Amenities not mentioned stay as they are: the current amenities are ' +
+      'read first and sent back with the changes, since the API saves them all at once. Amenity IDs come from ' +
+      'bedbooking_amenities_list_available, room IDs from bedbooking_rooms_list. Returns every amenity as sent ' +
+      'and, for each changed one, what it applied to before and after; check it with bedbooking_amenities_get.',
     input: {
       id_object: objectId,
-      add: amenityIds('Amenities to add'),
-      remove: amenityIds('Amenities to remove'),
+      set: z
+        .array(
+          z
+            .object({
+              id_amenity: id('Amenity ID'),
+              rooms: z
+                .array(id('Room ID'))
+                .min(1)
+                .max(500)
+                .optional()
+                .describe('Rooms the amenity is limited to; the whole object when omitted'),
+            })
+            .strict(),
+        )
+        .max(200)
+        .optional()
+        .describe('Amenities to add or change, each for the whole object or for the given rooms'),
+      remove: z.array(id('Amenity ID')).max(200).optional().describe('Amenities to take off entirely'),
     },
     current: {
       operation: 'GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}',
       // Checked before the read: a call that changes nothing sends no request at all.
       request: (args) => {
-        const add = args.add ?? [];
+        const set = (args.set ?? []).map((change) => change.id_amenity);
         const remove = args.remove ?? [];
-        if (add.length === 0 && remove.length === 0) {
-          throw new InputError('nothing to change: give amenities to add or to remove');
+        if (set.length === 0 && remove.length === 0) {
+          throw new InputError('nothing to change: give amenities to set or to remove');
         }
-        const both = add.filter((amenity) => remove.includes(amenity));
-        if (both.length > 0) throw new InputError(`amenities both added and removed: ${both.join(', ')}`);
+        const twice = set.filter((amenity, index) => set.indexOf(amenity) !== index);
+        if (twice.length > 0) throw new InputError(`amenities set more than once: ${twice.join(', ')}`);
+        const both = set.filter((amenity) => remove.includes(amenity));
+        if (both.length > 0) throw new InputError(`amenities both set and removed: ${both.join(', ')}`);
         return { pathParams: { id_object: args.id_object }, requiredPathParams: ['id_object'] };
       },
     },
     request: (args, current) => {
-      const amenities = wholeObjectAmenities(current);
-      const notSet = (args.remove ?? []).map(String).filter((amenity) => !amenities.has(amenity));
-      if (notSet.length > 0) {
-        throw new InputError(`the object does not have amenities ${notSet.join(', ')}, so nothing was saved`);
-      }
-      const saved = new Set(amenities);
-      for (const amenity of args.add ?? []) saved.add(String(amenity));
-      for (const amenity of args.remove ?? []) saved.delete(String(amenity));
-      if (saved.size === amenities.size && [...saved].every((amenity) => amenities.has(amenity))) {
-        throw new InputError('nothing to change: the object already has exactly these amenities');
-      }
-      if (saved.size === 0) {
-        // The API requires the list; what an empty one does is not known.
-        throw new InputError('removing every amenity is not supported, so nothing was saved');
-      }
-      return { form: { id_object: args.id_object, amentities: sortedIds(saved) } };
+      const { after } = applyChanges(currentAmenities(current), args);
+      return { json: { id_object: args.id_object, amentities: wireAmenities(after) } };
     },
     output: (_result, args, current) => {
-      const before = wholeObjectAmenities(current);
-      const after = new Set(before);
-      for (const amenity of args.add ?? []) after.add(String(amenity));
-      for (const amenity of args.remove ?? []) after.delete(String(amenity));
+      const before = currentAmenities(current);
+      const { after, changed } = applyChanges(before, args);
       return {
-        amenities: sortedIds(after),
-        added: sortedIds(new Set([...after].filter((amenity) => !before.has(amenity)))),
-        removed: sortedIds(new Set([...before].filter((amenity) => !after.has(amenity)))),
+        amenities: presentAmenityAssignments(Object.fromEntries(after)),
+        changed: changed.map((amenity) => ({
+          id_amenity: amenity,
+          before: assignment(before.get(amenity)),
+          after: assignment(after.get(amenity)),
+        })),
       };
     },
   }),
 ];
-
-const sortedIds = (ids: Set<string>) => [...ids].map(Number).sort((a, b) => a - b);

@@ -5,16 +5,16 @@
 
 ## Podsumowanie
 
-- Operacje w API: **75**, w zakresie MCP: **65**, wykluczone: **10**
-- Postep implementacji: **52 / 65**
-- Poziomy dostepu: odczyt 34, zapis 26, destrukcyjne 5
+- Operacje w API: **75**, w zakresie MCP: **63**, wykluczone: **12**
+- Postep implementacji: **52 / 63**
+- Poziomy dostepu: odczyt 34, zapis 24, destrukcyjne 5
 
 | Grupa | Opis | Odczyt | Zapis | Destrukcyjne | Gotowe |
 |---|---|---:|---:|---:|---:|
 | `reservations` | Rezerwacje: lista, szczegoly, wycena, PDF, tworzenie, edycja, usuwanie | 4 | 2 | 1 | 7/7 |
 | `calendars` | Kalendarze i oznaczone dni | 4 | 2 | 1 | 7/7 |
 | `rooms` | Pokoje: lista, szczegoly, wolne terminy, edycja, sortowanie | 3 | 3 | 1 | 7/7 |
-| `amenities` | Udogodnienia obiektu i pokoi | 2 | 3 | 0 | 3/5 |
+| `amenities` | Udogodnienia obiektu i pokoi | 2 | 1 | 0 | 3/3 |
 | `objects` | Obiekty noclegowe (profil obiektu) | 2 | 1 | 0 | 3/3 |
 | `prices` | Cenniki, restrykcje, podatki, wyzywienie (PricesMulti) | 4 | 6 | 0 | 10/10 |
 | `invoices` | Faktury do rezerwacji | 2 | 1 | 0 | 2/3 |
@@ -64,9 +64,7 @@
 | Narzedzie MCP | Dostep | Endpoint | Status | Uwagi |
 |---|---|---|---|---|
 | `bedbooking_amenities_get` | odczyt | `GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}` | ✅ gotowe | Get list of amentities for object/room |
-| `bedbooking_amenities_set_for_object` | zapis | `POST /api/v2/amentity/index` | ✅ gotowe | Post list of amentities for object/room |
-| `bedbooking_amenities_set_for_room` | zapis | `POST /api/v2/amentity/room` | ⬜ planowane | Post list of amentities for object/room |
-| `bedbooking_amenities_set_batch` | zapis | `POST /api/v2/amentity/batch` | ⬜ planowane | Post list of amentities for object/room |
+| `bedbooking_amenities_set` | zapis | `POST /api/v2/amentity/index` | ✅ gotowe | Zapisuje cala mape udogodnien obiektu i pokoi (JSON, format z panelu) |
 | `bedbooking_amenities_list_available` | odczyt | `GET /api/v2/amentity/list/` | ✅ gotowe | Get list of amentities |
 
 ## objects
@@ -147,6 +145,8 @@
 
 | Endpoint | Powod |
 |---|---|
+| `POST /api/v2/amentity/room` | Decyzja (2026-12-03): panel zapisuje udogodnienia pokoi przez amentity/index (cala mapa, obsluguje bedbooking_amenities_set); format tego endpointu nieopisany, a jedyne konto jest produkcyjne |
+| `POST /api/v2/amentity/batch` | Decyzja (2026-12-03): panel go nie uzywa; amentity/index zapisuje wszystkie pokoje naraz, a format pola rooms jest nieopisany |
 | `POST /api/v2/calendar/index/` | Decyzja wlasciciela (2026-11-19): brak potrzeby drugiego kalendarza; pola security_code i identifier nieopisane, a kalendarza nie da sie usunac przez API |
 | `GET /api/v2/misc/info/icalendar_notification_status/{icalendar_notification_status}/booking_notification_status/{booking_notification_status}/icalendar_notification_id_row/{icalendar_notification_id_row}/booking_notification_id_row/{booking_notification_id_row}/` | Endpoint techniczny aplikacji Android, bez wartosci dla asystenta |
 | `POST /api/v2/object/index/` | Decyzja wlasciciela (2026-12-03): drugi obiekt obok jedynego wlasciciela nie jest potrzebny, a API nie ma operacji usuniecia obiektu |

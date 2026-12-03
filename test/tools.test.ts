@@ -1919,73 +1919,133 @@ describe('room create, sort and delete', () => {
   });
 });
 
-describe('object amenity writes', () => {
+describe('amenity writes', () => {
   const RW = ['--mode', 'read-write'];
   const READ_URL = `${API}/api/v2/amentity/index/id_object/3`;
-  /** Object amenities as the API returns them: amenity ID → "0" for the whole object. */
-  const AMENITIES = { '1': ['0'], '6': ['0'], '12': ['0'] };
+  /** Amenities as the API returns them: amenity ID → "0" for the whole object, or the room IDs it is limited to. */
+  const AMENITIES = { '1': ['0'], '6': ['0'], '14': ['920072', '920074'] };
   const setting = (current: unknown, change: Record<string, unknown>) =>
     startServer({ argv: RW, responders: [ok(current), ok([])] }).then(async ({ call, apiCalls }) => ({
-      outcome: await call('bedbooking_amenities_set_for_object', { id_object: 3, ...change }),
+      outcome: await call('bedbooking_amenities_set', { id_object: 3, ...change }),
       apiCalls: apiCalls(),
     }));
-  const sent = (calls: { body?: unknown }[]) => new URLSearchParams(String(calls.at(-1)!.body));
+  const sent = (calls: { body?: unknown }[]) =>
+    JSON.parse(String(calls.at(-1)!.body)) as { id_object: number; amentities: unknown };
 
-  test('reads the object amenities, then sends the whole list with the changes', async () => {
-    const { outcome, apiCalls } = await setting(AMENITIES, { add: [30, 2], remove: [6] });
+  test('reads the amenities, then sends the whole map as JSON in the shape the panel uses', async () => {
+    const { outcome, apiCalls } = await setting(AMENITIES, {
+      set: [{ id_amenity: 30 }, { id_amenity: 81, rooms: [920071, 976499] }],
+      remove: [6],
+    });
     expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
       ['GET', READ_URL],
       ['POST', `${API}/api/v2/amentity/index`],
     ]);
-    expect(sent(apiCalls).get('id_object')).toBe('3');
-    expect(sent(apiCalls).getAll('amentities[]')).toEqual(['1', '2', '12', '30']);
-    expect(outcome.json).toEqual({ amenities: [1, 2, 12, 30], added: [2, 30], removed: [6] });
+    expect(apiCalls[1]!.headers['Content-Type']).toBe('application/json');
+    // Untouched entries go back as read; the whole object is the number 0, rooms are ID strings.
+    expect(sent(apiCalls)).toEqual({
+      id_object: 3,
+      amentities: {
+        '1': { '0': 0 },
+        '14': { '0': '920072', '1': '920074' },
+        '30': { '0': 0 },
+        '81': { '0': '920071', '1': '976499' },
+      },
+    });
+    expect(outcome.json).toEqual({
+      amenities: [
+        { id_amenity: '1', whole_object: true, rooms: [] },
+        { id_amenity: '14', whole_object: false, rooms: ['920072', '920074'] },
+        { id_amenity: '30', whole_object: true, rooms: [] },
+        { id_amenity: '81', whole_object: false, rooms: ['920071', '976499'] },
+      ],
+      changed: [
+        { id_amenity: '6', before: { whole_object: true, rooms: [] }, after: null },
+        { id_amenity: '30', before: null, after: { whole_object: true, rooms: [] } },
+        { id_amenity: '81', before: null, after: { whole_object: false, rooms: ['920071', '976499'] } },
+      ],
+    });
+  });
+
+  test('limiting a whole-object amenity to rooms replaces the whole object, as the panel does', async () => {
+    // The owner's capture: the desk (81) went from { "0": 0 } to two rooms, nothing else changed.
+    const { apiCalls } = await setting(
+      { '1': ['0'], '81': ['0'] },
+      { set: [{ id_amenity: 81, rooms: [920071, 976499] }] },
+    );
+    expect(sent(apiCalls).amentities).toEqual({
+      '1': { '0': 0 },
+      '81': { '0': '920071', '1': '976499' },
+    });
+  });
+
+  test('a room-limited amenity can be widened to the whole object or given other rooms', async () => {
+    const { apiCalls } = await setting(
+      { ...AMENITIES, '15': ['920072', '920071'] },
+      { set: [{ id_amenity: 14 }, { id_amenity: 15, rooms: [920071, 920071, 7] }] },
+    );
+    expect(sent(apiCalls).amentities).toMatchObject({
+      '14': { '0': 0 },
+      '15': { '0': '920071', '1': '7' },
+    });
   });
 
   test('an object without amenities (an empty array) can get its first ones', async () => {
-    const { apiCalls } = await setting([], { add: [5] });
-    expect(sent(apiCalls).getAll('amentities[]')).toEqual(['5']);
+    const { apiCalls } = await setting([], { set: [{ id_amenity: 5 }] });
+    expect(sent(apiCalls).amentities).toEqual({ '5': { '0': 0 } });
   });
 
   test('is offered only in read-write mode and only with the amenity read allowed', async () => {
     const names = async (argv: string[]) =>
       (await (await startServer({ argv, signIn: false })).toolNames()).filter(
-        (name) => name === 'bedbooking_amenities_set_for_object',
+        (name) => name === 'bedbooking_amenities_set',
       );
     expect(await names([])).toEqual([]);
-    expect(await names(RW)).toEqual(['bedbooking_amenities_set_for_object']);
+    expect(await names(RW)).toEqual(['bedbooking_amenities_set']);
     expect(await names([...RW, '--deny-tools', 'bedbooking_amenities_get'])).toEqual([]);
   });
 
   test.each([
     ['nothing is given', {}, /nothing to change/],
-    ['empty lists are given', { add: [], remove: [] }, /nothing to change/],
-    ['an amenity is both added and removed', { add: [4], remove: [4] }, /both added and removed: 4/],
+    ['empty lists are given', { set: [], remove: [] }, /nothing to change/],
+    [
+      'an amenity is set twice',
+      { set: [{ id_amenity: 4 }, { id_amenity: 4, rooms: [7] }] },
+      /set more than once: 4/,
+    ],
+    [
+      'an amenity is both set and removed',
+      { set: [{ id_amenity: 4 }], remove: [4] },
+      /both set and removed: 4/,
+    ],
+    ['a room list is empty', { set: [{ id_amenity: 4, rooms: [] }] }, /./],
   ])('sends nothing at all when %s', async (_case, change, message) => {
     const { call, http } = await startServer({ argv: RW, signIn: false });
-    const outcome = await call('bedbooking_amenities_set_for_object', { id_object: 3, ...change });
+    const outcome = await call('bedbooking_amenities_set', { id_object: 3, ...change });
     expect(outcome.isError).toBe(true);
     expect(outcome.text).toMatch(message);
     expect(http.calls).toHaveLength(0);
   });
 
   test.each([
-    [
-      'an amenity is limited to some rooms',
-      { ...AMENITIES, '20': ['7', '8'] },
-      { add: [2] },
-      /20 are limited to some rooms/,
-    ],
-    [
-      'an amenity serves the object and a room',
-      { ...AMENITIES, '20': ['0', '7'] },
-      { add: [2] },
-      /limited to some rooms/,
-    ],
     ['a removed amenity is not set', AMENITIES, { remove: [99] }, /does not have amenities 99/],
-    ['the change is already in place', AMENITIES, { add: [1] }, /already has exactly these/],
-    ['every amenity would be removed', AMENITIES, { remove: [1, 6, 12] }, /removing every amenity/],
-    ['the amenities cannot be read', 'not a map', { add: [2] }, /could not read the current amenities/],
+    [
+      'the whole-object amenity is already set',
+      AMENITIES,
+      { set: [{ id_amenity: 1 }] },
+      /already set this way/,
+    ],
+    [
+      'the rooms are the same in another order',
+      AMENITIES,
+      { set: [{ id_amenity: 14, rooms: [920074, 920072] }] },
+      /already set this way/,
+    ],
+    ['every amenity would be removed', AMENITIES, { remove: [1, 6, 14] }, /removing every amenity/],
+    ['the amenities cannot be read', 'not a map', { set: [{ id_amenity: 2 }] }, /could not read/],
+    ['the amenities come as a list', [{ id: 1 }], { set: [{ id_amenity: 2 }] }, /expected shape/],
+    ['an amenity has no list of values', { '1': '0' }, { set: [{ id_amenity: 2 }] }, /expected shape/],
+    ['a value is not an ID', { '1': ['all'] }, { set: [{ id_amenity: 2 }] }, /expected shape/],
   ])('saves nothing when %s', async (_case, current, change, message) => {
     const { outcome, apiCalls } = await setting(current, change);
     expect(outcome.isError).toBe(true);
@@ -2316,12 +2376,12 @@ describe('requests built by each tool', () => {
       { method: 'DELETE', path: '/api/v2/room/index/id_room/7', currentItems: [] },
     ],
     [
-      'bedbooking_amenities_set_for_object',
-      { id_object: 3, add: [2] },
+      'bedbooking_amenities_set',
+      { id_object: 3, set: [{ id_amenity: 2, rooms: [7] }] },
       {
         method: 'POST',
         path: '/api/v2/amentity/index',
-        body: 'id_object=3&amentities%5B%5D=1&amentities%5B%5D=2',
+        body: JSON.stringify({ id_object: 3, amentities: { '1': { '0': 0 }, '2': { '0': '7' } } }),
         currentItems: { '1': ['0'] },
       },
     ],

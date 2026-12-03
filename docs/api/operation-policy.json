@@ -15,9 +15,9 @@
   },
   "operations": {
     "GET /api/v2/amentity/index/id_object/{id_object}/id_room/{id_room}": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_get", "status": "implemented" },
-    "POST /api/v2/amentity/index": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_for_object", "status": "implemented" },
-    "POST /api/v2/amentity/room": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_for_room", "status": "planned" },
-    "POST /api/v2/amentity/batch": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set_batch", "status": "planned" },
+    "POST /api/v2/amentity/index": { "group": "amenities", "access": "write", "tool": "bedbooking_amenities_set", "status": "implemented", "note": "Zapisuje cala mape udogodnien obiektu i pokoi (JSON, format z panelu)" },
+    "POST /api/v2/amentity/room": { "access": "excluded", "reason": "Decyzja (2026-12-03): panel zapisuje udogodnienia pokoi przez amentity/index (cala mapa, obsluguje bedbooking_amenities_set); format tego endpointu nieopisany, a jedyne konto jest produkcyjne" },
+    "POST /api/v2/amentity/batch": { "access": "excluded", "reason": "Decyzja (2026-12-03): panel go nie uzywa; amentity/index zapisuje wszystkie pokoje naraz, a format pola rooms jest nieopisany" },
     "GET /api/v2/amentity/list/": { "group": "amenities", "access": "read", "tool": "bedbooking_amenities_list_available", "status": "implemented" },
 
     "GET /api/v2/calendar/index": { "group": "calendars", "access": "read", "tool": "bedbooking_calendars_list", "status": "implemented" },

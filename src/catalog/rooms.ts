@@ -74,8 +74,9 @@ const CHANGEABLE = {
 /**
  * Form fields of `room/update` that the tool never changes but sends back as they are, so that the
  * save cannot reset them even if the API replaces the whole record: housekeeping timestamps, colour and
- * `fixed_price`, whose meaning is not known. `position` is changeable: the panel reorders rooms by saving one
- * room with a new position, and the API shifts the others (seen on the live API, 2026-12-03).
+ * `fixed_price`, whose meaning is not known. `position` is changeable: it is the room's place number in the
+ * calendar order. The API does not shift the other rooms (live check, 2026-12-03: two rooms ended up with the
+ * same number), so reordering means saving each room whose number changes.
  * `size` and `additional_equipment` are not in the documented form, yet a save without them clears both
  * and the API does accept them (seen on the live API, 2026-11-25): they are changeable, and always sent.
  */
@@ -172,8 +173,9 @@ export const roomTools = [
     title: 'Update room',
     description:
       'Changes a room: name, description, capacity, kind, beds, floor area, extra equipment, visibility in the ' +
-      'booking widget search, housekeeping status, or its place in the calendar order (position: the room moves ' +
-      'there and BedBooking shifts the other rooms, as when reordering in the panel). Fields left out keep their current values (the room is read just before saving). ' +
+      'booking widget search, housekeeping status, or its place number in the calendar order (position). ' +
+      'Other rooms are not renumbered: to reorder, give each affected room its new number (read them with ' +
+      'bedbooking_rooms_list), so that no two rooms share one. Fields left out keep their current values (the room is read just before saving). ' +
       'Address, title and channel mappings cannot be changed here. Whether Booking.com or Airbnb listings follow ' +
       'the change has not been verified. Returns the room as saved.',
     input: {
@@ -202,7 +204,7 @@ export const roomTools = [
         .min(1)
         .max(500)
         .optional()
-        .describe('Place of the room in the calendar order, 1 = first; the other rooms shift'),
+        .describe('Place number of the room in the calendar order, 1 = first; other rooms keep theirs'),
     },
     current: {
       operation: 'GET /api/v2/room/index/id_room/{id_room}/id_calendar/{id_calendar}',

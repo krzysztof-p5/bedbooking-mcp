@@ -1628,8 +1628,8 @@ describe('room writes', () => {
     expect(savedForm(apiCalls())).toEqual({ ...UNCHANGED_FORM, size: '18.5', additional_equipment: '' });
   });
 
-  test('moves the room in the calendar order by saving it with a new position, as the panel does', async () => {
-    // The panel reorders rooms through room/update; the API shifts the other rooms (live, 2026-12-03).
+  test('sets the place number of the room in the calendar order through its position', async () => {
+    // The panel reorders rooms through room/update; the API saves only this room's number (live, 2026-12-03).
     const { call, apiCalls } = await withRoom();
     await call('bedbooking_rooms_update', { ...WHERE, position: 1 });
     expect(apiCalls().map((entry) => entry.url)).toEqual([ROOM_URL, UPDATE_URL]);
@@ -1745,7 +1745,7 @@ describe('room create and delete', () => {
         .sort();
     expect(await names([])).toEqual([]);
     expect(await names(RW)).toEqual(['bedbooking_rooms_create']);
-    // No separate sort tool: room/sort answers 401; bedbooking_rooms_update moves a room by its position.
+    // No separate sort tool: room/sort answers 401; bedbooking_rooms_update sets a room's position.
     expect(await names(FULL)).toEqual(['bedbooking_rooms_create', 'bedbooking_rooms_delete']);
   });
 

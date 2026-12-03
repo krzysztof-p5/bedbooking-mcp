@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5.
 
 **Stan na 2026-12-03:** M0–M3 ukończone — **wydano 0.1.0**: serwer tylko do odczytu, 34 narzędzia odczytu
-działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe); udogodnienia (obiekt i pokoje) i edycja obiektu w formacie panelu — sprawdzone na żywo 2026-12-03; tworzenie i usuwanie pokoju sprawdzone na żywo, kolejność pokoi przez `position` w `rooms_update` (jak w panelu; `room/sort` odpowiada 401 i jest wykluczone). Narzędzia API: 51 / 62.
+działające na prawdziwym koncie. Trwa M4: tryb „na sucho", zapis rezerwacji i dni oznaczonych gotowe, zapis cen gotowy (`prices_set`, `prices_set_batch` z planami Booking.com — sprawdzone na żywo; formularze ustawień — sprawdzone na żywo 2026-11-24); narzędzia `rooms` gotowe (edycja sprawdzona na żywo, utworzenie, sortowanie i usunięcie — tylko testy kontraktowe); udogodnienia (obiekt i pokoje) i edycja obiektu w formacie panelu — sprawdzone na żywo 2026-12-03; tworzenie i usuwanie pokoju sprawdzone na żywo, kolejność pokoi przez `position` w `rooms_update` — sprawdzone na żywo (`room/sort` odpowiada 401 i jest wykluczone). Punkt `rooms` / `amenities` / `objects` zamknięty. Narzędzia API: 51 / 62.
 
 ## M0 — Planowanie
 
@@ -102,7 +102,7 @@ Kolejność według wartości dla użytkownika:
   - [x] Wyłączenie typu restrykcji (2026-11-24, na żywo za zgodą właściciela, pokój w sprzedaży, termin testowy):
         **kasuje** zapisane wartości tego typu (macierz pokazuje 0 w cenniku i w planie zależnym), a ponowne włączenie
         ich nie przywraca; opis narzędzia ostrzega i każe najpierw sprawdzić macierz. Stan przywrócony
-- [ ] `rooms`, `amenities`, `objects`
+- [x] `rooms`, `amenities`, `objects` (zamknięte 2026-12-03; propagacja do kanałów odłożona — niżej)
   - [x] `bedbooking_rooms_update` (2026-11-25): nazwa, opis, pojemność, rodzaj, łóżka, powierzchnia, wyposażenie
         dodatkowe, widoczność w wyszukiwarce widżetu, status sprzątania. Narzędzie czyta pokój i odsyła wszystkie pola
         formularza (pozycję, znaczniki czasu sprzątania, kolor i `fixed_price` zawsze bez zmian)
@@ -110,17 +110,19 @@ Kolejność według wartości dla użytkownika:
         kanałów): adres, tytuł i reszta pól przetrwały zmianę nazwy, ale **`size` i `additional_equipment`, których
         nie ma w specyfikacji formularza, zapis bez nich czyści**; API je przyjmuje, więc narzędzie zawsze je odsyła
         (sprawdzone: przetrwały zmianę nazwy). Stan przywrócony
-  - [ ] Czy zmiana pokoju dociera do Booking.com / Airbnb — niesprawdzone (pokój techniczny nie ma kanałów)
+  - [ ] Czy zmiana pokoju dociera do Booking.com / Airbnb — **odłożone do sprawdzenia później** (decyzja
+        właściciela 2026-12-03): pokój techniczny nie ma kanałów, a test wymaga zmiany pokoju w sprzedaży
   - [x] `bedbooking_rooms_create`, `bedbooking_rooms_delete` (2026-11-25) — **sprawdzone na żywo 2026-12-03** za
         zgodą właściciela na pokoju testowym: nowy pokój trafia na koniec listy (`position` 10), z podaną liczbą
         osób, rodzajem i `show_in_search` 0; usunięcie jest miękkie — pokój znika z listy, a odczyt pojedynczy
         zwraca go z `deleted` 1; odpowiedź potwierdza `id_room`. Czy pokój zmienia abonament — nie sprawdzaliśmy
         (istniał kilka sekund). Usuwanie odmawia, gdy pokój ma rezerwację od dziś na 3 lata naprzód
   - [x] Kolejność pokoi (2026-12-03): `room/sort` — **wykluczone**, bo zgodnie ze specyfikacją (`rooms[]`) zawsze
-        odpowiada `401 Unauthorized`, także ze świeżym tokenem. Panel (żądanie podejrzane przez właściciela) zmienia
-        kolejność przez `position` w `room/update`: pokój trafia na wskazane miejsce, a API przesuwa pozostałe
-        (sprawdzone odczytem po zmianie w panelu). `bedbooking_rooms_update` przyjmuje więc `position` — tylko
-        testy kontraktowe; zapis tym narzędziem na żywo niesprawdzony
+        odpowiada `401 Unauthorized`, także ze świeżym tokenem. Panel zmienia kolejność przez `position` w
+        `room/update` (żądanie podejrzane przez właściciela); `bedbooking_rooms_update` przyjmuje więc `position`.
+        **Sprawdzone na żywo** za zgodą właściciela: numer się zapisuje, inne pola pokoju bez zmian, stan
+        przywrócony — ale API nie przenumerowuje pozostałych pokoi (dwa pokoje miały 9), więc zmiana kolejności
+        to zapis każdego pokoju, którego numer się zmienia (panel po zmianie odświeżył wszystkie pokoje)
   - [x] `bedbooking_amenities_set` (2026-12-03), tylko testy kontraktowe: ustawia udogodnienie na cały obiekt
         albo na wybrane pokoje i usuwa udogodnienia. Format wzięty z żądań panelu podejrzanych przez właściciela:
         `POST amentity/index` jako JSON z całą mapą obiektu i pokoi (`{"1":{"0":0},"14":{"0":"920072",…}}`),
@@ -147,7 +149,8 @@ Kolejność według wartości dla użytkownika:
 - [x] Tryb „na sucho" (`--dry-run`) — **przed** pierwszym narzędziem zapisu (2026-11-16): blokada w kliencie
       API, opis żądania (metoda, URL, ciało) zamiast wysłania, adnotacja w opisie narzędzi zapisu
 - [ ] Weryfikacja zapisów na koncie produkcyjnym według protokołu z TESTING.md (ręcznie, za zgodą właściciela)
-- [ ] Oznaczenie w dokumentacji narzędzi, których nie dało się bezpiecznie zweryfikować na żywo
+- [ ] Oznaczenie w dokumentacji narzędzi, których nie dało się bezpiecznie zweryfikować na żywo (m.in. czy zmiana
+      pokoju dociera do Booking.com / Airbnb — odłożone 2026-12-03; ceny Airbnb)
 - [ ] **Wydanie 0.2.0**
 
 ## M5 — Utwardzenie i dystrybucja
@@ -198,7 +201,7 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-15 | Zapasowy plik `.env` (`--config-file`, domyślnie `~/.config/bedbooking-mcp/.env`): tylko skrót hasła, `chmod 600`, tylko znane klucze |
 | 2026-11-16 | Edycja rezerwacji przez `PUT reservation/index` (aktualizacja częściowa); `POST reservation/update` pozostaje wykluczone — zastępuje cały rekord i po cichu czyści pominięte pola |
 | 2026-11-19 | Tworzenie kalendarza (`POST calendar/index/`) poza zakresem: brak potrzeby, nieopisane pola, kalendarza nie da się usunąć przez API |
-| 2026-12-03 | Kolejność pokoi zmieniamy jak panel — `position` w `room/update` (API przesuwa pozostałe pokoje); `room/sort` poza zakresem, bo odpowiada 401 |
+| 2026-12-03 | Kolejność pokoi zmieniamy jak panel — `position` w `room/update` (API nie przenumerowuje pozostałych pokoi); `room/sort` poza zakresem, bo odpowiada 401 |
 | 2026-12-03 | Edycja obiektu wycofana: test na żywo pokazał, że `PUT object/index/` według specyfikacji czyści numer konta i pomija `phone2`. Zapisy o formacie wziętym tylko ze specyfikacji testujemy na żywo przed oddaniem; dla pól wrażliwych (konto, płatności) najpierw podglądamy żądanie panelu |
 | 2026-12-03 | Udogodnienia zapisujemy tak jak panel: jedną mapą obiektu i pokoi przez `amentity/index` (JSON). `amentity/room` i `amentity/batch` poza zakresem — panel ich nie używa, a ich format jest nieopisany |
 | 2026-12-03 | Tworzenie obiektu (`POST object/index/`) poza zakresem: konto ma jeden obiekt, drugi jest niepotrzebny, a API nie ma operacji usunięcia obiektu. Edycja obiektu nie zmienia numeru konta ani kluczy PayU |

@@ -26,8 +26,8 @@ describe('MCP server', () => {
       argv: ['--mode', 'read-write', '--allow-destructive'],
       signIn: false,
     });
-    // Permitted by the mode but not implemented, so never registered.
-    const outcome = await call('bedbooking_rooms_delete', { id_room: 1, id_calendar: 1 });
+    // Even with every access level allowed, a name the server never registered reaches nothing.
+    const outcome = await call('bedbooking_rooms_teleport', { id_room: 1, id_calendar: 1 });
     expect(outcome.isError).toBe(true);
     expect(http.calls).toHaveLength(0);
   });

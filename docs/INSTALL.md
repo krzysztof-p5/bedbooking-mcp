@@ -1,7 +1,11 @@
 # Instalacja
 
-Wersja 0.1.0 uruchamiana jest z lokalnej kopii repozytorium (publikacja w npm i paczka `.mcpb` — decyzja w M5).
-Serwer działa w trybie **tylko do odczytu**: w tej wersji nie ma jeszcze żadnego narzędzia zapisu.
+Wersja 0.2.0 uruchamiana jest z lokalnej kopii repozytorium. Pierwsze wydanie w npm (`npx bedbooking-mcp`)
+pojawi się razem z upublicznieniem repozytorium po zakończeniu prac.
+Domyślnie serwer działa w trybie **tylko do odczytu**; zapis i usuwanie włącza się jawnie
+([Zapis i usuwanie](#zapis-i-usuwanie)).
+
+Dostęp zdalny (jeden serwer dla wszystkich urządzeń, z logowaniem OAuth): [REMOTE.md](REMOTE.md#wdrożenie-przykład).
 
 ## Wymagania
 
@@ -15,7 +19,7 @@ Serwer działa w trybie **tylko do odczytu**: w tej wersji nie ma jeszcze żadne
 ```sh
 git clone https://github.com/krzysztof-p5/bedbooking-mcp.git
 cd bedbooking-mcp
-git checkout v0.1.0
+git checkout v0.2.0
 npm ci
 npm run build
 ```
@@ -79,7 +83,7 @@ claude mcp list
 ## 4. Sprawdzenie
 
 Poproś asystenta: *„Pokaż status serwera BedBooking”*. Narzędzie `bedbooking_server_info` pokaże wersję
-(`0.1.0`), tryb (`read-only`), włączone grupy i to, czy serwer jest zalogowany. Potem np.:
+(`0.2.0`), tryb (domyślnie `read-only`), włączone grupy i to, czy serwer jest zalogowany. Potem np.:
 *„Jakie mam rezerwacje w przyszłym tygodniu?”*
 
 ## Uwagi dla systemów
@@ -136,6 +140,13 @@ node dist/cli.js auth status    # „source: env file"
 Plik w innym miejscu wskazujesz opcją `--config-file`, np. `"args": ["/opt/bedbooking-mcp/dist/cli.js",
 "--config-file", "/home/jan/bedbooking.env"]` (także `node dist/cli.js auth status --config-file …`).
 Szczegóły i uzasadnienie: [SECURITY.md](SECURITY.md#zapasowe-zmienne-środowiskowe-i-plik-env).
+
+## Zapis i usuwanie
+
+Domyślnie serwer tylko czyta. Narzędzia zapisu (rezerwacje, ceny, pokoje, udogodnienia, obiekt, słowniki…)
+włącza `--mode read-write`, a usuwanie i operacje nieodwracalne dodatkowo `--allow-destructive`, np.
+`"args": ["…\\dist\\cli.js", "--mode", "read-write"]`. Konto BedBooking jest zwykle produkcyjne: zacznij od
+`--dry-run`, który pokazuje żądanie zamiast je wysyłać. Szczegóły: [ACCESS-MODES.md](ACCESS-MODES.md).
 
 ## Ograniczanie zakresu
 

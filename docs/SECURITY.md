@@ -140,12 +140,21 @@ narzędzi (testy jednostkowe i live to sprawdzają):
 | Podmiana zależności (supply chain) | Minimum zależności, lockfile, `npm audit` i Dependabot w CI |
 | Złośliwe oprogramowanie na koncie użytkownika | Poza zakresem — proces z uprawnieniami użytkownika może odczytać jego magazyn poświadczeń |
 
+## Tryb zdalny
+
+`bedbooking-mcp serve` wystawia serwer przez HTTP dla klientów uwierzytelnionych przez OAuth 2.1. To osobny model
+zagrożeń (serwer osiągalny z internetu), opisany w [REMOTE.md](REMOTE.md#model-zagrożeń-uzupełnienie-securitymd).
+Zasady z tego dokumentu obowiązują bez zmian; dochodzą: weryfikacja tokenów (wystawca, `aud`, podpis asymetryczny),
+lista dozwolonych `sub`, zakresy zawężające tryb, sprawdzanie `Host`/`Origin` i dziennik audytu. Token klienta MCP
+nigdy nie jest przekazywany do BedBooking.
+
 ## Dane osobowe
 
 Rezerwacje zawierają dane gości (imię, telefon, e-mail, adres, dane firmy). Serwer:
 
 - nie zapisuje odpowiedzi API na dysku i niczego nie buforuje między uruchomieniami,
 - nie loguje treści żądań ani odpowiedzi,
-- przekazuje dane wyłącznie do klienta MCP, który go uruchomił.
+- przekazuje dane wyłącznie do klienta MCP, który go uruchomił (w trybie zdalnym: do uwierzytelnionego klienta
+  z dozwolonym `sub`).
 
 Użytkownik powinien pamiętać, że dane zwrócone przez narzędzia trafiają do dostawcy modelu AI.

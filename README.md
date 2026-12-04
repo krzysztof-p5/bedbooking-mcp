@@ -3,8 +3,9 @@
 Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.in. Claude Desktop i Claude Code)
 [API BedBooking](https://api.bed-booking.com/docs/) — rezerwacje, kalendarze, pokoje, cenniki, faktury.
 
-> **Status: wersja 0.1.0 — tylko odczyt.** Działają wszystkie 34 narzędzia odczytu (rezerwacje, pokoje,
-> kalendarze, cenniki, obiekty, faktury, słowniki i inne) z 66 planowanych; narzędzia zapisu powstają w M4.
+> **Status: wersja 0.2.0 — odczyt i zapis.** Działa wszystkich 59 narzędzi z zakresu: 34 odczytu (rezerwacje, pokoje,
+> kalendarze, cenniki, obiekty, faktury, słowniki i inne), 21 zapisu (`--mode read-write`) i 4 destrukcyjne
+> (`--allow-destructive`); domyślnie serwer tylko czyta.
 > Instalacja: [docs/INSTALL.md](docs/INSTALL.md). Zmiany: [CHANGELOG.md](CHANGELOG.md). Zakres i postęp:
 > [docs/ROADMAP.md](docs/ROADMAP.md) oraz [docs/API-CATALOG.md](docs/API-CATALOG.md).
 
@@ -22,6 +23,7 @@ Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.
 | Dokument | Zawartość |
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | Instalacja i konfiguracja w Claude Desktop i Claude Code |
+| [docs/REMOTE.md](docs/REMOTE.md) | Dostęp zdalny: serwer HTTP z logowaniem OAuth 2.1 dla wszystkich urządzeń |
 | [docs/SCOPE.md](docs/SCOPE.md) | Cel, zakres v1, co jest poza zakresem |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stos technologiczny, warstwy, specyfika API |
 | [docs/SECURITY.md](docs/SECURITY.md) | Przechowywanie loginu i hasła, model zagrożeń |

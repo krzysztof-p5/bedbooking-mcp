@@ -1,6 +1,6 @@
 {
   "name": "bedbooking-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "MCP server for the BedBooking API (https://api.bed-booking.com/docs/)",
   "license": "MIT",
@@ -40,6 +40,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@napi-rs/keyring": "^2.1.2",
+    "jose": "^6.2.19",
     "zod": "^4.6.7"
   },
   "devDependencies": {

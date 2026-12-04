@@ -156,6 +156,22 @@ describe('loadEnvFile', () => {
     }
   });
 
+  test('accepts the remote server settings', () => {
+    const file = load(
+      [
+        'BEDBOOKING_PUBLIC_URL=https://mcp.example.com/mcp',
+        'BEDBOOKING_OAUTH_ISSUER=https://auth.example.com',
+        'BEDBOOKING_OAUTH_ALLOWED_SUBJECTS=owner-1',
+        'BEDBOOKING_HTTP_PORT=9000',
+      ].join('\n'),
+    );
+    expect(file?.values).toMatchObject({
+      BEDBOOKING_OAUTH_ALLOWED_SUBJECTS: 'owner-1',
+      BEDBOOKING_HTTP_PORT: '9000',
+    });
+    expect(() => load('BEDBOOKING_OAUTH_ISUER=https://auth.example.com')).toThrow(/unknown key/);
+  });
+
   test('refuses unknown keys, so a typo does not leave a setting at its default', () => {
     expect(() => load('BEDBOOKING_GRUOPS=rooms')).toThrow(/unknown key "BEDBOOKING_GRUOPS"/);
     expect(() => load('NODE_OPTIONS=--require /tmp/x.js')).toThrow(/unknown key "NODE_OPTIONS"/);

@@ -7,6 +7,7 @@ import {
   defineTool,
   isoDate,
   isoDateTime,
+  NOT_VERIFIED_LIVE,
   toUnixSeconds,
 } from './types.js';
 
@@ -74,7 +75,7 @@ export const calendarTools = [
   defineTool({
     operation: 'POST /api/v2/calendar/delday/',
     title: 'Unmark days',
-    description: `Removes the mark from the given days; other marked days stay. Days that are not marked are ignored. ${MARKED_DAYS_NOTE}`,
+    description: `Removes the mark from the given days; other marked days stay. Days that are not marked are ignored. ${MARKED_DAYS_NOTE} ${NOT_VERIFIED_LIVE}`,
     input: { id_calendar: calendarId, days: days('Days to unmark') },
     request: (args) => ({ form: { id_calendar: args.id_calendar, 'days[]': uniqueSorted(args.days) } }),
     output: (_result, args) => ({ id_calendar: args.id_calendar, unmarked: uniqueSorted(args.days) }),
@@ -86,7 +87,7 @@ export const calendarTools = [
     description:
       'Replaces ALL marked days of the calendar with the given list: every day not on the list loses its mark. ' +
       'To add or remove a few days use bedbooking_calendar_days_add or bedbooking_calendar_days_remove instead. ' +
-      `Read the current list with bedbooking_calendar_days_get and confirm with the user first. ${MARKED_DAYS_NOTE}`,
+      `Read the current list with bedbooking_calendar_days_get and confirm with the user first. ${MARKED_DAYS_NOTE} ${NOT_VERIFIED_LIVE}`,
     input: { id_calendar: calendarId, days: days('The complete new set of marked days') },
     request: (args) => ({ form: { id_calendar: args.id_calendar, 'days[]': uniqueSorted(args.days) } }),
     output: (result) => ({ marked_days: markedDays(result.data) }),

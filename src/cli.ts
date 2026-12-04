@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, realpathSync } from 'node:fs';
+import type { Server as HttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
@@ -20,12 +21,17 @@ import {
 } from './env-file.js';
 import { createLogger } from './logging.js';
 import { loadOperationPolicy } from './operation-policy.js';
+import { createTokenVerifier, discoverJwksUrl } from './remote/auth.js';
+import { isLoopback, parseRemoteConfig } from './remote/config.js';
+import { boundPort, createRequestHandler, listen } from './remote/http.js';
 import { createServer } from './server.js';
 
 const HELP = `bedbooking-mcp — MCP server for the BedBooking API
 
 Usage:
   bedbooking-mcp [options]      start the server on stdio
+  bedbooking-mcp serve [options]
+                                start the remote server (Streamable HTTP + OAuth), see docs/REMOTE.md
   bedbooking-mcp auth login     save BedBooking credentials in the system credential store
   bedbooking-mcp auth status    show whether credentials are configured
   bedbooking-mcp auth logout    remove saved credentials
@@ -40,6 +46,16 @@ Options (each has an environment variable equivalent):
                                   default (not on Windows): ~/.config/bedbooking-mcp/.env
   --version
   --help
+
+Remote server settings ("serve"), from the environment or the config file:
+  BEDBOOKING_PUBLIC_URL               required, e.g. https://mcp.example.com/mcp
+  BEDBOOKING_OAUTH_ISSUER             required, the identity provider issuing access tokens
+  BEDBOOKING_OAUTH_ALLOWED_SUBJECTS   required, "sub" values allowed to connect
+  BEDBOOKING_OAUTH_AUDIENCE           default: BEDBOOKING_PUBLIC_URL
+  BEDBOOKING_OAUTH_JWKS_URL           default: from the issuer's metadata
+  BEDBOOKING_HTTP_HOST                default: 127.0.0.1
+  BEDBOOKING_HTTP_PORT                default: 8787
+  BEDBOOKING_HTTP_ALLOWED_ORIGINS     browser origins allowed to call the server
 `;
 
 export interface CliIo {
@@ -55,6 +71,8 @@ export interface CliIo {
   readStdin: () => Promise<string>;
   /** Replaces the env file reader in tests. */
   loadEnvFile?: typeof loadEnvFile;
+  /** Receives the listening HTTP server of "serve" (tests close it). */
+  onHttpServer?: (server: HttpServer) => void;
 }
 
 export const EXIT_OK = 0;
@@ -96,6 +114,9 @@ export async function run(
   // Server options come from both; credentials are resolved with the two kept apart to name the source.
   const env = mergeEnv(processEnv, envFile);
 
+  const serve = argv[0] === 'serve';
+  if (serve) argv = argv.slice(1);
+
   if (argv[0] === 'auth') {
     try {
       return await runAuth(argv.slice(1), { ...io, env: processEnv, fileEnv });
@@ -117,6 +138,7 @@ export async function run(
   const logger = createLogger({ write: io.err });
   const policy = loadOperationPolicy();
   let config;
+  let remote;
   try {
     config = parseConfig({
       argv,
@@ -124,6 +146,7 @@ export async function run(
       knownGroups: Object.keys(policy.groups),
       knownTools: policy.operations.map((operation) => operation.tool),
     });
+    remote = serve ? parseRemoteConfig(env) : null;
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     io.err(`bedbooking-mcp: configuration error: ${error.message}\n`);
@@ -140,16 +163,78 @@ export async function run(
   const authentication = () =>
     describeAuthentication({ store: io.store, env: processEnv, fileEnv, tokenManager });
 
-  const api = createApiClient({
-    operations: policy.operations,
-    config,
-    tokenManager,
-    fetch: io.fetch,
-    logger,
-  });
+  const apiFor = (effective: typeof config) =>
+    createApiClient({
+      operations: policy.operations,
+      config: effective,
+      tokenManager,
+      fetch: io.fetch,
+      logger,
+    });
 
-  const server = createServer({ config, policy, version: readVersion(), api, logger, authentication });
-  await server.connect(io.createTransport());
+  if (remote !== null) {
+    let jwksUrl = remote.jwksUrl;
+    try {
+      jwksUrl ??= await discoverJwksUrl(remote.issuer, io.fetch);
+    } catch (error) {
+      if (!(error instanceof ConfigError)) throw error;
+      io.err(`bedbooking-mcp: configuration error: ${error.message}
+`);
+      return EXIT_CONFIG_ERROR;
+    }
+    const verifier = createTokenVerifier({
+      issuer: remote.issuer,
+      audience: remote.audience,
+      jwksUrl,
+      allowedSubjects: remote.allowedSubjects,
+      fetch: io.fetch,
+    });
+    const version = readVersion();
+    const handler = createRequestHandler({
+      remote,
+      config,
+      verifier,
+      logger,
+      // One MCP server per request, built for that token's scopes; the BedBooking sign-in is shared.
+      createMcpServer: (effective, principal) =>
+        createServer({
+          config: effective,
+          policy,
+          version,
+          api: apiFor(effective),
+          logger,
+          authentication,
+          audit: (event) =>
+            logger.info('audit', { subject: principal.subject, client: principal.clientId, ...event }),
+        }),
+    });
+    const httpServer = await listen(handler, remote.listenHost, remote.listenPort);
+    io.onHttpServer?.(httpServer);
+    if (!isLoopback(remote.listenHost)) {
+      logger.warn('listening on a non-loopback address; put a TLS reverse proxy in front', {
+        host: remote.listenHost,
+      });
+    }
+    logger.info('remote server started', {
+      host: remote.listenHost,
+      port: boundPort(httpServer),
+      publicUrl: remote.resource,
+      issuer: remote.issuer,
+      mode: config.mode,
+      allowDestructive: config.allowDestructive,
+      dryRun: config.dryRun,
+    });
+  } else {
+    const server = createServer({
+      config,
+      policy,
+      version: readVersion(),
+      api: apiFor(config),
+      logger,
+      authentication,
+    });
+    await server.connect(io.createTransport());
+  }
   logger.info('server started', {
     mode: config.mode,
     allowDestructive: config.allowDestructive,

@@ -7,7 +7,7 @@ import type { Config } from './config.js';
 import type { Logger } from './logging.js';
 import type { OperationPolicy } from './operation-policy.js';
 import { allowedOperations, groupLimit } from './policy.js';
-import { registerTools, selectTools } from './tools.js';
+import { registerTools, selectTools, type ToolCallEvent } from './tools.js';
 
 export const SERVER_INFO_TOOL = 'bedbooking_server_info';
 
@@ -21,6 +21,8 @@ export interface ServerOptions {
   authentication: () => AuthenticationInfo;
   /** Tool definitions to offer; defaults to the full catalog. */
   definitions?: readonly ToolDefinition[];
+  /** Receives every tool call's outcome (remote audit log). */
+  audit?: (event: ToolCallEvent) => void;
 }
 
 export interface ServerInfo {
@@ -84,6 +86,7 @@ export function createServer(options: ServerOptions): McpServer {
     config: options.config,
     api: options.api,
     logger: options.logger,
+    audit: options.audit,
   });
 
   return server;

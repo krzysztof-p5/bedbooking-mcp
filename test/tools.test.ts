@@ -1,7 +1,13 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { toolDefinitions } from '../src/catalog/index.js';
-import { compact, defineTool, timestampToDate, withoutSecrets } from '../src/catalog/types.js';
+import {
+  compact,
+  defineTool,
+  NOT_VERIFIED_LIVE,
+  timestampToDate,
+  withoutSecrets,
+} from '../src/catalog/types.js';
 import { parseConfig } from '../src/config.js';
 import { SERVER_INFO_TOOL } from '../src/server.js';
 import { annotationsFor, selectTools } from '../src/tools.js';
@@ -101,6 +107,19 @@ describe('catalog consistency', () => {
   test('the implemented operations in the policy are exactly the ones that have a tool definition', () => {
     const implemented = policy.operations.filter((op) => op.status === 'implemented').map((op) => op.key);
     expect(toolDefinitions.map((definition) => definition.operation).sort()).toEqual(implemented.sort());
+  });
+
+  test('exactly the write tools never checked on the live API say so (the list in docs/TESTING.md)', () => {
+    const toolOf = new Map(policy.operations.map((op) => [op.key, op.tool]));
+    const flagged = toolDefinitions
+      .filter((definition) => definition.description.includes(NOT_VERIFIED_LIVE))
+      .map((definition) => toolOf.get(definition.operation))
+      .sort();
+    expect(flagged).toEqual([
+      'bedbooking_calendar_days_remove',
+      'bedbooking_calendar_days_replace',
+      'bedbooking_templates_update',
+    ]);
   });
 
   test('no operation has two definitions', () => {
@@ -1527,6 +1546,8 @@ describe('room writes', () => {
     position: '3',
     custom_color: '#a1b2c3',
     fixed_price: '0.00',
+    size: '25.00',
+    additional_equipment: 'Czajnik, żelazko',
     deleted: '0',
   };
   /** Exactly what the form must carry when nothing is changed: the current values of every form field. */
@@ -1548,6 +1569,8 @@ describe('room writes', () => {
     room_service_towels: '1814400002',
     custom_color: '#a1b2c3',
     fixed_price: '0.00',
+    size: '25.00',
+    additional_equipment: 'Czajnik, żelazko',
   };
   const savedForm = (calls: { body?: unknown }[]) =>
     Object.fromEntries(new URLSearchParams(String(calls.at(-1)!.body)));
@@ -1611,6 +1634,27 @@ describe('room writes', () => {
     expect(savedForm(apiCalls()).type).toBe(code);
   });
 
+  test('area and extra equipment, missing from the documented form, are always sent back', async () => {
+    // A save without them clears both (seen on the live API), so a rename must carry them.
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, name: 'Apartament Słoneczny' });
+    expect(savedForm(apiCalls())).toMatchObject({ size: '25.00', additional_equipment: 'Czajnik, żelazko' });
+  });
+
+  test('area and extra equipment can be changed, and "" clears the equipment', async () => {
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, size: 18.5, additional_equipment: '' });
+    expect(savedForm(apiCalls())).toEqual({ ...UNCHANGED_FORM, size: '18.5', additional_equipment: '' });
+  });
+
+  test('sets the place number of the room in the calendar order through its position', async () => {
+    // The panel reorders rooms through room/update; the API saves only this room's number (live, 2026-12-03).
+    const { call, apiCalls } = await withRoom();
+    await call('bedbooking_rooms_update', { ...WHERE, position: 1 });
+    expect(apiCalls().map((entry) => entry.url)).toEqual([ROOM_URL, UPDATE_URL]);
+    expect(savedForm(apiCalls())).toEqual({ ...UNCHANGED_FORM, position: '1' });
+  });
+
   test('an empty description clears it instead of keeping the current one', async () => {
     const { call, apiCalls } = await withRoom();
     await call('bedbooking_rooms_update', { ...WHERE, description: '' });
@@ -1672,6 +1716,9 @@ describe('room writes', () => {
     ['negative beds', { single_beds: -1 }],
     ['a blank name', { name: '   ' }],
     ['an unknown housekeeping status', { cleaning_status: 'dirty' }],
+    ['a negative area', { size: -1 }],
+    ['position zero', { position: 0 }],
+    ['a fractional position', { position: 2.5 }],
   ])('rejects %s without sending anything', async (_case, change) => {
     const { call, http } = await startServer({ argv: RW, signIn: false });
     const outcome = await call('bedbooking_rooms_update', { ...WHERE, ...change });
@@ -1694,12 +1741,702 @@ describe('room writes', () => {
   });
 });
 
+describe('room create and delete', () => {
+  const RW = ['--mode', 'read-write'];
+  const FULL = [...RW, '--allow-destructive'];
+  const room = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+    ...ROOM,
+    id,
+    name,
+    deleted: '0',
+    ...extra,
+  });
+  const methods = (calls: { method: string }[]) => calls.map((entry) => entry.method);
+
+  test('create is offered in read-write mode; delete also needs the destructive flag', async () => {
+    const names = async (argv: string[]) =>
+      (
+        await (
+          await startServer({ argv: [...argv, '--groups', 'rooms,reservations'], signIn: false })
+        ).toolNames()
+      )
+        .filter((name) => /^bedbooking_rooms_(create|sort|delete)$/.test(name))
+        .sort();
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual(['bedbooking_rooms_create']);
+    // No separate sort tool: room/sort answers 401; bedbooking_rooms_update sets a room's position.
+    expect(await names(FULL)).toEqual(['bedbooking_rooms_create', 'bedbooking_rooms_delete']);
+  });
+
+  test('delete is not offered without the reservation read it checks first', async () => {
+    const names = async (deny: string) =>
+      (
+        await (await startServer({ argv: [...FULL, '--deny-tools', deny], signIn: false })).toolNames()
+      ).filter((name) => name === 'bedbooking_rooms_delete');
+    expect(await names('bedbooking_rooms_list')).toEqual(['bedbooking_rooms_delete']);
+    expect(await names('bedbooking_reservations_list')).toEqual([]);
+  });
+
+  describe('create', () => {
+    const NEW_ROOM = { id_calendar: 12, name: 'Domek nad jeziorem', capacity: 5, type: 'house' };
+
+    test('sends the required fields with the kind as its API code, and only the optional ones given', async () => {
+      const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([room('10', 'Domek')])] });
+      await call('bedbooking_rooms_create', { ...NEW_ROOM, double_beds: 2, show_in_search: false });
+      expect(apiCalls().map((entry) => [entry.method, entry.url])).toEqual([
+        ['POST', `${API}/api/v2/room/index/`],
+      ]);
+      expect(Object.fromEntries(new URLSearchParams(String(apiCalls()[0]!.body)))).toEqual({
+        id_calendar: '12',
+        name: 'Domek nad jeziorem',
+        capacity: '5',
+        type: '3',
+        doubleBed: '2',
+        show_in_search: '0',
+      });
+    });
+
+    test('returns the created room with its ID and without its iCal token', async () => {
+      const { call } = await startServer({ argv: RW, responders: [ok([room('10', 'Domek nad jeziorem')])] });
+      const outcome = await call('bedbooking_rooms_create', NEW_ROOM);
+      expect(outcome.json).toMatchObject({ id: '10', name: 'Domek nad jeziorem' });
+      expect(outcome.text).not.toContain('ICAL-FEED-SECRET-TOKEN');
+    });
+
+    test.each([
+      ['without a name', { name: undefined }],
+      ['without a kind', { type: undefined }],
+      ['without a capacity', { capacity: undefined }],
+      ['with an unknown kind', { type: 'castle' }],
+    ])('is rejected %s without sending anything', async (_case, change) => {
+      const { call, http } = await startServer({ argv: RW, signIn: false });
+      const outcome = await call('bedbooking_rooms_create', { ...NEW_ROOM, ...change });
+      expect(outcome.isError).toBe(true);
+      expect(http.calls).toHaveLength(0);
+    });
+  });
+
+  describe('delete', () => {
+    afterEach(() => void vi.useRealTimers());
+    // A fixed "today", so that the checked period is known: three years ahead from 2027-03-01.
+    const today = () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2027-03-01T22:30:00Z'));
+    };
+    const CHECK_URL = `${API}/api/v2/reservation/list/id_calendar/12/modify_date/0/page_size/10/page/1/date_from/2027-03-01/date_to/2030-03-03/id_room/7`;
+    const deleting = (reservations: unknown[], answer: unknown = [{ id_room: '7' }], argv = FULL) =>
+      startServer({ argv, responders: [ok(reservations, { count: reservations.length }), ok(answer)] });
+
+    test('checks the room for reservations from today on, then deletes it', async () => {
+      today();
+      const { call, apiCalls } = await deleting([]);
+      const outcome = await call('bedbooking_rooms_delete', { id_room: 7, id_calendar: 12 });
+      expect(apiCalls().map((entry) => [entry.method, entry.url])).toEqual([
+        ['GET', CHECK_URL],
+        ['DELETE', `${API}/api/v2/room/index/id_room/7`],
+      ]);
+      expect(outcome.json).toEqual({ deleted: true, id_room: 7 });
+    });
+
+    test('a room with upcoming reservations is not deleted, and the reservations are named', async () => {
+      const { call, apiCalls } = await deleting([RESERVATION, { ...RESERVATION, id: '9002' }]);
+      const outcome = await call('bedbooking_rooms_delete', { id_room: 7, id_calendar: 12 });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/has 2 reservation\(s\) from today on \(e\.g\. 9001, 9002\)/);
+      expect(methods(apiCalls())).toEqual(['GET']);
+    });
+
+    test('reservations counted beyond the first page also stop the delete', async () => {
+      const { call, apiCalls } = await startServer({
+        argv: FULL,
+        responders: [ok([RESERVATION], { count: 37 })],
+      });
+      const outcome = await call('bedbooking_rooms_delete', { id_room: 7, id_calendar: 12 });
+      expect(outcome.text).toMatch(/has 37 reservation/);
+      expect(methods(apiCalls())).toEqual(['GET']);
+    });
+
+    test('an answer that does not confirm the room is reported as an error', async () => {
+      const { call } = await deleting([], [{ id_room: '8' }]);
+      const outcome = await call('bedbooking_rooms_delete', { id_room: 7, id_calendar: 12 });
+      expect(outcome.isError).toBe(true);
+      expect(outcome.text).toMatch(/did not confirm that room 7 was deleted/);
+    });
+
+    test('in a dry run the reservations are checked but the delete is only previewed', async () => {
+      const { call, apiCalls } = await startServer({ argv: [...FULL, '--dry-run'], responders: [ok([])] });
+      const outcome = await call('bedbooking_rooms_delete', { id_room: 7, id_calendar: 12 });
+      expect(methods(apiCalls())).toEqual(['GET']);
+      expect(outcome.json).toMatchObject({
+        dry_run: true,
+        request: { method: 'DELETE', url: `${API}/api/v2/room/index/id_room/7` },
+      });
+    });
+  });
+});
+
+describe('amenity writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const READ_URL = `${API}/api/v2/amentity/index/id_object/3`;
+  /** Amenities as the API returns them: amenity ID → "0" for the whole object, or the room IDs it is limited to. */
+  const AMENITIES = { '1': ['0'], '6': ['0'], '14': ['920072', '920074'] };
+  const setting = (current: unknown, change: Record<string, unknown>) =>
+    startServer({ argv: RW, responders: [ok(current), ok([])] }).then(async ({ call, apiCalls }) => ({
+      outcome: await call('bedbooking_amenities_set', { id_object: 3, ...change }),
+      apiCalls: apiCalls(),
+    }));
+  const sent = (calls: { body?: unknown }[]) =>
+    JSON.parse(String(calls.at(-1)!.body)) as { id_object: number; amentities: unknown };
+
+  test('reads the amenities, then sends the whole map as JSON in the shape the panel uses', async () => {
+    const { outcome, apiCalls } = await setting(AMENITIES, {
+      set: [{ id_amenity: 30 }, { id_amenity: 81, rooms: [920071, 976499] }],
+      remove: [6],
+    });
+    expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
+      ['GET', READ_URL],
+      ['POST', `${API}/api/v2/amentity/index`],
+    ]);
+    expect(apiCalls[1]!.headers['Content-Type']).toBe('application/json');
+    // Untouched entries go back as read; the whole object is the number 0, rooms are ID strings.
+    expect(sent(apiCalls)).toEqual({
+      id_object: 3,
+      amentities: {
+        '1': { '0': 0 },
+        '14': { '0': '920072', '1': '920074' },
+        '30': { '0': 0 },
+        '81': { '0': '920071', '1': '976499' },
+      },
+    });
+    expect(outcome.json).toEqual({
+      amenities: [
+        { id_amenity: '1', whole_object: true, rooms: [] },
+        { id_amenity: '14', whole_object: false, rooms: ['920072', '920074'] },
+        { id_amenity: '30', whole_object: true, rooms: [] },
+        { id_amenity: '81', whole_object: false, rooms: ['920071', '976499'] },
+      ],
+      changed: [
+        { id_amenity: '6', before: { whole_object: true, rooms: [] }, after: null },
+        { id_amenity: '30', before: null, after: { whole_object: true, rooms: [] } },
+        { id_amenity: '81', before: null, after: { whole_object: false, rooms: ['920071', '976499'] } },
+      ],
+    });
+  });
+
+  test('limiting a whole-object amenity to rooms replaces the whole object, as the panel does', async () => {
+    // The owner's capture: the desk (81) went from { "0": 0 } to two rooms, nothing else changed.
+    const { apiCalls } = await setting(
+      { '1': ['0'], '81': ['0'] },
+      { set: [{ id_amenity: 81, rooms: [920071, 976499] }] },
+    );
+    expect(sent(apiCalls).amentities).toEqual({
+      '1': { '0': 0 },
+      '81': { '0': '920071', '1': '976499' },
+    });
+  });
+
+  test('a room-limited amenity can be widened to the whole object or given other rooms', async () => {
+    const { apiCalls } = await setting(
+      { ...AMENITIES, '15': ['920072', '920071'] },
+      { set: [{ id_amenity: 14 }, { id_amenity: 15, rooms: [920071, 920071, 7] }] },
+    );
+    expect(sent(apiCalls).amentities).toMatchObject({
+      '14': { '0': 0 },
+      '15': { '0': '920071', '1': '7' },
+    });
+  });
+
+  test('an object without amenities (an empty array) can get its first ones', async () => {
+    const { apiCalls } = await setting([], { set: [{ id_amenity: 5 }] });
+    expect(sent(apiCalls).amentities).toEqual({ '5': { '0': 0 } });
+  });
+
+  test('is offered only in read-write mode and only with the amenity read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames()).filter(
+        (name) => name === 'bedbooking_amenities_set',
+      );
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual(['bedbooking_amenities_set']);
+    expect(await names([...RW, '--deny-tools', 'bedbooking_amenities_get'])).toEqual([]);
+  });
+
+  test.each([
+    ['nothing is given', {}, /nothing to change/],
+    ['empty lists are given', { set: [], remove: [] }, /nothing to change/],
+    [
+      'an amenity is set twice',
+      { set: [{ id_amenity: 4 }, { id_amenity: 4, rooms: [7] }] },
+      /set more than once: 4/,
+    ],
+    [
+      'an amenity is both set and removed',
+      { set: [{ id_amenity: 4 }], remove: [4] },
+      /both set and removed: 4/,
+    ],
+    ['a room list is empty', { set: [{ id_amenity: 4, rooms: [] }] }, /./],
+  ])('sends nothing at all when %s', async (_case, change, message) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_amenities_set', { id_object: 3, ...change });
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test.each([
+    ['a removed amenity is not set', AMENITIES, { remove: [99] }, /does not have amenities 99/],
+    [
+      'the whole-object amenity is already set',
+      AMENITIES,
+      { set: [{ id_amenity: 1 }] },
+      /already set this way/,
+    ],
+    [
+      'the rooms are the same in another order',
+      AMENITIES,
+      { set: [{ id_amenity: 14, rooms: [920074, 920072] }] },
+      /already set this way/,
+    ],
+    ['every amenity would be removed', AMENITIES, { remove: [1, 6, 14] }, /removing every amenity/],
+    ['the amenities cannot be read', 'not a map', { set: [{ id_amenity: 2 }] }, /could not read/],
+    ['the amenities come as a list', [{ id: 1 }], { set: [{ id_amenity: 2 }] }, /expected shape/],
+    ['an amenity has no list of values', { '1': '0' }, { set: [{ id_amenity: 2 }] }, /expected shape/],
+    ['a value is not an ID', { '1': ['all'] }, { set: [{ id_amenity: 2 }] }, /expected shape/],
+  ])('saves nothing when %s', async (_case, current, change, message) => {
+    const { outcome, apiCalls } = await setting(current, change);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(apiCalls.map((entry) => entry.method)).toEqual(['GET']);
+  });
+});
+
+describe.each([
+  {
+    noun: 'reservation source',
+    tool: 'provenances',
+    listUrl: `${API}/api/v2/provenances/index/modify_date/-1`,
+    createUrl: `${API}/api/v2/provenances/index`,
+    updateUrl: (entryId: number) => `${API}/api/v2/provenances/update/id/${entryId}`,
+  },
+  {
+    noun: 'payment type',
+    tool: 'payment_types',
+    listUrl: `${API}/api/v2/typeofpaymentdictionary/index/modify_date/-1`,
+    createUrl: `${API}/api/v2/typeofpaymentdictionary/index`,
+    updateUrl: (entryId: number) => `${API}/api/v2/typeofpaymentdictionary/update/id/${entryId}`,
+  },
+])('$noun writes', ({ tool, listUrl, createUrl, updateUrl }) => {
+  const RW = ['--mode', 'read-write'];
+  const CREATE = `bedbooking_${tool}_create`;
+  const UPDATE = `bedbooking_${tool}_update`;
+  const entry = (entryId: string, name: string, deleted = '0') => ({
+    id: entryId,
+    id_user: '5',
+    name,
+    deleted,
+  });
+  const LIST = [entry('1', 'booking.com'), entry('2', 'telefon'), entry('3', 'airbnb.com', '1')];
+  const writing = (
+    name: string,
+    args: Record<string, unknown>,
+    list: unknown = LIST,
+    saved: unknown = [{ id: '9' }],
+  ) =>
+    startServer({ argv: RW, responders: [ok(list), ok(saved)] }).then(async ({ call, apiCalls }) => ({
+      outcome: await call(name, args),
+      apiCalls: apiCalls(),
+    }));
+  const form = (calls: { body?: unknown }[]) =>
+    Object.fromEntries(new URLSearchParams(String(calls.at(-1)!.body)));
+
+  test('both are offered in read-write mode, and only with the list read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames())
+        .filter((name) => name === CREATE || name === UPDATE)
+        .sort();
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual([CREATE, UPDATE].sort());
+    expect(await names([...RW, '--deny-tools', `bedbooking_${tool}_list`])).toEqual([]);
+  });
+
+  test('create reads the list, then adds a visible entry with the given name', async () => {
+    const { outcome, apiCalls } = await writing(CREATE, { name: ' gość powracający ' }, LIST, [
+      entry('9', 'gość powracający'),
+    ]);
+    expect(apiCalls.map((call) => [call.method, call.url])).toEqual([
+      ['GET', listUrl],
+      ['POST', createUrl],
+    ]);
+    expect(form(apiCalls)).toEqual({ name: 'gość powracający', deleted: '0' });
+    expect(outcome.json).toMatchObject({ id: '9', name: 'gość powracający' });
+  });
+
+  test('create refuses a name a visible entry already has, ignoring case and spaces', async () => {
+    const { outcome, apiCalls } = await writing(CREATE, { name: 'Booking.com ' });
+    expect(outcome.text).toMatch(/already exists \(ID 1\)/);
+    expect(apiCalls.map((call) => call.method)).toEqual(['GET']);
+  });
+
+  test('create may reuse the name of a hidden entry', async () => {
+    const { apiCalls } = await writing(CREATE, { name: 'airbnb.com' });
+    expect(form(apiCalls)).toEqual({ name: 'airbnb.com', deleted: '0' });
+  });
+
+  test('a rename sends the whole entry, keeping it visible', async () => {
+    const { apiCalls } = await writing(UPDATE, { id: 2, name: 'telefon / SMS' });
+    expect(apiCalls.map((call) => [call.method, call.url])).toEqual([
+      ['GET', listUrl],
+      ['POST', updateUrl(2)],
+    ]);
+    expect(form(apiCalls)).toEqual({ name: 'telefon / SMS', deleted: '0' });
+  });
+
+  test('hiding keeps the name, and a hidden entry can be shown again', async () => {
+    expect(form((await writing(UPDATE, { id: 2, hidden: true })).apiCalls)).toEqual({
+      name: 'telefon',
+      deleted: '1',
+    });
+    expect(form((await writing(UPDATE, { id: 3, hidden: false })).apiCalls)).toEqual({
+      name: 'airbnb.com',
+      deleted: '0',
+    });
+  });
+
+  test.each([
+    ['the entry does not exist', { id: 44, name: 'x' }, /no .* with ID 44/],
+    ['nothing would change', { id: 2, name: 'telefon', hidden: false }, /already looks like this/],
+    [
+      'the new name belongs to another visible entry',
+      { id: 2, name: 'BOOKING.COM' },
+      /already exists \(ID 1\)/,
+    ],
+    [
+      'a shown entry would duplicate a visible one',
+      { id: 3, hidden: false },
+      /already exists/,
+      [...LIST, entry('4', 'Airbnb.com')],
+    ],
+  ])('update saves nothing when %s', async (_case, args, message, list = LIST) => {
+    const { outcome, apiCalls } = await writing(UPDATE, args, list);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(apiCalls.map((call) => call.method)).toEqual(['GET']);
+  });
+
+  test('an unreadable list saves nothing', async () => {
+    const { outcome, apiCalls } = await writing(CREATE, { name: 'nowe' }, { not: 'a list' });
+    expect(outcome.text).toMatch(/could not read the .* list/);
+    expect(apiCalls.map((call) => call.method)).toEqual(['GET']);
+  });
+
+  test.each([
+    ['update with nothing to change', () => [UPDATE, { id: 2 }]],
+    ['create with a blank name', () => [CREATE, { name: '  ' }]],
+    ['update with a hidden flag as text', () => [UPDATE, { id: 2, hidden: 'yes' }]],
+  ])('%s sends nothing at all', async (_case, make) => {
+    const [name, args] = make() as [string, Record<string, unknown>];
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    expect((await call(name, args)).isError).toBe(true);
+    expect(http.calls).toHaveLength(0);
+  });
+});
+
+describe('notification writes', () => {
+  const RW = ['--mode', 'read-write'];
+  test.each([
+    ['bedbooking_notifications_mark_read', 'read', 'read'],
+    ['bedbooking_notifications_mark_seen', 'seen', 'seen'],
+  ])('%s posts the notification ID', async (name, path, state) => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok([])] });
+    const outcome = await call(name, { id: 77 });
+    expect(apiCalls().map((entry) => [entry.method, entry.url])).toEqual([
+      ['POST', `${API}/api/v2/notification/${path}/`],
+    ]);
+    expect(String(apiCalls()[0]!.body)).toBe('id=77');
+    expect(outcome.json).toEqual({ id: 77, marked: state });
+  });
+
+  test('delete removes one notification and never asks to delete them all', async () => {
+    const { call, apiCalls } = await startServer({
+      argv: [...RW, '--allow-destructive'],
+      responders: [ok([])],
+    });
+    await call('bedbooking_notifications_delete', { id: 77 });
+    expect(apiCalls().map((entry) => entry.url)).toEqual([`${API}/api/v2/notification/delete/`]);
+    expect(String(apiCalls()[0]!.body)).toBe('id=77');
+  });
+
+  test('delete needs the destructive flag; marking does not', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv: [...argv, '--groups', 'notifications'], signIn: false })).toolNames())
+        .filter((name) => /_(mark_read|mark_seen|delete)$/.test(name))
+        .sort();
+    expect(await names(RW)).toEqual([
+      'bedbooking_notifications_mark_read',
+      'bedbooking_notifications_mark_seen',
+    ]);
+    expect(await names([...RW, '--allow-destructive'])).toContain('bedbooking_notifications_delete');
+  });
+});
+
+describe('template writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const LIST_URL = `${API}/api/v2/misc/templates/`;
+  const template = (templateId: string, idUser: string | null, extra: Record<string, unknown> = {}) => ({
+    id: templateId,
+    id_user: idUser,
+    language: 'pl_PL',
+    type_title: 'Prośba o wpłatę',
+    id_type: '1',
+    id_status: 2,
+    title: '#Property.name# - Prośba o wpłatę.',
+    content: 'Witaj #Guest.name#',
+    ...extra,
+  });
+  const LIST = [
+    template('14', null),
+    template('501', '5', { id_type: '3', language: 'en_GB', title: 'Thanks', content: 'Bye' }),
+  ];
+  const updating = (args: Record<string, unknown>, list: unknown = LIST) =>
+    startServer({ argv: RW, responders: [ok(list), ok([{ id: '777' }])] }).then(
+      async ({ call, apiCalls }) => ({
+        outcome: await call('bedbooking_templates_update', args),
+        apiCalls: apiCalls(),
+      }),
+    );
+  const form = (calls: { body?: unknown }[]) =>
+    Object.fromEntries(new URLSearchParams(String(calls.at(-1)!.body)));
+
+  test('saving a default template sends it as a new own template, keeping what is not changed', async () => {
+    const { outcome, apiCalls } = await updating({ id: 14, title: 'Prośba o zadatek' });
+    expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
+      ['GET', LIST_URL],
+      ['POST', `${API}/api/v2/template/index/`],
+    ]);
+    // No id: the default template's ID is not the owner's, so the API would not find it.
+    expect(form(apiCalls)).toEqual({
+      id_type: '1',
+      id_status: '2',
+      lang: 'pl_PL',
+      title: 'Prośba o zadatek',
+      content: 'Witaj #Guest.name#',
+    });
+    expect(outcome.json).toMatchObject({ created_own_copy: true, template: { id: '777' } });
+  });
+
+  test("the owner's own template is updated by its ID", async () => {
+    const { outcome, apiCalls } = await updating({ id: 501, content: 'See you!' });
+    expect(form(apiCalls)).toEqual({
+      id: '501',
+      id_type: '3',
+      id_status: '2',
+      lang: 'en_GB',
+      title: 'Thanks',
+      content: 'See you!',
+    });
+    expect(outcome.json).toMatchObject({ created_own_copy: false });
+  });
+
+  test.each([
+    ['the template does not exist', { id: 99, title: 'x' }, LIST, /no template with ID 99/],
+    [
+      'the text is already the same',
+      { id: 14, content: 'Witaj #Guest.name#' },
+      LIST,
+      /already has this title and content/,
+    ],
+    [
+      'the template lacks its type',
+      { id: 14, title: 'x' },
+      [template('14', null, { id_type: null })],
+      /no "id_type"/,
+    ],
+    [
+      'the templates cannot be read',
+      { id: 14, title: 'x' },
+      { not: 'a list' },
+      /could not read the templates/,
+    ],
+  ])('saves nothing when %s', async (_case, args, list, message) => {
+    const { outcome, apiCalls } = await updating(args, list);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(apiCalls.map((entry) => entry.method)).toEqual(['GET']);
+  });
+
+  test('with nothing to change sends nothing at all', async () => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    expect((await call('bedbooking_templates_update', { id: 14 })).text).toMatch(/nothing to change/);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test('is offered in read-write mode only with the template list read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames()).filter(
+        (name) => name === 'bedbooking_templates_update',
+      );
+    expect(await names([])).toEqual([]);
+    expect(await names(RW)).toEqual(['bedbooking_templates_update']);
+    expect(await names([...RW, '--deny-tools', 'bedbooking_templates_list'])).toEqual([]);
+  });
+});
+
+describe('object profile writes', () => {
+  const RW = ['--mode', 'read-write'];
+  const READ_URL = `${API}/api/v2/object/index/id_calendar/12`;
+  /** The object as the API returns it: strings, plus secrets and settings the panel's section does not carry. */
+  const CURRENT = {
+    ...OBJECT,
+    id_currency: '1',
+    country: '1',
+    street: 'ul. Górska 5',
+    post_code: '34-500',
+    type: '8',
+    phone: '600100200',
+    phone2: '',
+    email: 'kontakt@example.com',
+    www: 'https://example.com',
+    facebook: 'https://facebook.com/example',
+    company_name: 'Firma Testowa',
+    company_country: '1',
+    company_street: 'ul. Firmowa 1',
+    company_post_code: '00-001',
+    company_city: 'Warszawa',
+    company_vat_number: '1234567890',
+    account_number: '00 1111 2222 3333 4444 5555 6666',
+    ta_account_number: '00 1111 2222 3333 4444 5555 6666',
+    swift: 'TESTPLPW',
+    daynightFrom: '14:00',
+    description: 'Opis',
+    custom_reservation_status_colors: ['#fff', '#000'],
+  };
+  /** What the panel sends for that object: the whole section, numbers as numbers. */
+  const SECTION = {
+    id: 3,
+    id_currency: 1,
+    name: 'Pensjonat Testowy',
+    country: 1,
+    street: 'ul. Górska 5',
+    post_code: '34-500',
+    city: 'Zakopane',
+    type: 8,
+    phone: '600100200',
+    email: 'kontakt@example.com',
+    www: 'https://example.com',
+    facebook: 'https://facebook.com/example',
+    company_name: 'Firma Testowa',
+    company_country: 1,
+    company_street: 'ul. Firmowa 1',
+    company_post_code: '00-001',
+    company_city: 'Warszawa',
+    company_vat_number: '1234567890',
+    ta_account_number: '00 1111 2222 3333 4444 5555 6666',
+    swift: 'TESTPLPW',
+  };
+  const updating = (change: Record<string, unknown>, current: unknown = CURRENT, saved: unknown = current) =>
+    startServer({
+      argv: RW,
+      responders: [ok([current]), ok([saved], { messages: ['Your object was updated'] })],
+    }).then(async ({ call, apiCalls }) => ({
+      outcome: await call('bedbooking_objects_update', { id_calendar: 12, ...change }),
+      apiCalls: apiCalls(),
+    }));
+  const sent = (calls: { body?: unknown }[]) =>
+    JSON.parse(String(calls.at(-1)!.body)) as Record<string, unknown>;
+
+  test('reads the object, then PUTs the whole panel section as JSON with only the given changes', async () => {
+    const { apiCalls } = await updating({ phone: '+48 600 300 400', country_id: 2, website: '' });
+    expect(apiCalls.map((entry) => [entry.method, entry.url])).toEqual([
+      ['GET', READ_URL],
+      ['PUT', `${API}/api/v2/object/index/`],
+    ]);
+    expect(apiCalls[1]!.headers['Content-Type']).toBe('application/json');
+    expect(sent(apiCalls)).toEqual({ ...SECTION, phone: '+48 600 300 400', country: 2, www: '' });
+  });
+
+  test('always sends the bank account as ta_account_number, as read, and never account_number', async () => {
+    // Without ta_account_number the API cleared account_number in the live test; account_number itself is ignored.
+    const { apiCalls } = await updating({ facebook: 'https://facebook.com/other' });
+    const body = sent(apiCalls);
+    expect(body.ta_account_number).toBe(CURRENT.ta_account_number);
+    for (const key of ['account_number', 'phone2', 'daynightFrom', 'description', 'id_calendar'])
+      expect(body).not.toHaveProperty(key);
+    expect(Object.keys(body).filter((key) => key.startsWith('payu_'))).toEqual([]);
+    expect(JSON.stringify(body)).not.toContain('#fff');
+  });
+
+  test('company details and the bank account cannot be changed, even if passed', async () => {
+    const { apiCalls } = await updating({
+      city: 'Kościelisko',
+      ta_account_number: '99 9999',
+      company_name: 'Inna',
+      swift: 'OTHER',
+    });
+    expect(sent(apiCalls)).toEqual({ ...SECTION, city: 'Kościelisko' });
+  });
+
+  test('an optional field the object lacks goes as an empty text, as in the panel', async () => {
+    const { apiCalls } = await updating(
+      { city: 'Kościelisko' },
+      { ...CURRENT, facebook: null, swift: undefined },
+    );
+    expect(sent(apiCalls)).toMatchObject({ facebook: '', swift: '' });
+  });
+
+  test('returns the saved object without PayU keys', async () => {
+    const { outcome } = await updating({ city: 'Kościelisko' }, CURRENT, { ...CURRENT, city: 'Kościelisko' });
+    expect(outcome.json).toMatchObject({ result: { city: 'Kościelisko' } });
+    expect(outcome.text).not.toContain('PAYU-OAUTH-SECRET');
+  });
+
+  test('is offered only in read-write mode and only with the object read allowed', async () => {
+    const names = async (argv: string[]) =>
+      (await (await startServer({ argv, signIn: false })).toolNames()).filter(
+        (name) => name === 'bedbooking_objects_update' || name === 'bedbooking_objects_create',
+      );
+    expect(await names([])).toEqual([]);
+    expect(await names([...RW, '--allow-destructive'])).toEqual(['bedbooking_objects_update']);
+    expect(await names([...RW, '--deny-tools', 'bedbooking_objects_get'])).toEqual([]);
+  });
+
+  test.each([
+    ['nothing is given', {}],
+    ['a blank name', { name: '  ' }],
+    ['an invalid e-mail', { email: 'not-an-email' }],
+    ['a country given as a name', { country_id: 'Polska' }],
+  ])('rejects %s without sending anything', async (_case, change) => {
+    const { call, http } = await startServer({ argv: RW, signIn: false });
+    const outcome = await call('bedbooking_objects_update', { id_calendar: 12, ...change });
+    expect(outcome.isError).toBe(true);
+    expect(http.calls).toHaveLength(0);
+  });
+
+  test.each([
+    ['the object cannot be read', [], /could not read the object of calendar 12/],
+    [
+      'the object belongs to another calendar',
+      [{ ...CURRENT, id_calendar: '99' }],
+      /another calendar than 12/,
+    ],
+    ['the bank account is missing', [{ ...CURRENT, ta_account_number: undefined }], /no "ta_account_number"/],
+    ['the object has no ID', [{ ...CURRENT, id: null }], /no "id"/],
+    ['the country is not a number', [{ ...CURRENT, country: 'PL' }], /unexpected "country"/],
+    ['the change is already in place', [CURRENT], /already has these values/],
+  ])('saves nothing when %s', async (_case, read, message) => {
+    const { call, apiCalls } = await startServer({ argv: RW, responders: [ok(read)] });
+    const outcome = await call('bedbooking_objects_update', { id_calendar: 12, city: 'Zakopane' });
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toMatch(message);
+    expect(apiCalls().map((entry) => entry.method)).toEqual(['GET']);
+  });
+});
+
 describe('requests built by each tool', () => {
   // `current`: settings that tools saving a whole form read first; the case checks the request after it.
   const cases: [
     string,
     Record<string, unknown>,
-    { method?: string; path: string; body?: string; current?: unknown },
+    { method?: string; path: string; body?: string; current?: unknown; currentItems?: unknown },
   ][] = [
     ['bedbooking_calendars_list', {}, { path: '/api/v2/calendar/index' }],
     ['bedbooking_calendars_get', { id_calendar: 12 }, { path: '/api/v2/calendar/index/id_calendar/12' }],
@@ -1822,7 +2559,72 @@ describe('requests built by each tool', () => {
         current: { ...ROOM, type: '1' },
       },
     ],
+    [
+      'bedbooking_rooms_create',
+      { id_calendar: 12, name: 'Pokój 10', capacity: 2, type: 'room' },
+      {
+        method: 'POST',
+        path: '/api/v2/room/index/',
+        body: 'id_calendar=12&name=Pok%C3%B3j+10&capacity=2&type=1',
+      },
+    ],
+    [
+      'bedbooking_rooms_delete',
+      { id_room: 7, id_calendar: 12 },
+      { method: 'DELETE', path: '/api/v2/room/index/id_room/7', currentItems: [] },
+    ],
+    [
+      'bedbooking_amenities_set',
+      { id_object: 3, set: [{ id_amenity: 2, rooms: [7] }] },
+      {
+        method: 'POST',
+        path: '/api/v2/amentity/index',
+        body: JSON.stringify({ id_object: 3, amentities: { '1': { '0': 0 }, '2': { '0': '7' } } }),
+        currentItems: { '1': ['0'] },
+      },
+    ],
     ['bedbooking_objects_list', {}, { path: '/api/v2/object/index/' }],
+    [
+      'bedbooking_objects_update',
+      { id_calendar: 12, city: 'Kraków' },
+      {
+        method: 'PUT',
+        path: '/api/v2/object/index/',
+        body: JSON.stringify({
+          id: 3,
+          id_currency: 1,
+          name: 'Pensjonat Testowy',
+          country: 1,
+          street: 'Górska 5',
+          post_code: '34-500',
+          city: 'Kraków',
+          type: 8,
+          phone: '600100200',
+          email: 'kontakt@example.com',
+          www: '',
+          facebook: '',
+          company_name: '',
+          company_country: '',
+          company_street: '',
+          company_post_code: '',
+          company_city: '',
+          company_vat_number: '',
+          ta_account_number: '0011',
+          swift: '',
+        }),
+        current: {
+          ...OBJECT,
+          id_currency: '1',
+          country: '1',
+          street: 'Górska 5',
+          post_code: '34-500',
+          type: '8',
+          phone: '600100200',
+          email: 'kontakt@example.com',
+          ta_account_number: '0011',
+        },
+      },
+    ],
     ['bedbooking_objects_get', { id_calendar: 12 }, { path: '/api/v2/object/index/id_calendar/12' }],
     [
       'bedbooking_prices_list_rooms',
@@ -1873,13 +2675,14 @@ describe('requests built by each tool', () => {
     ['bedbooking_dict_object_types', { lang: 'en' }, { path: '/api/v2/misc/objecttype/lang/en' }],
     ['bedbooking_dict_room_types', { lang: 'de' }, { path: '/api/v2/misc/roomtypes/lang/de/' }],
     ['bedbooking_dict_services', {}, { path: '/api/v2/service/index/lang/pl' }],
-    ['bedbooking_provenances_list', {}, { path: '/api/v2/provenances/index/modify_date/0' }],
+    // -1, not 0: an entry edited through the API has its dates zeroed and the list with 0 leaves it out (live).
+    ['bedbooking_provenances_list', {}, { path: '/api/v2/provenances/index/modify_date/-1' }],
     [
       'bedbooking_provenances_list',
       { modified_since: '2027-03-01T00:00:00Z' },
       { path: `/api/v2/provenances/index/modify_date/${Date.UTC(2027, 2, 1) / 1000}` },
     ],
-    ['bedbooking_payment_types_list', {}, { path: '/api/v2/typeofpaymentdictionary/index/modify_date/0' }],
+    ['bedbooking_payment_types_list', {}, { path: '/api/v2/typeofpaymentdictionary/index/modify_date/-1' }],
     [
       'bedbooking_invoices_get',
       { id_reservation: 9001 },
@@ -1890,18 +2693,89 @@ describe('requests built by each tool', () => {
     [
       'bedbooking_notifications_list',
       {},
-      { method: 'POST', path: '/api/v2/notification/index/lang/pl/page/1/modify_date/0' },
+      // The API counts these pages from 0: the tool's first page is page 0.
+      { method: 'POST', path: '/api/v2/notification/index/lang/pl/page/0/modify_date/0' },
     ],
     [
       'bedbooking_notifications_list',
       { lang: 'en', page: 3, modified_since: '2027-03-01T00:00:00Z' },
       {
         method: 'POST',
-        path: `/api/v2/notification/index/lang/en/page/3/modify_date/${Date.UTC(2027, 2, 1) / 1000}`,
+        path: `/api/v2/notification/index/lang/en/page/2/modify_date/${Date.UTC(2027, 2, 1) / 1000}`,
       },
     ],
     ['bedbooking_templates_list', {}, { path: '/api/v2/misc/templates/' }],
     ['bedbooking_templates_list', { lang: 'pt_BR' }, { path: '/api/v2/misc/templates/?lang=pt_BR' }],
+    [
+      'bedbooking_templates_update',
+      { id: 14, title: 'Nowy' },
+      {
+        method: 'POST',
+        path: '/api/v2/template/index/',
+        body: 'id_type=1&id_status=2&lang=pl_PL&title=Nowy&content=Tekst',
+        currentItems: [
+          {
+            id: '14',
+            id_user: null,
+            id_type: '1',
+            id_status: '2',
+            language: 'pl_PL',
+            title: 'Stary',
+            content: 'Tekst',
+          },
+        ],
+      },
+    ],
+    [
+      'bedbooking_provenances_create',
+      { name: 'olx' },
+      { method: 'POST', path: '/api/v2/provenances/index', body: 'name=olx&deleted=0', currentItems: [] },
+    ],
+    [
+      'bedbooking_provenances_update',
+      { id: 5, hidden: true },
+      {
+        method: 'POST',
+        path: '/api/v2/provenances/update/id/5',
+        body: 'name=olx&deleted=1',
+        currentItems: [{ id: '5', name: 'olx', deleted: '0' }],
+      },
+    ],
+    [
+      'bedbooking_payment_types_create',
+      { name: 'karta' },
+      {
+        method: 'POST',
+        path: '/api/v2/typeofpaymentdictionary/index',
+        body: 'name=karta&deleted=0',
+        currentItems: [],
+      },
+    ],
+    [
+      'bedbooking_payment_types_update',
+      { id: 6, name: 'BLIK' },
+      {
+        method: 'POST',
+        path: '/api/v2/typeofpaymentdictionary/update/id/6',
+        body: 'name=BLIK&deleted=0',
+        currentItems: [{ id: '6', name: 'karta', deleted: '0' }],
+      },
+    ],
+    [
+      'bedbooking_notifications_mark_read',
+      { id: 3 },
+      { method: 'POST', path: '/api/v2/notification/read/', body: 'id=3' },
+    ],
+    [
+      'bedbooking_notifications_mark_seen',
+      { id: 3 },
+      { method: 'POST', path: '/api/v2/notification/seen/', body: 'id=3' },
+    ],
+    [
+      'bedbooking_notifications_delete',
+      { id: 3 },
+      { method: 'POST', path: '/api/v2/notification/delete/', body: 'id=3' },
+    ],
     ['bedbooking_templates_get', { id: 14 }, { path: '/api/v2/template/index/id/14' }],
     ['bedbooking_templates_get_default', { lang: 'en' }, { path: '/api/v2/template/default/lang/en' }],
     ['bedbooking_amenities_list_available', {}, { path: '/api/v2/amentity/list/' }],
@@ -2168,10 +3042,18 @@ describe('requests built by each tool', () => {
     const writes = policy.operations.find((op) => op.tool === tool)!.access !== 'read';
     const { call, apiCalls } = await startServer({
       argv: writes ? ['--mode', 'read-write', '--allow-destructive'] : [],
-      responders: [...(expected.current === undefined ? [] : [ok([expected.current])]), ok([])],
+      responders: [
+        ...(expected.currentItems !== undefined
+          ? [ok(expected.currentItems)]
+          : expected.current === undefined
+            ? []
+            : [ok([expected.current])]),
+        ok([]),
+      ],
     });
     await call(tool, args);
-    expect(apiCalls()).toHaveLength(expected.current === undefined ? 1 : 2);
+    const reads = expected.current === undefined && expected.currentItems === undefined ? 0 : 1;
+    expect(apiCalls()).toHaveLength(1 + reads);
     const request = apiCalls().at(-1);
     expect(request!.method).toBe(expected.method ?? 'GET');
     expect(request!.url).toBe(`${API}${expected.path}`);
@@ -2684,20 +3566,48 @@ describe('results', () => {
     expect(outcome.text).toContain('No invoice for this reservation');
   });
 
-  test('notifications report pagination and keep their nested data', async () => {
-    const notification = {
+  test('notifications report totals, unread counts and an explicit read/seen state', async () => {
+    // Shape of the live response (2026-12-04): read_at / seen_at are null until marked.
+    const unread = {
       id: '5',
       type: 'booking_reservation_new',
       data: { title: 'Nowa rezerwacja', data: { id: 9001, message: 'Rezerwacja z Booking.com' } },
-      status: 'unread',
+      status: 'success',
+      read_at: null,
+      seen_at: null,
       created_at: 1814400000,
+      deleted_at: null,
     };
+    const read = { ...unread, id: '6', read_at: 1814400100, seen_at: 1814400050 };
     const { call } = await startServer({
-      responders: [ok([notification], { next_page: '/x', max_page: 4, count: 60 })],
+      responders: [ok([unread, read], { deleted: [], count: 2, countNotRead: 1, countNotSeen: 1 })],
     });
     expect((await call('bedbooking_notifications_list', { page: 1 })).json).toEqual({
-      pagination: { page: 1, pages: 4, total: 60, has_next: true },
-      notifications: [notification],
+      pagination: { page: 1, total: 2 },
+      unread: 1,
+      unseen: 1,
+      notifications: [
+        {
+          id: '5',
+          type: 'booking_reservation_new',
+          data: unread.data,
+          status: 'success',
+          created_at: 1814400000,
+          read: false,
+          seen: false,
+        },
+        {
+          id: '6',
+          type: 'booking_reservation_new',
+          data: unread.data,
+          status: 'success',
+          read_at: 1814400100,
+          seen_at: 1814400050,
+          created_at: 1814400000,
+          read: true,
+          seen: true,
+        },
+      ],
     });
   });
 

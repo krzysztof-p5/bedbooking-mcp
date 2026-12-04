@@ -113,7 +113,7 @@ jest ograniczony:
   tylko zatwierdzone żądania (metoda, ścieżka, treść) z limitem liczby zapisów; po każdym zapisie porównuje
   odczyt ze stanem wyjściowym i przy pierwszej niezgodności się zatrzymuje, bez automatycznych napraw.
 
-**Stan weryfikacji zapisów na żywo (2026-12-03)**
+**Stan weryfikacji zapisów na żywo (2026-12-04)**
 
 | Grupa | Sprawdzone na żywo | Tylko testy kontraktowe |
 |---|---|---|
@@ -123,7 +123,7 @@ jest ograniczony:
 | `rooms` | `update` (w tym `position`), `create`, `delete` | czy zmiana pokoju dociera do Booking.com / Airbnb (odłożone) |
 | `amenities`, `objects` | `amenities_set`, `objects_update` | — |
 | `dictionaries` | `provenances_create` / `_update`, `payment_types_create` / `_update` | — |
-| `notifications` | — | `mark_read`, `mark_seen`, `delete` (na koncie brak powiadomienia do testu) |
+| `notifications` | `mark_seen`, `mark_read`, `delete` (2026-12-04, na powiadomieniu o synchronizacji; każdy zmienia tylko swój stan, usunięte znika z listy) | — |
 | `templates` | — | `templates_update` (każdy zapis zostawia własny szablon; warto najpierw podejrzeć żądanie panelu) |
 
 ## CI

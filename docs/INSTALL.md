@@ -1,7 +1,9 @@
 # Instalacja
 
-Wersja 0.2.0 uruchamiana jest z lokalnej kopii repozytorium (publikacja w npm i paczka `.mcpb` — decyzja w M5).
-Serwer działa w trybie **tylko do odczytu**: w tej wersji nie ma jeszcze żadnego narzędzia zapisu.
+Wersja 0.2.0 uruchamiana jest z lokalnej kopii repozytorium. Pierwsze wydanie w npm (`npx bedbooking-mcp`)
+pojawi się razem z upublicznieniem repozytorium po zakończeniu prac.
+Domyślnie serwer działa w trybie **tylko do odczytu**; zapis i usuwanie włącza się jawnie
+([Zapis i usuwanie](#zapis-i-usuwanie)).
 
 ## Wymagania
 

@@ -118,9 +118,6 @@ describe('catalog consistency', () => {
     expect(flagged).toEqual([
       'bedbooking_calendar_days_remove',
       'bedbooking_calendar_days_replace',
-      'bedbooking_notifications_delete',
-      'bedbooking_notifications_mark_read',
-      'bedbooking_notifications_mark_seen',
       'bedbooking_templates_update',
     ]);
   });
@@ -2696,14 +2693,15 @@ describe('requests built by each tool', () => {
     [
       'bedbooking_notifications_list',
       {},
-      { method: 'POST', path: '/api/v2/notification/index/lang/pl/page/1/modify_date/0' },
+      // The API counts these pages from 0: the tool's first page is page 0.
+      { method: 'POST', path: '/api/v2/notification/index/lang/pl/page/0/modify_date/0' },
     ],
     [
       'bedbooking_notifications_list',
       { lang: 'en', page: 3, modified_since: '2027-03-01T00:00:00Z' },
       {
         method: 'POST',
-        path: `/api/v2/notification/index/lang/en/page/3/modify_date/${Date.UTC(2027, 2, 1) / 1000}`,
+        path: `/api/v2/notification/index/lang/en/page/2/modify_date/${Date.UTC(2027, 2, 1) / 1000}`,
       },
     ],
     ['bedbooking_templates_list', {}, { path: '/api/v2/misc/templates/' }],
@@ -3568,20 +3566,48 @@ describe('results', () => {
     expect(outcome.text).toContain('No invoice for this reservation');
   });
 
-  test('notifications report pagination and keep their nested data', async () => {
-    const notification = {
+  test('notifications report totals, unread counts and an explicit read/seen state', async () => {
+    // Shape of the live response (2026-12-04): read_at / seen_at are null until marked.
+    const unread = {
       id: '5',
       type: 'booking_reservation_new',
       data: { title: 'Nowa rezerwacja', data: { id: 9001, message: 'Rezerwacja z Booking.com' } },
-      status: 'unread',
+      status: 'success',
+      read_at: null,
+      seen_at: null,
       created_at: 1814400000,
+      deleted_at: null,
     };
+    const read = { ...unread, id: '6', read_at: 1814400100, seen_at: 1814400050 };
     const { call } = await startServer({
-      responders: [ok([notification], { next_page: '/x', max_page: 4, count: 60 })],
+      responders: [ok([unread, read], { deleted: [], count: 2, countNotRead: 1, countNotSeen: 1 })],
     });
     expect((await call('bedbooking_notifications_list', { page: 1 })).json).toEqual({
-      pagination: { page: 1, pages: 4, total: 60, has_next: true },
-      notifications: [notification],
+      pagination: { page: 1, total: 2 },
+      unread: 1,
+      unseen: 1,
+      notifications: [
+        {
+          id: '5',
+          type: 'booking_reservation_new',
+          data: unread.data,
+          status: 'success',
+          created_at: 1814400000,
+          read: false,
+          seen: false,
+        },
+        {
+          id: '6',
+          type: 'booking_reservation_new',
+          data: unread.data,
+          status: 'success',
+          read_at: 1814400100,
+          seen_at: 1814400050,
+          created_at: 1814400000,
+          read: true,
+          seen: true,
+        },
+      ],
     });
   });
 

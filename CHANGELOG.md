@@ -5,6 +5,15 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
+### Poprawione
+
+- `bedbooking_notifications_list` zwracało pustą listę: API numeruje strony powiadomień od 0, a narzędzie wysyłało
+  numer strony bez przesunięcia (sprawdzone na żywo 2026-12-04). Wynik podaje teraz liczbę nieprzeczytanych
+  i nieobejrzanych powiadomień oraz jawne `read` / `seen` przy każdym powiadomieniu; zniknęło zawsze fałszywe
+  `has_next` (odpowiedź API nie ma liczby stron).
+- `bedbooking_notifications_mark_seen`, `_mark_read` i `_delete` sprawdzone na żywym API (za zgodą właściciela):
+  opisy nie mają już uwagi o braku weryfikacji.
+
 ## [0.2.0] — 2026-12-03
 
 Narzędzia zapisu i usuwania (tryb `read-write`, usuwanie dodatkowo `--allow-destructive`) oraz tryb „na sucho".

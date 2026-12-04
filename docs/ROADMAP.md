@@ -5,7 +5,7 @@ Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w
 
 **Stan na 2026-12-03:** M0–M4 ukończone — **wydano 0.2.0**: 59 narzędzi (34 odczytu, 21 zapisu, 4 destrukcyjne)
 w trybach `read-only` / `read-write` / `--allow-destructive`, z trybem „na sucho". Zapisy sprawdzone na prawdziwym
-koncie za zgodą właściciela, poza 6 narzędziami oznaczonymi `NOT_VERIFIED_LIVE` (stan w
+koncie za zgodą właściciela, poza 3 narzędziami oznaczonymi `NOT_VERIFIED_LIVE` (stan w
 [TESTING.md](TESTING.md#praca-na-koncie-produkcyjnym)). Odłożone: ceny Airbnb, propagacja zmian pokoju do kanałów,
 pytanie 11. Dalej: M5 — przegląd bezpieczeństwa, dystrybucja, wydanie 1.0.0.
 
@@ -177,14 +177,18 @@ Kolejność według wartości dla użytkownika:
 
 ## M5 — Utwardzenie i dystrybucja
 
-- [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia po decyzji o npm / `.mcpb`)
+- [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia przy wydaniu w npm)
 - [ ] Przegląd bezpieczeństwa całości (`/security-review`)
 - [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela
-- [ ] Weryfikacja na żywo zapisów oznaczonych `NOT_VERIFIED_LIVE`, gdy będzie okazja (powiadomienie na koncie,
-      żądanie panelu przy zapisie szablonu)
+- [ ] Weryfikacja na żywo zapisów oznaczonych `NOT_VERIFIED_LIVE`, gdy będzie okazja
+  - [x] Powiadomienia: `mark_seen`, `mark_read`, `delete` (2026-12-04); przy okazji poprawiona numeracja stron
+        listy powiadomień (API liczy od 0)
+  - [ ] Szablony (najpierw żądanie panelu przy zapisie szablonu), `calendar_days_remove` / `_replace`
 - [x] Licencja: MIT (`LICENSE`, pole `license` w `package.json`, sekcja w README)
-- [ ] Decyzja: publikacja npm / paczka `.mcpb` — paczka z binariami musi dołączyć ich licencje (linuksowe
-      binaria `@napi-rs/keyring` linkują statycznie `libdbus`: AFL-2.1 OR GPL-2.0-or-later)
+- [x] Decyzja: publikacja w npm, bez paczki `.mcpb` (2026-12-04) — pierwsze wydanie w npm razem z upublicznieniem
+      repozytorium po zakończeniu prac
+- [ ] Publikacja w npm: upublicznienie repozytorium, pola `files` / `bin` / `repository` w `package.json`,
+      `npm publish --provenance` z CI, konto npm z 2FA; INSTALL i ACCESS-MODES na `npx bedbooking-mcp@<wersja>`
 - [ ] Ograniczenie do wybranych kalendarzy (`BEDBOOKING_CALENDARS`)
 - [ ] **Wydanie 1.0.0**
 
@@ -227,6 +231,7 @@ Kolejność według wartości dla użytkownika:
 | 2026-11-16 | Edycja rezerwacji przez `PUT reservation/index` (aktualizacja częściowa); `POST reservation/update` pozostaje wykluczone — zastępuje cały rekord i po cichu czyści pominięte pola |
 | 2026-11-19 | Tworzenie kalendarza (`POST calendar/index/`) poza zakresem: brak potrzeby, nieopisane pola, kalendarza nie da się usunąć przez API |
 | 2026-12-03 | Wydanie 0.2.0 bez odpowiedzi na pytanie 11 (dni oznaczone): narzędzia mówią, że przeznaczenie jest nieznane; pytanie przechodzi do M5 |
+| 2026-12-04 | Dystrybucja przez npm, bez paczki `.mcpb`: działa w każdym kliencie MCP, binaria `@napi-rs/keyring` dobiera npm (bez obowiązku dołączania ich licencji). Pierwsze wydanie w npm razem z upublicznieniem repozytorium po zakończeniu prac |
 | 2026-12-03 | Poza zakresem: wystawianie faktur, zapis ustawień konta i reset szablonów (decyzje właściciela). Słowniki bez usuwania — pozycje się ukrywa |
 | 2026-12-03 | Kolejność pokoi zmieniamy jak panel — `position` w `room/update` (API nie przenumerowuje pozostałych pokoi); `room/sort` poza zakresem, bo odpowiada 401 |
 | 2026-12-03 | Edycja obiektu wycofana: test na żywo pokazał, że `PUT object/index/` według specyfikacji czyści numer konta i pomija `phone2`. Zapisy o formacie wziętym tylko ze specyfikacji testujemy na żywo przed oddaniem; dla pól wrażliwych (konto, płatności) najpierw podglądamy żądanie panelu |

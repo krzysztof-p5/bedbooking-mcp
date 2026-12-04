@@ -2,9 +2,10 @@ import { readFileSync, statSync, type Stats } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { REMOTE_ENV_KEYS } from './remote/config.js';
 
 /**
- * Keys an env file may set: the credentials and the server options. Anything
+ * Keys an env file may set: the credentials and the server options, local and remote. Anything
  * else is refused so that a typo does not silently leave a setting at its default.
  */
 export const ENV_FILE_KEYS: readonly string[] = [
@@ -15,6 +16,8 @@ export const ENV_FILE_KEYS: readonly string[] = [
   'BEDBOOKING_GROUPS',
   'BEDBOOKING_DENY_TOOLS',
   'BEDBOOKING_DRY_RUN',
+  // Settings of "serve" (docs/REMOTE.md)
+  ...REMOTE_ENV_KEYS,
 ];
 
 /** An env file that cannot be used. Messages name keys and paths, never values. */

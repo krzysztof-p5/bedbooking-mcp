@@ -222,7 +222,8 @@ describe.skipIf(!enabled)('live read tools (production account, read-only)', () 
     });
 
     test('price matrix: periods per room and channel', async () => {
-      const period = { standard: 'object', price_day_from: 'string', price_day_to: 'string' };
+      // A period can have no standard price (only an external pricing ID), so "standard" is optional.
+      const period = { 'standard?': 'object', price_day_from: 'string', price_day_to: 'string' };
       const data = await expectShape(
         'bedbooking_prices_get_matrix',
         { id_object, id_calendar, date_from: daysFromNow(0), date_to: daysFromNow(30) },
@@ -338,11 +339,19 @@ describe.skipIf(!enabled)('live read tools (production account, read-only)', () 
         {},
         { success: 'number', warning: 'number', failed: 'number' },
       );
-      await expectShape(
+      const list = await expectShape(
         'bedbooking_notifications_list',
         {},
-        { pagination: { page: 'number' }, notifications: [{ id: ID, type: 'string' }] },
+        {
+          pagination: { page: 'number', 'total?': 'number' },
+          'unread?': 'number',
+          notifications: [{ id: ID, type: 'string', read: 'boolean', seen: 'boolean' }],
+        },
       );
+      // An empty first page while the API reports notifications means the page numbering is off.
+      const total = Number(field(list, 'pagination', 'total') ?? 0);
+      const listed = (field(list, 'notifications') as unknown[]).length;
+      expect(listed > 0, `total ${total}, first page ${listed}`).toBe(total > 0);
     });
 
     test('templates: list, default ones, and get by ID (404 for a default template)', async () => {

@@ -6,7 +6,7 @@ import {
   type AccessLevel,
   type Operation,
 } from '../src/operation-policy.js';
-import { allowedOperations, decide, groupLimit } from '../src/policy.js';
+import { allowedOperations, configCeiling, decide, groupLimit, narrowConfig } from '../src/policy.js';
 
 const operation = (
   access: AccessLevel,
@@ -126,7 +126,7 @@ describe('repository policy under real configurations', () => {
   const levels = (ops: Operation[]) => new Set(ops.map((op) => op.access));
 
   test('no excluded or credential operation is loaded', () => {
-    expect(policy.operations).toHaveLength(66);
+    expect(policy.operations).toHaveLength(59);
     const paths = policy.operations.map((op) => `${op.method} ${op.path}`);
     for (const forbidden of ['/user/register', '/user/reset', '/user/password', '/authorize']) {
       expect(paths.filter((path) => path.includes(forbidden))).toEqual([]);
@@ -134,6 +134,17 @@ describe('repository policy under real configurations', () => {
     expect(paths).not.toContain('PUT /api/v2/user/index/');
     // Out of scope by the owner's decision: a calendar cannot be deleted through the API.
     expect(paths).not.toContain('POST /api/v2/calendar/index/');
+    // Likewise an object: the account has one and the API cannot delete one.
+    expect(paths).not.toContain('POST /api/v2/object/index/');
+    // Room amenities are saved through amentity/index, as the panel does; these two formats are unknown.
+    expect(paths).not.toContain('POST /api/v2/amentity/room');
+    expect(paths).not.toContain('POST /api/v2/amentity/batch');
+    // Answers 401 even with a fresh token; rooms are reordered through room/update instead.
+    expect(paths).not.toContain('POST /api/v2/room/sort');
+    // Owner's decisions: an invoice cannot be undone, account settings and a reset of every template are not needed.
+    expect(paths).not.toContain('POST /api/v2/invoice/index/id_reservation/{id_reservation}');
+    expect(paths).not.toContain('PUT /api/v2/user/update');
+    expect(paths).not.toContain('POST /api/v2/template/reset');
   });
 
   test('an unconfigured server permits reads only', () => {
@@ -146,13 +157,13 @@ describe('repository policy under real configurations', () => {
   test('read-write adds writes but nothing destructive', () => {
     const ops = allowed(['--mode', 'read-write']);
     expect(levels(ops)).toEqual(new Set(['read', 'write']));
-    expect(ops).toHaveLength(61);
+    expect(ops).toHaveLength(55);
     expect(ops.map((op) => op.tool)).not.toContain('bedbooking_reservations_delete');
   });
 
   test('destructive operations need the explicit flag', () => {
     const ops = allowed(['--mode', 'read-write', '--allow-destructive']);
-    expect(ops).toHaveLength(66);
+    expect(ops).toHaveLength(59);
     expect(ops.map((op) => op.tool)).toContain('bedbooking_reservations_delete');
   });
 
@@ -163,5 +174,72 @@ describe('repository policy under real configurations', () => {
     expect(ops.map((op) => op.tool)).toContain('bedbooking_reservations_create');
     expect(ops.map((op) => op.tool)).not.toContain('bedbooking_rooms_update');
     expect(ops.map((op) => op.tool)).not.toContain('bedbooking_prices_get_matrix');
+  });
+});
+
+describe('narrowConfig: remote token scopes (docs/REMOTE.md)', () => {
+  const full = config({ mode: 'read-write', allowDestructive: true, groups: { rooms: 'rw', prices: 'ro' } });
+  const ops = [operation('read'), operation('write'), operation('destructive'), operation('write', 'prices')];
+  const permitted = (cfg: Config) => allowedOperations(ops, cfg).map((op) => op.tool);
+
+  test('a read ceiling leaves only reads, in every group', () => {
+    const narrowed = narrowConfig(full, 'read');
+    expect(permitted(narrowed)).toEqual(['bedbooking_rooms_read']);
+    expect(narrowed.mode).toBe('read-only');
+    expect(narrowed.allowDestructive).toBe(false);
+    expect([...narrowed.groups]).toEqual([
+      ['rooms', 'ro'],
+      ['prices', 'ro'],
+    ]);
+  });
+
+  test('a write ceiling removes destructive operations only', () => {
+    expect(permitted(narrowConfig(full, 'write'))).toEqual([
+      'bedbooking_rooms_read',
+      'bedbooking_rooms_write',
+    ]);
+  });
+
+  test('a destructive ceiling changes nothing', () => {
+    expect(narrowConfig(full, 'destructive')).toBe(full);
+  });
+
+  test('never widens: a token cannot unlock what the server does not allow', () => {
+    const readOnly = config({ groups: { rooms: 'ro' } });
+    for (const ceiling of ['read', 'write', 'destructive'] as const) {
+      expect(permitted(narrowConfig(readOnly, ceiling))).toEqual(['bedbooking_rooms_read']);
+    }
+    const noDestructive = config({ mode: 'read-write', groups: { rooms: 'rw' } });
+    expect(permitted(narrowConfig(noDestructive, 'destructive'))).not.toContain(
+      'bedbooking_rooms_destructive',
+    );
+  });
+
+  test('keeps the deny list and the set of enabled groups', () => {
+    const cfg = config({
+      mode: 'read-write',
+      groups: { rooms: 'rw' },
+      denyTools: new Set(['bedbooking_rooms_read']),
+    });
+    const narrowed = narrowConfig(cfg, 'read');
+    expect(narrowed.denyTools).toBe(cfg.denyTools);
+    expect(permitted(narrowed)).toEqual([]);
+  });
+});
+
+describe('configCeiling', () => {
+  test('is the highest level any enabled group allows', () => {
+    expect(configCeiling(config())).toBe('read');
+    expect(configCeiling(config({ mode: 'read-write', groups: { rooms: 'ro', prices: 'rw' } }))).toBe(
+      'write',
+    );
+    expect(
+      configCeiling(config({ mode: 'read-write', allowDestructive: true, groups: { rooms: 'rw' } })),
+    ).toBe('destructive');
+    // Every group capped at ro: the global mode does not matter.
+    expect(
+      configCeiling(config({ mode: 'read-write', allowDestructive: true, groups: { rooms: 'ro' } })),
+    ).toBe('read');
+    expect(configCeiling(config({ groups: {} }))).toBeNull();
   });
 });

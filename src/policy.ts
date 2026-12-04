@@ -34,6 +34,32 @@ export function decide(operation: Operation, config: Config): Decision {
   return { allowed: true };
 }
 
+/**
+ * Narrows a configuration so it grants at most `ceiling` anywhere. Used for
+ * remote requests, whose token may grant less than the server is configured
+ * for (docs/REMOTE.md). It never widens anything.
+ */
+export function narrowConfig(config: Config, ceiling: AccessLevel): Config {
+  if (ceiling === 'destructive') return config;
+  if (ceiling === 'write') return { ...config, allowDestructive: false };
+  return {
+    ...config,
+    mode: 'read-only',
+    allowDestructive: false,
+    groups: new Map([...config.groups.keys()].map((group) => [group, 'ro' as const])),
+  };
+}
+
+/** Highest access level the configuration grants in any group, or null if every group is disabled. */
+export function configCeiling(config: Config): AccessLevel | null {
+  let best: AccessLevel | null = null;
+  for (const group of config.groups.keys()) {
+    const limit = groupLimit(group, config);
+    if (limit !== null && (best === null || rank(limit) > rank(best))) best = limit;
+  }
+  return best;
+}
+
 export function allowedOperations(operations: readonly Operation[], config: Config): Operation[] {
   return operations.filter((operation) => decide(operation, config).allowed);
 }

@@ -1,10 +1,13 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { TerminalError } from '../src/auth/terminal.js';
 import { EXIT_CONFIG_ERROR, EXIT_FAILURE, EXIT_OK, readVersion, run, type CliIo } from '../src/cli.js';
 import { EnvFileError, type EnvFile } from '../src/env-file.js';
-import { fakeFetch, memoryStore } from './helpers.js';
+import type { Server } from 'node:http';
+import { request as httpRequest } from 'node:http';
+import { boundPort } from '../src/remote/http.js';
+import { fakeFetch, json, memoryStore } from './helpers.js';
 
 const HASH = '5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8';
 
@@ -91,7 +94,104 @@ describe('run: server', () => {
     expect(await run(['--help'], {}, help.io)).toBe(EXIT_OK);
     expect(help.out.join('')).toContain('--allow-destructive');
     expect(help.out.join('')).toContain('auth login');
+    expect(help.out.join('')).toContain('bedbooking-mcp serve');
+    expect(help.out.join('')).toContain('BEDBOOKING_OAUTH_ALLOWED_SUBJECTS');
     expect(help.transportsCreated()).toBe(0);
+  });
+});
+
+describe('run: serve', () => {
+  const REMOTE = {
+    BEDBOOKING_PUBLIC_URL: 'https://mcp.example.com/mcp',
+    BEDBOOKING_OAUTH_ISSUER: 'https://auth.example.com',
+    BEDBOOKING_OAUTH_ALLOWED_SUBJECTS: 'owner-1',
+    BEDBOOKING_HTTP_PORT: '0',
+  };
+  const started: Server[] = [];
+  afterEach(async () => {
+    await Promise.all(started.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
+  });
+  const serveHarness = (...responses: Response[]) => {
+    const http = fakeFetch(...responses);
+    const h = harness({ fetch: http.fetch, onHttpServer: (server) => void started.push(server) });
+    return { ...h, http };
+  };
+
+  test('missing remote settings stop startup before anything listens', async () => {
+    const h = serveHarness();
+    expect(await run(['serve'], { BEDBOOKING_PUBLIC_URL: REMOTE.BEDBOOKING_PUBLIC_URL }, h.io)).toBe(
+      EXIT_CONFIG_ERROR,
+    );
+    expect(h.err.join('')).toMatch(/configuration error: BEDBOOKING_OAUTH_ISSUER is required/);
+    expect(started).toHaveLength(0);
+    expect(h.http.calls).toHaveLength(0);
+  });
+
+  test('the remote settings are not required without "serve"', async () => {
+    const h = serveHarness();
+    expect(await run([], {}, h.io)).toBeNull();
+    expect(h.transportsCreated()).toBe(1);
+    expect(started).toHaveLength(0);
+  });
+
+  test('issuer metadata naming another issuer stops startup', async () => {
+    const h = serveHarness(
+      json(200, { issuer: 'https://evil.example.com', jwks_uri: 'https://evil.example.com/k' }),
+    );
+    expect(await run(['serve'], REMOTE, h.io)).toBe(EXIT_CONFIG_ERROR);
+    expect(h.err.join('')).toMatch(/configuration error: .*names issuer "https:\/\/evil\.example\.com"/);
+    expect(started).toHaveLength(0);
+  });
+
+  test('discovers the key set, listens over HTTP instead of stdio and serves the resource metadata', async () => {
+    const h = serveHarness(
+      json(200, { issuer: 'https://auth.example.com', jwks_uri: 'https://auth.example.com/jwks' }),
+    );
+    expect(await run(['serve', '--mode', 'read-write'], REMOTE, h.io)).toBeNull();
+    expect(h.transportsCreated()).toBe(0);
+    expect(h.out).toEqual([]);
+    expect(h.http.calls.map((call) => call.url)).toEqual([
+      'https://auth.example.com/.well-known/oauth-authorization-server',
+    ]);
+    expect(started).toHaveLength(1);
+    const port = boundPort(started[0] as Server);
+    expect(h.err.join('')).toContain(
+      `remote server started {"host":"127.0.0.1","port":${port},"publicUrl":"https://mcp.example.com/mcp"`,
+    );
+
+    const body = await new Promise<string>((resolve, reject) => {
+      httpRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          path: '/.well-known/oauth-protected-resource/mcp',
+          headers: { Host: 'mcp.example.com' },
+        },
+        (res) => {
+          let text = '';
+          res.on('data', (chunk: Buffer) => (text += chunk.toString()));
+          res.on('end', () => resolve(text));
+        },
+      )
+        .on('error', reject)
+        .end();
+    });
+    expect(JSON.parse(body)).toMatchObject({
+      resource: 'https://mcp.example.com/mcp',
+      authorization_servers: ['https://auth.example.com'],
+      scopes_supported: ['bedbooking:read', 'bedbooking:write'],
+    });
+  });
+
+  test('an explicit JWKS address skips discovery, and serve takes the usual mode options', async () => {
+    const h = serveHarness();
+    const env = { ...REMOTE, BEDBOOKING_OAUTH_JWKS_URL: 'https://auth.example.com/jwks' };
+    expect(await run(['serve', '--mode', 'read-only', '--allow-destructive'], env, h.io)).toBe(
+      EXIT_CONFIG_ERROR,
+    );
+    expect(await run(['serve'], env, h.io)).toBeNull();
+    expect(h.http.calls).toHaveLength(0);
+    expect(started).toHaveLength(1);
   });
 });
 

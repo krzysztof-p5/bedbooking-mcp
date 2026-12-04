@@ -5,6 +5,15 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
+### Dodane
+
+- Dostęp zdalny: `bedbooking-mcp serve` uruchamia serwer MCP przez Streamable HTTP z autoryzacją OAuth 2.1 według
+  specyfikacji MCP — jeden serwer dla claude.ai (także w aplikacji mobilnej), Claude Desktop i Claude Code bez
+  instalowania na urządzeniach. Serwer weryfikuje tokeny JWT zewnętrznego dostawcy tożsamości (wystawca, `aud`,
+  podpis), przyjmuje tylko konta z listy `BEDBOOKING_OAUTH_ALLOWED_SUBJECTS`, a zakresy `bedbooking:read` /
+  `bedbooking:write` / `bedbooking:destructive` zawężają tryb dla każdego żądania. Konfiguracja, model zagrożeń
+  i przykład wdrożenia: [docs/REMOTE.md](docs/REMOTE.md).
+
 ### Poprawione
 
 - `bedbooking_notifications_list` zwracało pustą listę: API numeruje strony powiadomień od 0, a narzędzie wysyłało

@@ -35,6 +35,18 @@ ani testów powtarzających implementację.
   logowania, jedno odświeżenie przy równoległych żądaniach.
 - Odrzucenie adresu bazowego innego niż HTTPS oraz przekierowań.
 
+### Tryb zdalny (`serve`)
+
+- Prawdziwy serwer HTTP na `127.0.0.1` (port losowy), prawdziwy weryfikator tokenów i klient MCP z SDK; atrapą są
+  tylko JWKS dostawcy tożsamości i API BedBooking. Tokeny podpisujemy kluczami generowanymi w teście.
+- Odrzucenia: brak tokenu, token w adresie, wygasły, obcy `aud` / `iss`, bez `sub` lub `exp`, `alg: none`, HMAC
+  z kluczem publicznym, inny klucz pod znanym `kid`, obce `sub`, brak zakresu — każde z właściwym kodem
+  i nagłówkiem `WWW-Authenticate`, bez żadnego żądania do BedBooking.
+- Zakres tokenu zawęża listę narzędzi i strażnika, ale nigdy nie rozszerza konfiguracji serwera.
+- Token klienta MCP nie pojawia się w ruchu do BedBooking ani w logach; audyt nie zawiera argumentów ani danych.
+- Sprawdzenia `Host`, `Origin`, limitu ciała i przekierowań przy pobieraniu JWKS mają testy, które przestają
+  przechodzić po wyłączeniu danego sprawdzenia (sprawdzone mutacjami 2026-12-04).
+
 ### Każde narzędzie
 
 1. Zbudowane żądanie: metoda, ścieżka (w tym segmenty opcjonalne), ciało i jego kodowanie.

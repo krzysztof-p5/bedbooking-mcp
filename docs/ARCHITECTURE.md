@@ -5,13 +5,14 @@
 | Element | Wybór | Uzasadnienie |
 |---|---|---|
 | Język | TypeScript, Node.js 22.12+ | Oficjalny SDK MCP, uruchamianie przez `npx` w Claude Desktop i Claude Code bez instalowania środowiska |
-| MCP | `@modelcontextprotocol/sdk` | Implementacja referencyjna; transport stdio |
+| MCP | `@modelcontextprotocol/sdk` | Implementacja referencyjna; transport stdio, zdalnie Streamable HTTP ([REMOTE.md](REMOTE.md)) |
 | Walidacja | `zod` | Schematy wejścia narzędzi; SDK generuje z nich JSON Schema |
 | HTTP | wbudowany `fetch` | Brak dodatkowej zależności |
 | Poświadczenia | `@napi-rs/keyring` | Dostęp do magazynu systemowego |
+| Tokeny OAuth (tryb zdalny) | `jose` | Weryfikacja JWT i JWKS bez własnej kryptografii |
 | Testy | `vitest` | Szybkie, dobre mocki, testy tabelaryczne |
 
-Zależności produkcyjne ograniczamy do tych trzech bibliotek.
+Zależności produkcyjne ograniczamy do tych czterech bibliotek.
 
 ## Warstwy
 
@@ -37,7 +38,7 @@ Układ katalogów (pliki oznaczone ✅ istnieją):
 
 ```
 src/
-  cli.ts              ✅ punkt wejścia: serwer albo podkomenda `auth`
+  cli.ts              ✅ punkt wejścia: serwer stdio, `serve` (HTTP) albo podkomenda `auth`
   server.ts           ✅ serwer MCP, narzędzie bedbooking_server_info
   config.ts           ✅ parsowanie i walidacja konfiguracji
   policy.ts           ✅ algorytm z ACCESS-MODES.md
@@ -53,6 +54,9 @@ src/
   auth/terminal.ts    ✅ prompt bez echa
   auth/status.ts      ✅ stan uwierzytelnienia dla bedbooking_server_info
   logging.ts          ✅ stderr + redakcja sekretów
+  remote/config.ts    ✅ ustawienia `serve` (adres publiczny, wystawca, dozwolone `sub`)
+  remote/auth.ts      ✅ weryfikacja tokenów JWT, zakresy, odkrywanie JWKS
+  remote/http.ts      ✅ serwer HTTP: metadane zasobu, Host/Origin, uwierzytelnienie, MCP na żądanie
 test/
 docs/
 ```

@@ -6,7 +6,7 @@ import { sha1Hex } from '../src/auth/credentials.js';
 import { EXIT_CONFIG_ERROR, EXIT_OK, run, type CliIo } from '../src/cli.js';
 import { boundPort } from '../src/remote/http.js';
 import { deriveKeys } from '../src/remote/login/keys.js';
-import { USER_FAILURES } from '../src/remote/login/limiter.js';
+import { TOTAL_FAILURES, USER_FAILURES } from '../src/remote/login/limiter.js';
 import { hotp, totpCounter } from '../src/remote/login/totp.js';
 import { json, memoryStore, tokenResponse, type RecordedCall } from './helpers.js';
 
@@ -615,6 +615,24 @@ describe('built-in sign-in: refusing strangers and guesses', () => {
     expect(s.bb.signIns()).toHaveLength(signInsBefore);
     // Other logins still work.
     expect((await signIn(s.port, params, STAFF)).status).toBe(303);
+  });
+
+  test('made-up logins cannot lock the allowed users out', async () => {
+    const { s, params } = await prepared();
+    // More failures than the total limit allows, none of them with a login on the list.
+    for (let i = 0; i < TOTAL_FAILURES + 5; i++) {
+      const res = await signIn(s.port, params, { login: `stranger${i}@example.com`, password: 'guess' });
+      expect(res.status).toBe(401);
+    }
+    expect(s.bb.calls).toEqual([]);
+    expect((await signIn(s.port, params, OWNER)).status).toBe(303);
+  });
+
+  test('a made-up login is throttled like an allowed one, so throttling does not reveal the list', async () => {
+    const { s, params } = await prepared();
+    const stranger = { login: 'stranger@example.com', password: 'guess' };
+    for (let i = 0; i < USER_FAILURES; i++) expect((await signIn(s.port, params, stranger)).status).toBe(401);
+    expect((await signIn(s.port, params, stranger)).status).toBe(429);
   });
 
   test('with TOTP required, a missing or wrong code stops the sign-in before BedBooking, and a code works once', async () => {

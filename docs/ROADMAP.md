@@ -182,6 +182,12 @@ Kolejność według wartości dla użytkownika:
 
 - [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia przy wydaniu w npm)
 - [ ] Przegląd bezpieczeństwa całości (`/security-review`)
+  - [x] Przegląd kodu przed wdrożeniem zdalnym (2026-12-16): logowanie wbudowane, HTTP, tokeny, plik `.env`,
+        pliki wdrożenia, zgodność SECURITY.md z kodem. Poprawione: blokada logowania wszystkim wymyślonymi loginami,
+        `deploy/bedbooking.env` nieignorowany przez git; TOTP wymagany przy serwerze z internetu; SECURITY.md
+        zaktualizowany (bez rzekomego skanu sekretów w CI, dane osobowe w dzienniku audytu)
+  - [ ] Sprawdzić na serwerze: konfiguracja Apache / Cloudflare (Full strict, origin niedostępny z pominięciem
+        Cloudflare, limit żądań dla `POST /oauth/authorize`); od ilu nieudanych logowań BedBooking blokuje konto
 - [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela
 - [ ] Weryfikacja na żywo zapisów oznaczonych `NOT_VERIFIED_LIVE`, gdy będzie okazja
   - [x] Powiadomienia: `mark_seen`, `mark_read`, `delete` (2026-12-04); przy okazji poprawiona numeracja stron
@@ -218,7 +224,7 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
       (rejestracja dynamiczna, kod + PKCE `S256`, rotacja tokenów odświeżania, RFC 9207), logowanie loginem
       i hasłem BedBooking sprawdzanym w BedBooking, narzędzia w imieniu zalogowanej osoby. Bez stanu na dysku:
       tokeny szyfrowane (JWE A256GCM) kluczem z `BEDBOOKING_SERVER_SECRET`, rejestracja podpisana w `client_id`.
-      Lista dozwolonych loginów, limity prób (5 na login, 30 łącznie / 15 min), opcjonalny TOTP (`bedbooking-mcp
+      Lista dozwolonych loginów, limity prób (5 na login, 30 łącznie na loginach z listy / 15 min), opcjonalny TOTP (`bedbooking-mcp
       totp <login>`), adresy powrotu tylko na `claude.ai` / `claude.com` / localhost, uprawnienia wybierane na
       każdym urządzeniu. 20 zabezpieczeń sprawdzonych mutacjami. Obraz Dockera sprawdzony lokalnie
 - [x] Pierwsze połączenie z claude.ai (2026-12-16), przez tymczasowy tunel Cloudflare do serwera na komputerze
@@ -276,4 +282,5 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 | 2026-12-04 | Dostęp zdalny przez Streamable HTTP + OAuth 2.1 (`serve`); serwer tylko weryfikuje tokeny JWT zewnętrznego dostawcy tożsamości, nie jest serwerem autoryzacji. Bezstanowo, jedna instancja serwera MCP na żądanie, uprawnienia = konfiguracja ∩ zakresy tokenu; lista dozwolonych `sub` wymagana; token klienta nigdy nie trafia do BedBooking |
 | 2026-12-15 | **Zmiana decyzji z 2026-12-04:** domyślnie serwer sam prowadzi logowanie (wbudowany serwer autoryzacji OAuth 2.1) loginem i hasłem BedBooking, z opcjonalnym TOTP. Powód: każdy właściciel obiektu, który pobierze projekt, i tak ma konto BedBooking, a wymóg zewnętrznego dostawcy byłby barierą. Narzędzia działają poświadczeniami zalogowanej osoby, więc konfiguracja serwera nie zawiera poświadczeń BedBooking. Każdy obiekt stawia własną instancję — bez wspólnej instancji dla wielu obiektów (dane gości cudzych obiektów, RODO). Zewnętrzny dostawca zostaje jako opcja |
 | 2026-12-09 | Dostawca tożsamości: WorkOS AuthKit (usługa w chmurze, wspiera MCP: CIMD/DCR, Resource Indicators). Poziom dostępu z claimu `permissions` (RBAC), bo AuthKit nie ma własnych zakresów — uprawnienia są per konto, nie per klient. Wdrożenie: Docker za Apache (mod_proxy) i Cloudflare (TLS Full strict) |
+| 2026-12-16 | Przegląd bezpieczeństwa przed wdrożeniem: TOTP obowiązkowy przy serwerze dostępnym z internetu (w kodzie nadal opcja, bo lokalne próby go nie potrzebują); loginy spoza listy nie liczą się do wspólnego limitu prób; blokowanie znanego loginu (5 prób / 15 min) przyjęte jako cena ochrony konta BedBooking |
 | 2026-12-04 | Nowa zależność produkcyjna `jose` (weryfikacja JWT i JWKS) — kryptografii tokenów nie piszemy sami; była już w drzewie zależności przez SDK MCP |

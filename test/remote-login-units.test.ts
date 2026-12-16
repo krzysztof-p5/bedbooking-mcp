@@ -217,6 +217,20 @@ describe('token codec', () => {
     });
   });
 
+  test('access and refresh tokens carry their family; older tokens fall back to their own id', async () => {
+    const withFamily = { ...grant, family: 'fam-1' };
+    expect(await codec.open('refresh', await codec.issue('refresh', withFamily))).toMatchObject({
+      family: 'fam-1',
+    });
+    expect(await codec.open('access', await codec.issue('access', withFamily))).toMatchObject({
+      family: 'fam-1',
+    });
+    // A token issued without a family (before this claim existed) is its own family,
+    // so revoking it still reaches the tokens later refreshed from it.
+    const legacy = await codec.open('refresh', await codec.issue('refresh', { ...grant, family: undefined }));
+    expect(legacy.family).toBe(legacy.id);
+  });
+
   test('one kind never passes for another', async () => {
     const code = await codec.issue('code', grant);
     const access = await codec.issue('access', grant);

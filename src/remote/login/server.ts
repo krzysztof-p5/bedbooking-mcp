@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { sha1Hex, type Credentials } from '../../auth/credentials.js';
 import { AuthError, createTokenManager, type TokenManager } from '../../auth/token-manager.js';
@@ -11,7 +11,7 @@ import { createClientRegistry, redirectMatches, RegistrationError, type Client }
 import { deriveKeys, safeEqual } from './keys.js';
 import { createLoginLimiter } from './limiter.js';
 import { errorPage, signInPage } from './page.js';
-import { ACCESS_LIFETIME_S, createTokenCodec, InvalidTokenError } from './tokens.js';
+import { ACCESS_LIFETIME_S, createTokenCodec, InvalidTokenError, REFRESH_LIFETIME_S } from './tokens.js';
 import { verifyTotp } from './totp.js';
 
 /**
@@ -89,6 +89,13 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
   const limiter = createLoginLimiter(now, (login) => auth.allowedUsers.has(login));
   const usedCodes = expiringSet(now);
   const spentRefreshTokens = expiringSet(now);
+  /**
+   * Token families revoked because a spent refresh token was presented again:
+   * one of the two holders is not the rightful client, and the server cannot
+   * tell which, so neither keeps access. An entry outlives every token the
+   * family could still hold (no new ones are issued once it is revoked).
+   */
+  const revokedFamilies = expiringSet(now);
   /** The last TOTP time step accepted per login: a code works once. */
   const lastTotpStep = new Map<string, number>();
   const offeredLevels: AccessLevel[] =
@@ -356,7 +363,13 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
 
   async function issueTokens(
     res: ServerResponse,
-    grant: { credentials: Credentials; level: AccessLevel; clientId: string; clientName: string },
+    grant: {
+      credentials: Credentials;
+      level: AccessLevel;
+      clientId: string;
+      clientName: string;
+      family: string;
+    },
   ) {
     // The server's configuration may have shrunk since the sign-in.
     const level =
@@ -367,7 +380,13 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
           : ceiling;
     if (level === null)
       throw new HttpError(400, 'invalid_grant', 'the server configuration allows no access');
-    const narrowed = { ...grant, level };
+    const narrowed = {
+      credentials: grant.credentials,
+      level,
+      clientId: grant.clientId,
+      clientName: grant.clientName,
+      family: grant.family,
+    };
     const [accessToken, refreshToken] = await Promise.all([
       codec.issue('access', narrowed),
       codec.issue('refresh', narrowed),
@@ -417,7 +436,8 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
         throw invalid('the PKCE code_verifier does not match');
       }
       if (!isAllowed(grant.credentials.username)) throw invalid('this login is no longer allowed');
-      await issueTokens(res, grant);
+      // Each sign-in starts a new token family.
+      await issueTokens(res, { ...grant, family: randomUUID() });
       return;
     }
 
@@ -430,8 +450,14 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
         throw error;
       }
       if (grant.clientId !== client.clientId) throw invalid('the refresh token was issued to another client');
-      // Rotation: a refresh token works once; a second use means it was copied.
-      if (spentRefreshTokens.has(grant.id)) throw invalid('the refresh token has already been used');
+      if (revokedFamilies.has(grant.family)) throw invalid('the refresh token has been revoked');
+      // Rotation: a refresh token works once; a second use means it was copied,
+      // so every token descended from it is revoked (OAuth 2.0 Security BCP, 4.14.2).
+      if (spentRefreshTokens.has(grant.id)) {
+        revokedFamilies.add(grant.family, now() + REFRESH_LIFETIME_S * 1000);
+        logger.warn('refresh token reused; its token family is revoked', { client: client.name });
+        throw invalid('the refresh token has already been used');
+      }
       spentRefreshTokens.add(grant.id, grant.expiresAt);
       if (!isAllowed(grant.credentials.username)) throw invalid('this login is no longer allowed');
       await issueTokens(res, grant);
@@ -520,6 +546,9 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
           });
         }
         throw error;
+      }
+      if (revokedFamilies.has(grant.family)) {
+        throw new TokenError('invalid_token', 'the access token has been revoked');
       }
       if (!isAllowed(grant.credentials.username)) {
         throw new TokenError('forbidden', 'this account is not allowed to use the server');

@@ -9,6 +9,10 @@ import { ACCESS_LEVELS, type AccessLevel } from '../../operation-policy.js';
  * BedBooking login and password hash, so the server keeps no session store,
  * and the client holding it can neither read nor alter it. The `typ` header
  * and the audience keep the three kinds from standing in for one another.
+ *
+ * Access and refresh tokens also carry a family: the id of the sign-in they
+ * descend from, kept through every refresh, so that the server can revoke the
+ * whole chain when a spent refresh token comes back.
  */
 
 export const CODE_LIFETIME_S = 60;
@@ -27,6 +31,8 @@ export interface Grant {
   level: AccessLevel;
   clientId: string;
   clientName: string;
+  /** The sign-in this token descends from; access and refresh tokens only. */
+  family?: string;
 }
 
 export interface CodeGrant extends Grant {
@@ -39,7 +45,11 @@ export interface TokenCodec {
   issue(kind: 'access' | 'refresh', grant: Grant): Promise<string>;
   /** Throws for anything that is not a current token of this kind. */
   open(kind: 'code', token: string): Promise<CodeGrant & { id: string; expiresAt: number }>;
-  open(kind: 'access' | 'refresh', token: string): Promise<Grant & { id: string; expiresAt: number }>;
+  /** `family` falls back to the token's own id for tokens issued before families existed. */
+  open(
+    kind: 'access' | 'refresh',
+    token: string,
+  ): Promise<Grant & { id: string; expiresAt: number; family: string }>;
 }
 
 export class InvalidTokenError extends Error {
@@ -71,7 +81,8 @@ export function createTokenCodec(options: {
       client_id: grant.clientId,
       cn: grant.clientName,
     };
-    if ('redirectUri' in grant) {
+    if (kind !== 'code' && grant.family !== undefined) claims.fam = grant.family;
+    if (kind === 'code' && 'redirectUri' in grant) {
       claims.ru = grant.redirectUri;
       claims.cc = grant.codeChallenge;
     }
@@ -101,7 +112,7 @@ export function createTokenCodec(options: {
     } catch (error) {
       throw new InvalidTokenError(`not a valid ${kind}`, { cause: error });
     }
-    const { u, p, lvl, client_id: clientId, cn, ru, cc } = payload;
+    const { u, p, lvl, client_id: clientId, cn, ru, cc, fam } = payload;
     if (
       typeof u !== 'string' ||
       typeof p !== 'string' ||
@@ -118,7 +129,7 @@ export function createTokenCodec(options: {
       id: payload.jti as string,
       expiresAt: (payload.exp as number) * 1000,
     };
-    if (kind !== 'code') return grant;
+    if (kind !== 'code') return { ...grant, family: typeof fam === 'string' ? fam : grant.id };
     if (typeof ru !== 'string' || typeof cc !== 'string') throw new InvalidTokenError('not a valid code');
     return { ...grant, redirectUri: ru, codeChallenge: cc };
   };

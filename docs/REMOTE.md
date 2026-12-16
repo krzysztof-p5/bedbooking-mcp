@@ -104,8 +104,11 @@ Endpointy: `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth
 - **Rejestracja klienta** nie jest przechowywana: `client_id` zawiera ją podpisaną kluczem serwera (adresy powrotu,
   nazwa, sposób uwierzytelnienia). Klient poufny dostaje `client_secret` wyprowadzony z `client_id`.
 - **Jednorazowość:** kod działa raz; token odświeżania jest wymieniany przy każdym użyciu i ponowne użycie starego
-  jest odrzucane. Te listy są w pamięci (po restarcie zużyty kod i tak już wygasł, a stary token odświeżania
-  zadziała najwyżej jeszcze raz).
+  jest odrzucane. Tokeny dostępu i odświeżania z jednego logowania tworzą **rodzinę** (claim `fam`); ponowne
+  użycie zużytego tokenu odświeżania unieważnia całą rodzinę, także tokeny potomne wydane wcześniej (serwer nie
+  wie, który z dwóch posiadaczy jest prawowity, więc oba muszą zalogować się ponownie). Inne logowania tego samego
+  loginu działają dalej. Te listy są w pamięci (po restarcie zużyty kod i tak już wygasł, a stary token
+  odświeżania zadziała najwyżej jeszcze raz; unieważnienie rodziny też ginie przy restarcie).
 - **Wylogowanie wszystkich urządzeń:** zmiana `BEDBOOKING_SERVER_SECRET` (unieważnia też klucze TOTP). Usunięcie
   loginu z `BEDBOOKING_ALLOWED_USERS` odcina go od razu, także z ważnym tokenem. Zmiana hasła w BedBooking
   sprawia, że stare tokeny przestają działać przy następnym logowaniu serwera do BedBooking.

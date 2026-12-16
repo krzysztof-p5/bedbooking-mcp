@@ -4,12 +4,13 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5
 (M6 — dostęp zdalny — dodany 2026-12-04, jeszcze bez zgłoszeń).
 
-**Stan na 2026-12-03:** M0–M4 ukończone — **wydano 0.2.0**: 59 narzędzi (34 odczytu, 21 zapisu, 4 destrukcyjne)
+**Stan na 2026-12-16:** M0–M4 ukończone — **wydano 0.2.0**: 59 narzędzi (34 odczytu, 21 zapisu, 4 destrukcyjne)
 w trybach `read-only` / `read-write` / `--allow-destructive`, z trybem „na sucho". Zapisy sprawdzone na prawdziwym
 koncie za zgodą właściciela, poza 3 narzędziami oznaczonymi `NOT_VERIFIED_LIVE` (stan w
 [TESTING.md](TESTING.md#praca-na-koncie-produkcyjnym)). Odłożone: ceny Airbnb, propagacja zmian pokoju do kanałów,
 pytanie 11. Dalej: M5 — przegląd bezpieczeństwa, dystrybucja, wydanie 1.0.0. Równolegle M6 — dostęp zdalny
-(`serve`, OAuth 2.1): kod gotowy, czeka na wdrożenie.
+(`serve`, OAuth 2.1): logowanie kontem BedBooking (z opcjonalnym TOTP) i pliki wdrożenia (Docker, Apache za
+Cloudflare) gotowe i sprawdzone z claude.ai przez tymczasowy tunel; czeka na wdrożenie u właściciela.
 
 ## M0 — Planowanie
 
@@ -196,8 +197,8 @@ Kolejność według wartości dla użytkownika:
 
 ## M6 — Dostęp zdalny
 
-Projekt: [REMOTE.md](REMOTE.md). Jeden serwer na serwerze właściciela, dostępny po zalogowaniu (OAuth 2.1) z każdego
-klienta MCP, także z telefonu.
+Projekt: [REMOTE.md](REMOTE.md). Własny serwer każdego właściciela obiektu, dostępny po zalogowaniu (OAuth 2.1)
+z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 
 - [x] Dokument projektowy: standardy (Streamable HTTP, OAuth 2.1, RFC 9728/8707/8414), model zagrożeń, konfiguracja,
       przykład wdrożenia (2026-12-04)
@@ -207,8 +208,25 @@ klienta MCP, także z telefonu.
       wystawcy; lista dozwolonych `sub`
 - [x] Zakresy `bedbooking:read` / `write` / `destructive` zawężające konfigurację serwera dla każdego żądania
 - [x] Dziennik audytu wywołań narzędzi (kto, klient, narzędzie, wynik)
-- [ ] Wybór dostawcy tożsamości i wdrożenie na serwerze właściciela (reverse proxy, systemd)
-- [ ] Pierwsze połączenie z claude.ai (także w aplikacji mobilnej) i Claude Code, najpierw z `bedbooking:read`
+- [x] Zewnętrzny dostawca bez własnych zakresów (WorkOS AuthKit, 2026-12-09): poziom dostępu z claimu `permissions`
+      (`BEDBOOKING_OAUTH_ACCESS_CLAIM=permissions`), bez ogłaszania zakresów `bedbooking:*`. Zostaje jako opcja;
+      domyślne jest logowanie przez BedBooking (niżej)
+- [x] Pliki wdrożenia (2026-12-09): `Dockerfile` i `deploy/compose.yaml` (sprawdzone lokalnie: start, metadane,
+      `401`, `403` dla obcego `Host`), Apache (mod_proxy) za Cloudflare, jednostka systemd, wzór konfiguracji;
+      lista kontrolna w REMOTE.md
+- [x] **Logowanie przez BedBooking** — domyślny tryb `serve` (2026-12-15): wbudowany serwer autoryzacji OAuth 2.1
+      (rejestracja dynamiczna, kod + PKCE `S256`, rotacja tokenów odświeżania, RFC 9207), logowanie loginem
+      i hasłem BedBooking sprawdzanym w BedBooking, narzędzia w imieniu zalogowanej osoby. Bez stanu na dysku:
+      tokeny szyfrowane (JWE A256GCM) kluczem z `BEDBOOKING_SERVER_SECRET`, rejestracja podpisana w `client_id`.
+      Lista dozwolonych loginów, limity prób (5 na login, 30 łącznie / 15 min), opcjonalny TOTP (`bedbooking-mcp
+      totp <login>`), adresy powrotu tylko na `claude.ai` / `claude.com` / localhost, uprawnienia wybierane na
+      każdym urządzeniu. 20 zabezpieczeń sprawdzonych mutacjami. Obraz Dockera sprawdzony lokalnie
+- [x] Pierwsze połączenie z claude.ai (2026-12-16), przez tymczasowy tunel Cloudflare do serwera na komputerze
+      właściciela: rejestracja przez DCR (opcja „Automatic registration (DCR)”), logowanie kontem BedBooking
+      z „Tylko odczyt”, narzędzia odczytu działają, w dzienniku audytu login i klient. ChatGPT: własne serwery MCP
+      tylko w planach Business/Enterprise i bez aplikacji mobilnej — opisane w REMOTE.md, nie sprawdzane do końca
+- [ ] Wdrożenie na serwerze właściciela (Debian, Apache, Cloudflare) z logowaniem przez BedBooking i TOTP
+- [ ] Połączenie z aplikacji mobilnej Claude i z Claude Code po wdrożeniu (stały adres)
 
 ## Otwarte pytania
 
@@ -256,4 +274,6 @@ klienta MCP, także z telefonu.
 | 2026-12-03 | Udogodnienia zapisujemy tak jak panel: jedną mapą obiektu i pokoi przez `amentity/index` (JSON). `amentity/room` i `amentity/batch` poza zakresem — panel ich nie używa, a ich format jest nieopisany |
 | 2026-12-03 | Tworzenie obiektu (`POST object/index/`) poza zakresem: konto ma jeden obiekt, drugi jest niepotrzebny, a API nie ma operacji usunięcia obiektu. Edycja obiektu nie zmienia numeru konta ani kluczy PayU |
 | 2026-12-04 | Dostęp zdalny przez Streamable HTTP + OAuth 2.1 (`serve`); serwer tylko weryfikuje tokeny JWT zewnętrznego dostawcy tożsamości, nie jest serwerem autoryzacji. Bezstanowo, jedna instancja serwera MCP na żądanie, uprawnienia = konfiguracja ∩ zakresy tokenu; lista dozwolonych `sub` wymagana; token klienta nigdy nie trafia do BedBooking |
+| 2026-12-15 | **Zmiana decyzji z 2026-12-04:** domyślnie serwer sam prowadzi logowanie (wbudowany serwer autoryzacji OAuth 2.1) loginem i hasłem BedBooking, z opcjonalnym TOTP. Powód: każdy właściciel obiektu, który pobierze projekt, i tak ma konto BedBooking, a wymóg zewnętrznego dostawcy byłby barierą. Narzędzia działają poświadczeniami zalogowanej osoby, więc konfiguracja serwera nie zawiera poświadczeń BedBooking. Każdy obiekt stawia własną instancję — bez wspólnej instancji dla wielu obiektów (dane gości cudzych obiektów, RODO). Zewnętrzny dostawca zostaje jako opcja |
+| 2026-12-09 | Dostawca tożsamości: WorkOS AuthKit (usługa w chmurze, wspiera MCP: CIMD/DCR, Resource Indicators). Poziom dostępu z claimu `permissions` (RBAC), bo AuthKit nie ma własnych zakresów — uprawnienia są per konto, nie per klient. Wdrożenie: Docker za Apache (mod_proxy) i Cloudflare (TLS Full strict) |
 | 2026-12-04 | Nowa zależność produkcyjna `jose` (weryfikacja JWT i JWKS) — kryptografii tokenów nie piszemy sami; była już w drzewie zależności przez SDK MCP |

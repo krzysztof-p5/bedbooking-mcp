@@ -1,0 +1,29 @@
+# Zdalny serwer w Dockerze (docs/REMOTE.md, „Docker").
+#   cp deploy/bedbooking.env.example deploy/bedbooking.env   # uzupełnij
+#   sudo chown 1000:1000 deploy/bedbooking.env && chmod 600 deploy/bedbooking.env
+#   docker compose -f deploy/compose.yaml up -d --build
+services:
+  bedbooking-mcp:
+    build: ..
+    image: bedbooking-mcp:local
+    restart: unless-stopped
+    command: ['serve', '--config-file', '/run/secrets/bedbooking_env']
+    secrets:
+      - bedbooking_env
+    ports:
+      # Tylko pętla zwrotna hosta: z zewnątrz ruch przychodzi przez reverse proxy.
+      - '127.0.0.1:8787:8787'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 100
+
+secrets:
+  bedbooking_env:
+    # Plik musi należeć do uid 1000 (użytkownik node w obrazie) i mieć chmod 600.
+    file: ./bedbooking.env

@@ -186,6 +186,8 @@ Kolejność według wartości dla użytkownika:
         pliki wdrożenia, zgodność SECURITY.md z kodem. Poprawione: blokada logowania wszystkim wymyślonymi loginami,
         `deploy/bedbooking.env` nieignorowany przez git; TOTP wymagany przy serwerze z internetu; SECURITY.md
         zaktualizowany (bez rzekomego skanu sekretów w CI, dane osobowe w dzienniku audytu)
+  - [x] Rodziny tokenów odświeżania (2026-12-16): ponowne użycie zużytego tokenu odświeżania unieważnia
+        wszystkie tokeny potomne (także tokeny dostępu), a nie tylko sam zużyty token
   - [ ] Sprawdzić na serwerze: konfiguracja Apache / Cloudflare (Full strict, origin niedostępny z pominięciem
         Cloudflare, limit żądań dla `POST /oauth/authorize`); od ilu nieudanych logowań BedBooking blokuje konto
 - [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela

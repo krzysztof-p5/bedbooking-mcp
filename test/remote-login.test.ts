@@ -431,10 +431,40 @@ describe('built-in sign-in: the whole flow', () => {
     expect(renewed.status).toBe(200);
     const next = renewed.json() as { access_token: string; refresh_token: string };
     expect(await toolNames(s.port, next.access_token)).toContain('bedbooking_calendars_list');
-    expect((await refresh(first.refresh_token)).json()).toMatchObject({ error: 'invalid_grant' });
     expect((await refresh(next.refresh_token)).status).toBe(200);
+    expect((await refresh(first.refresh_token)).json()).toMatchObject({ error: 'invalid_grant' });
     // Refreshing does not sign in to BedBooking again.
     expect(s.bb.signIns()).toHaveLength(1);
+  });
+
+  test('replaying a spent refresh token revokes every token descended from it', async () => {
+    const s = await start();
+    const victim = await connect(s.port);
+    const other = await connect(s.port);
+    const refresh = (token: string, clientId: string) =>
+      raw(s.port, {
+        method: 'POST',
+        path: '/oauth/token',
+        headers: FORM,
+        body: form({ grant_type: 'refresh_token', refresh_token: token, client_id: clientId }),
+      });
+    // The thief uses the stolen R0 first and gets R1 (with its access token A1).
+    const stolen = await refresh(victim.refresh_token, victim.clientId);
+    expect(stolen.status).toBe(200);
+    const thief = stolen.json() as { access_token: string; refresh_token: string };
+    expect((await rpc(s.port, thief.access_token, 'tools/list')).status).toBe(200);
+    // The rightful client then presents R0: the replay is refused...
+    expect((await refresh(victim.refresh_token, victim.clientId)).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+    // ...and the thief's descendants stop working too.
+    expect((await refresh(thief.refresh_token, victim.clientId)).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+    expect((await rpc(s.port, thief.access_token, 'tools/list')).status).toBe(401);
+    // Another sign-in of the same login is a separate family and keeps working.
+    expect((await rpc(s.port, other.access_token, 'tools/list')).status).toBe(200);
+    expect((await refresh(other.refresh_token, other.clientId)).status).toBe(200);
   });
 
   test('tokens survive a restart with the same secret, and stop working when the login is removed', async () => {

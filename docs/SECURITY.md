@@ -144,9 +144,12 @@ narzędzi (testy jednostkowe i live to sprawdzają):
 
 `bedbooking-mcp serve` wystawia serwer przez HTTP dla klientów uwierzytelnionych przez OAuth 2.1. To osobny model
 zagrożeń (serwer osiągalny z internetu), opisany w [REMOTE.md](REMOTE.md#model-zagrożeń-uzupełnienie-securitymd).
-Zasady z tego dokumentu obowiązują bez zmian; dochodzą: weryfikacja tokenów (wystawca, `aud`, podpis asymetryczny),
-lista dozwolonych `sub`, zakresy zawężające tryb, sprawdzanie `Host`/`Origin` i dziennik audytu. Token klienta MCP
-nigdy nie jest przekazywany do BedBooking.
+Zasady z tego dokumentu obowiązują bez zmian. Domyślnie serwer sam prowadzi logowanie loginem i hasłem BedBooking
+(opcjonalnie z kodem TOTP): lista dozwolonych loginów i limity prób chronią konto przed zgadywaniem i blokadą,
+PKCE i lista hostów powrotu — przed przechwyceniem kodu, a tokeny są szyfrowane kluczem z `BEDBOOKING_SERVER_SECRET`
+(sekret jak hasło: niesie dostęp do skrótu haseł zalogowanych osób). Z zewnętrznym dostawcą: weryfikacja tokenów
+(wystawca, `aud`, podpis asymetryczny) i lista dozwolonych `sub`. W obu trybach: uprawnienia zawężające tryb,
+sprawdzanie `Host`/`Origin` i dziennik audytu. Token klienta MCP nigdy nie jest przekazywany do BedBooking.
 
 ## Dane osobowe
 

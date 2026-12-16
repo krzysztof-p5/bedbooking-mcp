@@ -23,7 +23,7 @@ Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.
 | Dokument | Zawartość |
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | Instalacja i konfiguracja w Claude Desktop i Claude Code |
-| [docs/REMOTE.md](docs/REMOTE.md) | Dostęp zdalny: serwer HTTP z logowaniem OAuth 2.1 dla wszystkich urządzeń |
+| [docs/REMOTE.md](docs/REMOTE.md) | Dostęp zdalny: serwer HTTP z logowaniem kontem BedBooking (OAuth 2.1) dla wszystkich urządzeń |
 | [docs/SCOPE.md](docs/SCOPE.md) | Cel, zakres v1, co jest poza zakresem |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stos technologiczny, warstwy, specyfika API |
 | [docs/SECURITY.md](docs/SECURITY.md) | Przechowywanie loginu i hasła, model zagrożeń |

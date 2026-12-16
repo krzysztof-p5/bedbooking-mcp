@@ -1,7 +1,8 @@
 export const REDACTED = '[REDACTED]';
 
-// Key names whose values are secrets: password, passwordSha1, BEDBOOKING_PASSWORD_SHA1, access_token, token…
-const SECRET_KEY = String.raw`(?:[a-z0-9_]*password\w*|access_token|refresh_token|token)`;
+// Key names whose values are secrets: password, passwordSha1, BEDBOOKING_PASSWORD_SHA1, access_token, token,
+// client_secret, BEDBOOKING_SERVER_SECRET…
+const SECRET_KEY = String.raw`(?:[a-z0-9_]*password\w*|[a-z0-9_]*secret\w*|access_token|refresh_token|token)`;
 // A word boundary is not enough here: an underscore is a word character, so
 // it would miss X_PASSWORD=….
 const KEY_START = String.raw`(?<![A-Za-z0-9])`;

@@ -38,6 +38,8 @@ export interface TokenManagerOptions {
   logger: Logger;
   now?: () => number;
   timeoutMs?: number;
+  /** What to do after BedBooking refuses the credentials; defaults to running "auth login" again. */
+  reauthHint?: string;
 }
 
 const fingerprint = (credentials: Credentials) => `${credentials.username}\n${credentials.passwordSha1}`;
@@ -46,6 +48,7 @@ export function createTokenManager(options: TokenManagerOptions): TokenManager {
   const { getCredentials, logger } = options;
   const now = options.now ?? Date.now;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const reauthHint = options.reauthHint ?? 'Run "bedbooking-mcp auth login" again.';
 
   let current: { token: string; refreshAt: number } | null = null;
   let pending: Promise<string> | null = null;
@@ -63,7 +66,7 @@ export function createTokenManager(options: TokenManagerOptions): TokenManager {
     if (rejected === fingerprint(credentials)) {
       throw new AuthError(
         'invalid-credentials',
-        'BedBooking rejected the stored login and password. Run "bedbooking-mcp auth login" again.',
+        `BedBooking rejected the stored login and password. ${reauthHint}`,
       );
     }
 
@@ -105,10 +108,7 @@ export function createTokenManager(options: TokenManagerOptions): TokenManager {
     if (response.status === 400 || response.status === 401) {
       rejected = fingerprint(credentials);
       logger.warn('sign-in rejected by BedBooking', { status: response.status, error: body?.error });
-      throw new AuthError(
-        'invalid-credentials',
-        'BedBooking rejected the login or password. Run "bedbooking-mcp auth login" again.',
-      );
+      throw new AuthError('invalid-credentials', `BedBooking rejected the login or password. ${reauthHint}`);
     }
     if (!response.ok || typeof body?.access_token !== 'string' || body.access_token === '') {
       throw new AuthError('unavailable', `BedBooking sign-in failed (HTTP ${response.status})`);

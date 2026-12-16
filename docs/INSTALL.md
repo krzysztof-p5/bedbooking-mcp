@@ -5,7 +5,8 @@ pojawi się razem z upublicznieniem repozytorium po zakończeniu prac.
 Domyślnie serwer działa w trybie **tylko do odczytu**; zapis i usuwanie włącza się jawnie
 ([Zapis i usuwanie](#zapis-i-usuwanie)).
 
-Dostęp zdalny (jeden serwer dla wszystkich urządzeń, z logowaniem OAuth): [REMOTE.md](REMOTE.md#wdrożenie-przykład).
+Dostęp zdalny (jeden serwer dla wszystkich urządzeń, także telefonu, z logowaniem kontem BedBooking):
+[REMOTE.md](REMOTE.md#wdrożenie).
 
 ## Wymagania
 

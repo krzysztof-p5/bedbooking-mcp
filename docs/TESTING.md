@@ -46,6 +46,20 @@ ani testów powtarzających implementację.
 - Token klienta MCP nie pojawia się w ruchu do BedBooking ani w logach; audyt nie zawiera argumentów ani danych.
 - Sprawdzenia `Host`, `Origin`, limitu ciała i przekierowań przy pobieraniu JWKS mają testy, które przestają
   przechodzić po wyłączeniu danego sprawdzenia (sprawdzone mutacjami 2026-12-04).
+- Logowanie przez BedBooking (`test/remote-login.test.ts`) — cały przepływ przez prawdziwe `run(["serve"])`:
+  rejestracja, strona logowania, logowanie, wymiana kodu z PKCE, wywołanie narzędzia, odświeżenie z rotacją,
+  restart z tym samym i innym sekretem. Atrapą jest tylko BedBooking. Odrzucenia: login spoza listy (bez żądania do
+  BedBooking), złe hasło (jedno żądanie, potem już żadne), blokada po 5 próbach, zły / cudzy / powtórzony kod TOTP,
+  obcy `Origin`, ponownie użyty kod, zły `code_verifier` / adres powrotu / `resource` / klient, klient poufny bez
+  sekretu, pomylone rodzaje tokenów, adres powrotu spoza listy hostów, escapowanie nazwy klienta i `state`.
+- Części składowe (`test/remote-login-units.test.ts`): TOTP na wektorach z RFC 4226 i 6238, base32 z RFC 4648,
+  wyprowadzanie kluczy, podpis rejestracji klienta, dopasowanie adresów powrotu (RFC 8252), szyfrowane tokeny
+  (zmiana bajtu, obcy klucz, wygaśnięcie), limity prób.
+- Każde z 20 zabezpieczeń logowania (lista loginów przy logowaniu i przy wywołaniu narzędzia, PKCE, jednorazowy kod,
+  wiązanie kodu z klientem i adresem powrotu, TOTP i jego powtórka, rotacja tokenu odświeżania, limity prób, pułap
+  uprawnień, `resource`, sekret klienta, lista hostów powrotu, podpis `client_id`, dopasowanie adresu powrotu,
+  escapowanie, `Origin`, `typ` tokenu, format kodu TOTP) ma test, który przestaje przechodzić po jego wyłączeniu
+  (sprawdzone mutacjami 2026-12-15).
 
 ### Każde narzędzie
 

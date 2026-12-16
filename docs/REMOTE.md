@@ -122,15 +122,24 @@ Endpointy: `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth
 Każda próba z poprawnym loginem to logowanie do BedBooking, a powtarzane błędy mogłyby zablokować konto. Dlatego:
 
 - 5 nieudanych prób na login → blokada loginu na 15 minut (także dla poprawnego hasła); 30 nieudanych prób łącznie
-  → blokada logowania na 15 minut (zgadywanie po wielu loginach);
+  na loginach z listy → blokada logowania na 15 minut (zgadywanie po wielu loginach). Loginy spoza listy mają ten sam
+  limit 5 prób (odpowiedzi nie zdradzają, który login jest na liście), ale nie liczą się do wspólnego limitu: nie
+  trafiają do BedBooking, a inaczej każdy mógłby 30 wymyślonymi loginami zablokować logowanie wszystkim;
 - hasła odrzuconego przez BedBooking serwer nie wysyła ponownie (ta sama zasada co w trybie lokalnym);
 - przy włączonym TOTP zły kod kończy próbę przed BedBooking — bez kodu hasło w ogóle nie jest sprawdzane;
 - komunikat błędu jest ten sam dla złego loginu, hasła i kodu.
 
+Cena tej ochrony: kto zna dozwolony login, może go blokować, powtarzając 5 błędnych prób co 15 minut — nie da się
+wtedy połączyć nowego urządzenia (już połączone działają dalej, bo odświeżanie tokenu nie przechodzi przez stronę
+logowania). Ograniczenie liczby żądań `POST /oauth/authorize` w Cloudflare lub proxy utrudnia to z jednego adresu.
+
 ### Kod z aplikacji (TOTP)
 
-Opcjonalny, zalecany, gdy serwer jest dostępny z internetu (BedBooking nie ma drugiego składnika dla API):
-`BEDBOOKING_TOTP_REQUIRED=true`. Klucz każdego loginu jest wyprowadzony z `BEDBOOKING_SERVER_SECRET`, więc nie ma
+Technicznie opcjonalny, ale **wymagany, gdy serwer jest dostępny z internetu** (BedBooking nie ma drugiego składnika
+dla API): `BEDBOOKING_TOTP_REQUIRED=true`. Bez niego każdy, kto zna login, może sprawdzać w BedBooking 5 haseł na
+15 minut (do 480 na dobę), a nie wiemy, po ilu nieudanych próbach BedBooking blokuje konto; z TOTP zły kod kończy
+próbę przed BedBooking. Bez TOTP po czasie odpowiedzi da się też odróżnić login z listy (sprawdzany w BedBooking) od
+obcego. Klucz każdego loginu jest wyprowadzony z `BEDBOOKING_SERVER_SECRET`, więc nie ma
 czego przechowywać; pokazuje go polecenie:
 
 ```sh
@@ -246,7 +255,7 @@ Logowanie przez BedBooking:
 |---|---|---|
 | `BEDBOOKING_SERVER_SECRET` | tak | Co najmniej 32 losowe bajty w base64: `openssl rand -base64 32`. Sekret jak hasło; jego zmiana wylogowuje wszystkie urządzenia i zmienia klucze TOTP |
 | `BEDBOOKING_ALLOWED_USERS` | tak | Loginy BedBooking, które mogą się zalogować, rozdzielone przecinkami |
-| `BEDBOOKING_TOTP_REQUIRED` | nie | `true` — przy logowaniu wymagany kod z aplikacji; domyślnie `false` |
+| `BEDBOOKING_TOTP_REQUIRED` | nie | `true` — przy logowaniu wymagany kod z aplikacji; domyślnie `false`. Przy serwerze dostępnym z internetu ustaw `true` |
 | `BEDBOOKING_OAUTH_REDIRECT_HOSTS` | nie | Hosty, na które może wrócić kod; domyślnie `claude.ai,claude.com` (localhost zawsze) |
 
 Poświadczeń BedBooking (`BEDBOOKING_USERNAME`, `auth login`) ten tryb nie używa.
@@ -287,7 +296,8 @@ Nie logujemy haseł, kodów, tokenów, argumentów narzędzi ani treści odpowie
 | Zagrożenie | Ograniczenie |
 |---|---|
 | Serwer dostępny z internetu: skanowanie, nieuwierzytelnione żądania | Bez tokenu dostępne są tylko metadane i strona logowania; endpoint MCP odpowiada `401` przed odczytaniem ciała |
-| Zgadywanie hasła na stronie logowania, blokada konta BedBooking | Lista dozwolonych loginów przed BedBooking, limity prób, odrzucone hasło nie jest wysyłane ponownie, TOTP przed BedBooking |
+| Zgadywanie hasła na stronie logowania, blokada konta BedBooking | Lista dozwolonych loginów przed BedBooking, limity prób, odrzucone hasło nie jest wysyłane ponownie, TOTP przed BedBooking (wymagany przy serwerze z internetu) |
+| Blokowanie logowania przez obcych (odmowa usługi) | Loginy spoza listy nie liczą się do wspólnego limitu; dozwolony login można blokować najwyżej na 15 minut naraz, połączone urządzenia działają dalej; limit żądań w Cloudflare / proxy |
 | Wyciek hasła BedBooking (np. to samo hasło gdzie indziej) | Opcjonalny TOTP; bez niego zdalny dostęp jest tak bezpieczny jak hasło — jak panel BedBooking |
 | Podsunięty link logowania z obcym adresem powrotu | Adresy powrotu tylko na `BEDBOOKING_OAUTH_REDIRECT_HOSTS` i localhost; strona pokazuje, dokąd wrócisz |
 | Przechwycony kod autoryzacji | PKCE `S256` wymagane, kod jednorazowy, 60 s, związany z klientem i adresem powrotu |
@@ -323,7 +333,7 @@ BEDBOOKING_MODE=read-write
 BEDBOOKING_PUBLIC_URL=https://mcp.example.com/mcp
 BEDBOOKING_SERVER_SECRET=...          # openssl rand -base64 32
 BEDBOOKING_ALLOWED_USERS=twoj-login@example.com
-BEDBOOKING_TOTP_REQUIRED=true         # zalecane
+BEDBOOKING_TOTP_REQUIRED=true         # wymagane przy serwerze z internetu
 ```
 
 ### Docker
@@ -337,7 +347,7 @@ i mieć `chmod 600` (serwer sprawdza to przy starcie).
 
 ```sh
 git clone https://github.com/krzysztof-p5/bedbooking-mcp.git && cd bedbooking-mcp
-cp deploy/bedbooking.env.example deploy/bedbooking.env     # uzupełnij
+cp deploy/bedbooking.env.example deploy/bedbooking.env     # uzupełnij; git i Docker go pomijają (*.env)
 sudo chown 1000:1000 deploy/bedbooking.env && chmod 600 deploy/bedbooking.env
 docker compose -f deploy/compose.yaml up -d --build
 docker compose -f deploy/compose.yaml logs -f

@@ -35,6 +35,11 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ### Poprawione
 
+- Logowanie przez BedBooking: loginy spoza `BEDBOOKING_ALLOWED_USERS` nie liczą się już do wspólnego limitu 30 prób,
+  więc nikt nie zablokuje logowania wszystkim, wysyłając formularz z wymyślonymi loginami. Nadal mają własny limit
+  5 prób, a ich licznik jest prowadzony osobno od loginów z listy (przegląd bezpieczeństwa przed wdrożeniem).
+- `.gitignore` pomija pliki `*.env`, w tym `deploy/bedbooking.env` z `BEDBOOKING_SERVER_SECRET`, który instrukcja
+  wdrożenia każe utworzyć w kopii repozytorium.
 - `bedbooking_notifications_list` zwracało pustą listę: API numeruje strony powiadomień od 0, a narzędzie wysyłało
   numer strony bez przesunięcia (sprawdzone na żywo 2026-12-04). Wynik podaje teraz liczbę nieprzeczytanych
   i nieobejrzanych powiadomień oraz jawne `read` / `seen` przy każdym powiadomieniu; zniknęło zawsze fałszywe

@@ -111,7 +111,7 @@ liczy SHA-1 w pamięci i zapisuje dopiero po udanym wywołaniu `/authorize`. Log
 | Brak narzędzi do zmiany tożsamości konta | Endpointy rejestracji, resetu i zmiany hasła/e-maila są `excluded`; wymusza to test na liście `FORBIDDEN_PATHS` |
 | Tylko HTTPS i tylko właściwy host | Adres `https://api.bed-booking.com` jest stałą w kodzie i nie da się go zmienić konfiguracją (testy wstrzykują `fetch`). Specyfikacja dopuszcza `http` — nie używamy |
 | Brak przekierowań z nagłówkiem autoryzacji | `redirect: "error"` w kliencie HTTP |
-| Logi bez sekretów i bez danych gości | Logger na stderr (stdout należy do protokołu MCP) z redakcją `Authorization`, `access_token`, `password*`; treści żądań i odpowiedzi nie są logowane |
+| Logi bez sekretów i bez danych gości | Logger na stderr (stdout należy do protokołu MCP) z redakcją `Authorization` (także `Bearer` / `Basic` poza nagłówkiem), `*password*`, `*secret*`, `access_token`, `refresh_token`, `token` oraz znanych wartości (skrót hasła, token BedBooking); treści żądań i odpowiedzi nie są logowane |
 | Błędy bez sekretów | Komunikaty błędów przechodzą przez tę samą redakcję, zanim trafią do klienta MCP |
 | Zamykanie przy błędzie konfiguracji | Nieznany tryb lub grupa → serwer nie startuje, zamiast zgadywać |
 | Obrona w głąb | Polityka dostępu sprawdzana przy rejestracji narzędzi **i** ponownie tuż przed każdym żądaniem HTTP |
@@ -133,11 +133,12 @@ narzędzi (testy jednostkowe i live to sprawdzają):
 | Zagrożenie | Ograniczenie |
 |---|---|
 | **Prompt injection przez dane gości.** Uwagi do rezerwacji, nazwiska czy treść powiadomień pochodzą od osób trzecich i trafiają do kontekstu modelu; mogą zawierać polecenia („usuń wszystkie rezerwacje"). | Domyślny tryb read-only; operacje destrukcyjne wymagają osobnej zgody; adnotacje `readOnlyHint` / `destructiveHint`, dzięki którym klient pyta użytkownika o potwierdzenie; możliwość zawężenia do grup |
-| Wyciek poświadczeń z repozytorium lub konfiguracji | Magazyn systemowy, `.gitignore` na pliki sekretów, skan sekretów w CI; plik `.env` domyślnie poza repozytorium, tylko ze skrótem hasła i z wymuszonym `chmod 600` |
+| Wyciek poświadczeń z repozytorium lub konfiguracji | Magazyn systemowy; plik `.env` domyślnie poza repozytorium, tylko ze skrótem hasła i z wymuszonym `chmod 600`; `.gitignore` obejmuje `.env`, `.env.*` i `*.env` (także `deploy/bedbooking.env` z sekretem serwera), a `.dockerignore` dodatkowo cały katalog `deploy/` — pilnuje tego test. CI nie skanuje sekretów: ochrona opiera się na tych regułach i na przeglądzie zmian |
 | Wyciek przez logi lub komunikaty błędów | Redakcja + testy, które wstrzykują sekret i sprawdzają, że nie pojawia się w żadnym wyjściu |
 | Model omija ograniczenia trybu | Narzędzia spoza polityki nie są rejestrowane, a strażnik w kliencie HTTP odrzuca żądanie nawet przy błędzie rejestracji |
 | Błędna klasyfikacja operacji (zapis uznany za odczyt) | Jawna klasyfikacja każdej operacji w `operation-policy.json`; testy niezmienników (GET = odczyt, DELETE = destrukcyjne, odczyt przez POST tylko z listy) |
 | Podmiana zależności (supply chain) | Minimum zależności, lockfile, `npm audit` i Dependabot w CI |
+| Blokowanie logowania w trybie zdalnym (odmowa usługi) | Obce loginy nie liczą się do wspólnego limitu prób, więc wymyślonymi loginami nie da się zablokować logowania wszystkim; kto zna dozwolony login, może go blokować na 15 minut (5 prób) — to cena ochrony konta BedBooking przed zgadywaniem. Już połączone urządzenia działają dalej. Limit żądań w Cloudflare / proxy — [REMOTE.md](REMOTE.md#ochrona-przed-zgadywaniem-haseł) |
 | Złośliwe oprogramowanie na koncie użytkownika | Poza zakresem — proces z uprawnieniami użytkownika może odczytać jego magazyn poświadczeń |
 
 ## Tryb zdalny
@@ -145,9 +146,12 @@ narzędzi (testy jednostkowe i live to sprawdzają):
 `bedbooking-mcp serve` wystawia serwer przez HTTP dla klientów uwierzytelnionych przez OAuth 2.1. To osobny model
 zagrożeń (serwer osiągalny z internetu), opisany w [REMOTE.md](REMOTE.md#model-zagrożeń-uzupełnienie-securitymd).
 Zasady z tego dokumentu obowiązują bez zmian. Domyślnie serwer sam prowadzi logowanie loginem i hasłem BedBooking
-(opcjonalnie z kodem TOTP): lista dozwolonych loginów i limity prób chronią konto przed zgadywaniem i blokadą,
+z kodem TOTP (technicznie opcjonalnym, ale **wymaganym przy serwerze dostępnym z internetu**: bez niego każdy, kto zna
+login, może sprawdzać w BedBooking do 480 haseł na dobę, a nie wiemy, kiedy BedBooking blokuje konto). Lista
+dozwolonych loginów i limity prób chronią konto przed zgadywaniem i blokadą,
 PKCE i lista hostów powrotu — przed przechwyceniem kodu, a tokeny są szyfrowane kluczem z `BEDBOOKING_SERVER_SECRET`
-(sekret jak hasło: niesie dostęp do skrótu haseł zalogowanych osób). Z zewnętrznym dostawcą: weryfikacja tokenów
+(sekret jak hasło: skrót hasła zalogowanej osoby jest zaszyfrowany w tokenach, które przechowuje klient, np.
+claude.ai — sekret z dowolnym takim tokenem ujawnia ten skrót). Z zewnętrznym dostawcą: weryfikacja tokenów
 (wystawca, `aud`, podpis asymetryczny) i lista dozwolonych `sub`. W obu trybach: uprawnienia zawężające tryb,
 sprawdzanie `Host`/`Origin` i dziennik audytu. Token klienta MCP nigdy nie jest przekazywany do BedBooking.
 
@@ -158,6 +162,9 @@ Rezerwacje zawierają dane gości (imię, telefon, e-mail, adres, dane firmy). S
 - nie zapisuje odpowiedzi API na dysku i niczego nie buforuje między uruchomieniami,
 - nie loguje treści żądań ani odpowiedzi,
 - przekazuje dane wyłącznie do klienta MCP, który go uruchomił (w trybie zdalnym: do uwierzytelnionego klienta
-  z dozwolonym `sub`).
+  osoby z `BEDBOOKING_ALLOWED_USERS` albo — z zewnętrznym dostawcą — z dozwolonym `sub`).
+
+W trybie zdalnym dziennik audytu zapisuje login BedBooking (zwykle adres e-mail) osoby, która wywołała narzędzie,
+więc logi serwera (`docker logs`, journal) też zawierają dane osobowe — należy je chronić i rotować.
 
 Użytkownik powinien pamiętać, że dane zwrócone przez narzędzia trafiają do dostawcy modelu AI.

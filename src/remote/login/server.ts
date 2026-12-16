@@ -85,7 +85,8 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
   const keys = deriveKeys(auth.secret);
   const clients = createClientRegistry(keys.clients, auth.redirectHosts);
   const codec = createTokenCodec({ key: keys.tokens, issuer: remote.issuer, resource: remote.resource, now });
-  const limiter = createLoginLimiter(now);
+  // Logins off the list never reach BedBooking, so they do not count towards the total limit.
+  const limiter = createLoginLimiter(now, (login) => auth.allowedUsers.has(login));
   const usedCodes = expiringSet(now);
   const spentRefreshTokens = expiringSet(now);
   /** The last TOTP time step accepted per login: a code works once. */

@@ -276,4 +276,36 @@ describe('login limiter', () => {
     for (let i = 0; i < TOTAL_FAILURES; i++) spray.fail(`user${i}@example.com`);
     expect(spray.retryAfter('owner@example.com')).toBeGreaterThan(0);
   });
+
+  const onlyOwner = (login: string) => login === 'owner@example.com';
+
+  test('logins off the allowed list do not count towards the total', () => {
+    const limiter = createLoginLimiter(() => 0, onlyOwner);
+    for (let i = 0; i < TOTAL_FAILURES * 3; i++) limiter.fail(`stranger${i}@example.com`);
+    expect(limiter.retryAfter('owner@example.com')).toBe(0);
+    // Each made-up login is still limited on its own, like an allowed one.
+    for (let i = 0; i < USER_FAILURES; i++) limiter.fail('stranger@example.com');
+    expect(limiter.retryAfter('Stranger@example.com')).toBe(WINDOW_MS);
+  });
+
+  test('failures of allowed logins still add up to the total', () => {
+    const allowed = Array.from(
+      { length: Math.ceil(TOTAL_FAILURES / USER_FAILURES) },
+      (_, i) => `user${i}@x.pl`,
+    );
+    const limiter = createLoginLimiter(
+      () => 0,
+      (login) => allowed.includes(login),
+    );
+    for (const login of allowed) for (let i = 0; i < USER_FAILURES; i++) limiter.fail(login);
+    expect(limiter.retryAfter('user0@x.pl')).toBe(WINDOW_MS);
+    expect(limiter.retryAfter('anyone@x.pl')).toBe(WINDOW_MS);
+  });
+
+  test('a flood of made-up logins does not erase the failures of an allowed one', () => {
+    const limiter = createLoginLimiter(() => 0, onlyOwner);
+    for (let i = 0; i < USER_FAILURES; i++) limiter.fail('owner@example.com');
+    for (let i = 0; i < 2500; i++) limiter.fail(`junk${i}@example.com`);
+    expect(limiter.retryAfter('owner@example.com')).toBe(WINDOW_MS);
+  });
 });

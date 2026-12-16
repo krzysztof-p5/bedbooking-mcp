@@ -1,6 +1,8 @@
 import { createRemoteJWKSet, customFetch, errors, jwtVerify, type JWTPayload } from 'jose';
 import { ConfigError } from '../config.js';
+import type { Credentials } from '../auth/credentials.js';
 import { ACCESS_LEVELS, type AccessLevel } from '../operation-policy.js';
+import type { AccessClaim } from './config.js';
 
 /** OAuth scope for each access level; a higher one includes the lower ones (docs/REMOTE.md). */
 export const SCOPES: Readonly<Record<AccessLevel, string>> = {
@@ -44,8 +46,14 @@ export interface Principal {
   subject: string;
   /** The OAuth client the token was issued to (`client_id`, else `azp`), for the audit log. */
   clientId: string | null;
+  /** The token's scopes, or its permissions when the access level is read from `permissions`. */
   scopes: string[];
   ceiling: AccessLevel;
+  /**
+   * BedBooking credentials of the user who signed in (built-in sign-in). Absent with an
+   * external identity provider, where the server uses its own configured credentials.
+   */
+  credentials?: Credentials;
 }
 
 export type TokenFailure = 'invalid_token' | 'forbidden' | 'insufficient_scope';
@@ -72,6 +80,8 @@ export interface VerifierOptions {
   audience: string;
   jwksUrl: URL;
   allowedSubjects: ReadonlySet<string>;
+  /** Defaults to `scope`. */
+  accessClaim?: AccessClaim;
   fetch: typeof fetch;
 }
 
@@ -85,6 +95,12 @@ function readScopes(payload: JWTPayload): string[] {
     scopes.push(...payload.scp.split(' '));
   }
   return [...new Set(scopes.filter((scope) => scope !== ''))];
+}
+
+/** RBAC permissions (WorkOS AuthKit and others): an array of strings, ours named like the scopes. */
+function readPermissions(payload: JWTPayload): string[] {
+  if (!Array.isArray(payload.permissions)) return [];
+  return [...new Set(payload.permissions.filter((item): item is string => typeof item === 'string'))];
 }
 
 function describeJoseError(error: unknown): string {
@@ -134,9 +150,15 @@ export function createTokenVerifier(options: VerifierOptions): TokenVerifier {
       if (!options.allowedSubjects.has(subject)) {
         throw new TokenError('forbidden', 'this account is not allowed to use the server');
       }
-      const scopes = readScopes(payload);
+      const fromPermissions = options.accessClaim === 'permissions';
+      const scopes = fromPermissions ? readPermissions(payload) : readScopes(payload);
       const ceiling = ceilingFromScopes(scopes);
       if (ceiling === null) {
+        // Permissions come from the account's role, so signing in again with other scopes cannot help:
+        // a plain refusal, not a step-up challenge the client might loop on.
+        if (fromPermissions) {
+          throw new TokenError('forbidden', 'the access token carries no bedbooking permission');
+        }
         throw new TokenError('insufficient_scope', 'the access token carries no bedbooking scope');
       }
       const clientId =

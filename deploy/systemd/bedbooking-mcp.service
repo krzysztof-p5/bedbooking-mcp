@@ -1,0 +1,28 @@
+# Bez Dockera: /etc/systemd/system/bedbooking-mcp.service (docs/REMOTE.md, „systemd").
+[Unit]
+Description=BedBooking MCP server (remote)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bedbooking
+WorkingDirectory=/home/bedbooking/bedbooking-mcp
+ExecStart=/usr/bin/node dist/cli.js serve
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

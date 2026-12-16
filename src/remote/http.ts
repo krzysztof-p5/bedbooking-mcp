@@ -21,6 +21,12 @@ const KEEP_ALIVE_TIMEOUT_MS = 5_000;
 
 const WELL_KNOWN = '/.well-known/oauth-protected-resource';
 
+/** The built-in authorization server's endpoints (docs/REMOTE.md, "Logowanie przez BedBooking"). */
+export interface AuthorizationServer {
+  /** Answers the request and returns true when the path is one of its endpoints. */
+  handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean>;
+}
+
 export interface HttpHandlerOptions {
   remote: RemoteConfig;
   /** The server's own configuration: the most any token can be granted. */
@@ -29,11 +35,12 @@ export interface HttpHandlerOptions {
   /** Builds the MCP server for one request, already narrowed to what the token allows. */
   createMcpServer: (config: Config, principal: Principal) => McpServer;
   logger: Logger;
+  authorizationServer?: AuthorizationServer;
 }
 
 export type RequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
@@ -50,7 +57,12 @@ export function metadataPath(remote: RemoteConfig): string {
   return `${WELL_KNOWN}${path}`;
 }
 
-function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+export function send(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+) {
   const text = JSON.stringify(body);
   res.writeHead(status, {
     'Content-Type': 'application/json',
@@ -61,19 +73,24 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(text);
 }
 
-async function readBody(req: IncomingMessage): Promise<unknown> {
+/** Reads the whole body as UTF-8, refusing more than `limit` bytes. */
+export async function readText(req: IncomingMessage, limit: number): Promise<string> {
   const declared = Number(req.headers['content-length'] ?? 0);
-  if (declared > MAX_BODY_BYTES)
-    throw new HttpError(413, 'payload_too_large', 'the request body is too large');
+  if (declared > limit) throw new HttpError(413, 'payload_too_large', 'the request body is too large');
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large', 'the request body is too large');
+    if (size > limit) throw new HttpError(413, 'payload_too_large', 'the request body is too large');
     chunks.push(chunk as Buffer);
   }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const text = await readText(req, MAX_BODY_BYTES);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(text);
   } catch {
     throw new HttpError(400, 'invalid_request', 'the request body is not valid JSON');
   }
@@ -84,18 +101,24 @@ export function createRequestHandler(options: HttpHandlerOptions): RequestHandle
   const expectedHost = remote.publicUrl.host.toLowerCase();
   const endpointPath = remote.publicUrl.pathname;
   const resourceMetadataUrl = `${remote.publicUrl.origin}${metadataPath(remote)}`;
-  const advertisedScopes = scopesUpTo(configCeiling(config) ?? 'read');
+  // With the access level in "permissions" the provider knows no bedbooking scopes; asking for
+  // them could fail the sign-in (invalid_scope), so none are advertised.
+  const advertisedScopes =
+    remote.auth.kind === 'external' && remote.auth.accessClaim === 'permissions'
+      ? []
+      : scopesUpTo(configCeiling(config) ?? 'read');
   const metadataPaths = new Set([metadataPath(remote), WELL_KNOWN]);
   const metadata = {
     resource: remote.resource,
     authorization_servers: [remote.issuer],
-    scopes_supported: advertisedScopes,
+    ...(advertisedScopes.length > 0 ? { scopes_supported: advertisedScopes } : {}),
     bearer_methods_supported: ['header'],
     resource_name: 'BedBooking MCP',
   };
 
   const challenge = (error?: { code: string; description: string }) => {
-    const parts = [`resource_metadata="${resourceMetadataUrl}"`, `scope="${advertisedScopes.join(' ')}"`];
+    const parts = [`resource_metadata="${resourceMetadataUrl}"`];
+    if (advertisedScopes.length > 0) parts.push(`scope="${advertisedScopes.join(' ')}"`);
     if (error) {
       // A quote or backslash would end the quoted-string early (RFC 9110, section 5.6.4).
       const description = error.description.replace(/["\\]/g, "'");
@@ -172,7 +195,10 @@ export function createRequestHandler(options: HttpHandlerOptions): RequestHandle
       }
       const origin = req.headers.origin;
       if (origin !== undefined) {
-        if (!remote.allowedOrigins.has(origin)) throw new HttpError(403, 'forbidden', 'origin not allowed');
+        // The server's own origin is its sign-in page posting the form.
+        if (!remote.allowedOrigins.has(origin) && origin !== remote.publicUrl.origin) {
+          throw new HttpError(403, 'forbidden', 'origin not allowed');
+        }
         cors = {
           'Access-Control-Allow-Origin': origin,
           'Access-Control-Expose-Headers': 'WWW-Authenticate',
@@ -195,7 +221,10 @@ export function createRequestHandler(options: HttpHandlerOptions): RequestHandle
         send(res, 200, metadata, cors);
         return;
       }
-      if (url.pathname !== endpointPath) throw new HttpError(404, 'not_found', 'not found');
+      if (url.pathname !== endpointPath) {
+        if (await options.authorizationServer?.handle(req, res, url)) return;
+        throw new HttpError(404, 'not_found', 'not found');
+      }
       await handleMcp(req, res, cors);
     } catch (error) {
       if (error instanceof HttpError) {

@@ -88,8 +88,9 @@ async function startRemote(setup: Setup = {}) {
     verifier: createTokenVerifier({
       issuer: remote.issuer,
       audience: remote.audience,
-      jwksUrl: remote.jwksUrl as URL,
-      allowedSubjects: remote.allowedSubjects,
+      jwksUrl: (remote.auth.kind === 'external' ? remote.auth.jwksUrl : null) as URL,
+      allowedSubjects: remote.auth.kind === 'external' ? remote.auth.allowedSubjects : new Set(),
+      accessClaim: remote.auth.kind === 'external' ? remote.auth.accessClaim : 'scope',
       fetch: http.fetch,
     }),
     createMcpServer: (effective, principal) =>
@@ -203,6 +204,56 @@ describe('protected resource metadata (RFC 9728)', () => {
     const remote = await startRemote();
     const res = await raw(remote.port, { method: 'GET', path: '/.well-known/oauth-protected-resource/mcp' });
     expect((res.json() as { scopes_supported: string[] }).scopes_supported).toEqual(['bedbooking:read']);
+  });
+});
+
+describe('access level from the permissions claim (WorkOS AuthKit)', () => {
+  const PERMISSIONS = { BEDBOOKING_OAUTH_ACCESS_CLAIM: 'permissions' };
+
+  test('advertises no scopes: the provider does not know them and could fail the sign-in', async () => {
+    const remote = await startRemote({ argv: ['--mode', 'read-write'], env: PERMISSIONS });
+    const metadata = await raw(remote.port, {
+      method: 'GET',
+      path: '/.well-known/oauth-protected-resource/mcp',
+    });
+    expect(metadata.json()).toEqual({
+      resource: `${remote.base}/mcp`,
+      authorization_servers: [ISSUER],
+      bearer_methods_supported: ['header'],
+      resource_name: 'BedBooking MCP',
+    });
+
+    const res = await raw(remote.port, { headers: MCP_HEADERS, body: INITIALIZE });
+    expect(res.status).toBe(401);
+    expect(res.headers['www-authenticate']).toBe(
+      `Bearer resource_metadata="${remote.base}/.well-known/oauth-protected-resource/mcp"`,
+    );
+  });
+
+  test('the permission narrows the tools like a scope does', async () => {
+    const remote = await startRemote({
+      argv: ['--mode', 'read-write', '--allow-destructive'],
+      env: PERMISSIONS,
+    });
+    const client = await remote.connect(
+      await remote.token('openid profile email', { permissions: ['bedbooking:write'] }),
+    );
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+    expect(names).toContain('bedbooking_amenities_set');
+    expect(names).not.toContain('bedbooking_rooms_delete');
+  });
+
+  test('no bedbooking permission: 403 access_denied without a step-up challenge', async () => {
+    const remote = await startRemote({ env: PERMISSIONS });
+    const token = await remote.token('bedbooking:read', { permissions: [] });
+    const res = await raw(remote.port, {
+      headers: { ...MCP_HEADERS, Authorization: `Bearer ${token}` },
+      body: INITIALIZE,
+    });
+    expect(res.status).toBe(403);
+    expect(res.json()).toMatchObject({ error: 'access_denied' });
+    expect(res.headers['www-authenticate']).toBeUndefined();
+    expect(remote.apiCalls()).toEqual([]);
   });
 });
 

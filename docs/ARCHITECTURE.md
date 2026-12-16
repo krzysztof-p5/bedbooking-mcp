@@ -9,7 +9,7 @@
 | Walidacja | `zod` | Schematy wejścia narzędzi; SDK generuje z nich JSON Schema |
 | HTTP | wbudowany `fetch` | Brak dodatkowej zależności |
 | Poświadczenia | `@napi-rs/keyring` | Dostęp do magazynu systemowego |
-| Tokeny OAuth (tryb zdalny) | `jose` | Weryfikacja JWT i JWKS bez własnej kryptografii |
+| Tokeny OAuth (tryb zdalny) | `jose` | Weryfikacja JWT i JWKS, szyfrowane tokeny wbudowanego logowania (JWE) — bez własnej kryptografii |
 | Testy | `vitest` | Szybkie, dobre mocki, testy tabelaryczne |
 
 Zależności produkcyjne ograniczamy do tych czterech bibliotek.

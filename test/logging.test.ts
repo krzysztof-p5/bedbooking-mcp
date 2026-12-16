@@ -14,6 +14,9 @@ describe('redact', () => {
     ['stored credential', `{"username":"owner@example.com","passwordSha1":"${TOKEN}"}`],
     ['form body', `email=owner%40example.com&password=${TOKEN}&lang=pl`],
     ['env style', `BEDBOOKING_PASSWORD_SHA1=${TOKEN}`],
+    ['server secret', `BEDBOOKING_SERVER_SECRET=${TOKEN}`],
+    ['OAuth client secret', `{"client_id":"bbm_x","client_secret":"${TOKEN}"}`],
+    ['token request', `grant_type=refresh_token&refresh_token=${TOKEN}&client_secret=${TOKEN}`],
     ['prose', `login failed, token: ${TOKEN}`],
     ['headers object', JSON.stringify({ headers: { Authorization: `Bearer ${TOKEN}` } })],
   ])('removes the secret from a %s', (_name, input) => {

@@ -8,8 +8,11 @@ import type { TokenManager } from './token-manager.js';
 
 export interface AuthenticationInfo {
   state: 'not-configured' | 'configured' | 'signed-in' | 'rejected' | 'error';
-  /** Where the credentials come from. Never the credentials themselves. */
-  source?: CredentialSource;
+  /**
+   * Where the credentials come from. Never the credentials themselves. `remote-login`: the user
+   * signed in to the remote server with their own BedBooking login (docs/REMOTE.md).
+   */
+  source?: CredentialSource | 'remote-login';
   detail: string;
 }
 
@@ -19,6 +22,26 @@ export interface AuthenticationInputs {
   /** Values read from the env file, if any. */
   fileEnv?: Readonly<Record<string, string>>;
   tokenManager: TokenManager;
+}
+
+/** Sign-in state of a user who signed in to the remote server with their BedBooking login. */
+export function describeRemoteLogin(tokenManager: TokenManager): AuthenticationInfo {
+  switch (tokenManager.state()) {
+    case 'signed-in':
+      return { state: 'signed-in', source: 'remote-login', detail: 'Signed in to BedBooking.' };
+    case 'rejected':
+      return {
+        state: 'rejected',
+        source: 'remote-login',
+        detail: 'BedBooking rejected the login or password. Reconnect the connector and sign in again.',
+      };
+    default:
+      return {
+        state: 'configured',
+        source: 'remote-login',
+        detail: 'Signed in to this server; BedBooking is signed in again when needed.',
+      };
+  }
 }
 
 /** Summarises sign-in readiness for display to the user. Performs no network request. */

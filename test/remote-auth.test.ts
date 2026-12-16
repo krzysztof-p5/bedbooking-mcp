@@ -212,6 +212,78 @@ describe('createTokenVerifier', () => {
   });
 });
 
+describe('createTokenVerifier with the access level in "permissions" (WorkOS AuthKit)', () => {
+  let key: SigningKey;
+  let verifier: TokenVerifier;
+
+  beforeAll(async () => {
+    key = await signingKey('key-1');
+    verifier = createTokenVerifier({
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      jwksUrl: new URL(JWKS_URL),
+      allowedSubjects: new Set([OWNER]),
+      accessClaim: 'permissions',
+      fetch: routedFetch(() => [key.jwk], fakeFetch().fetch).fetch,
+    });
+  });
+
+  // Shaped like an AuthKit access token: RBAC permissions, no custom scopes.
+  const authkitToken = (claims: Record<string, unknown>) =>
+    accessToken({
+      key,
+      audience: AUDIENCE,
+      claims: { scope: undefined, client_id: 'client_01', role: 'admin', ...claims },
+    });
+
+  test('the ceiling is the highest bedbooking permission; other permissions are ignored', async () => {
+    const token = await authkitToken({
+      permissions: ['reports:read', 'bedbooking:read', 'bedbooking:write'],
+    });
+    expect(await verifier.verify(token)).toEqual({
+      subject: OWNER,
+      clientId: 'client_01',
+      scopes: ['reports:read', 'bedbooking:read', 'bedbooking:write'],
+      ceiling: 'write',
+    });
+  });
+
+  test('scopes do not count: a bedbooking scope without the permission is refused, not escalated', async () => {
+    const error = (await verifier
+      .verify(await authkitToken({ scope: 'bedbooking:destructive', permissions: [] }))
+      .catch((e: unknown) => e)) as TokenError;
+    expect(error).toBeInstanceOf(TokenError);
+    // Forbidden, not insufficient_scope: asking for other scopes cannot change the account's role.
+    expect(error.kind).toBe('forbidden');
+    expect(error.message).toMatch(/no bedbooking permission/);
+
+    const mixed = await authkitToken({ scope: 'bedbooking:destructive', permissions: ['bedbooking:read'] });
+    expect((await verifier.verify(mixed)).ceiling).toBe('read');
+  });
+
+  test('a missing or malformed permissions claim grants nothing', async () => {
+    for (const permissions of [undefined, 'bedbooking:write', { 0: 'bedbooking:write' }, [42, null]]) {
+      const error = await verifier.verify(await authkitToken({ permissions })).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(TokenError);
+      expect((error as TokenError).kind).toBe('forbidden');
+    }
+  });
+
+  test('in the default mode a permissions claim does not count', async () => {
+    const scopeVerifier = createTokenVerifier({
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      jwksUrl: new URL(JWKS_URL),
+      allowedSubjects: new Set([OWNER]),
+      fetch: routedFetch(() => [key.jwk], fakeFetch().fetch).fetch,
+    });
+    const error = (await scopeVerifier
+      .verify(await authkitToken({ permissions: ['bedbooking:destructive'] }))
+      .catch((e: unknown) => e)) as TokenError;
+    expect(error.kind).toBe('insufficient_scope');
+  });
+});
+
 describe('metadataUrls', () => {
   test('issuer without a path: RFC 8414, then OIDC', () => {
     expect(metadataUrls('https://auth.example.com').map(String)).toEqual([

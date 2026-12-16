@@ -122,7 +122,8 @@ describe('run: serve', () => {
     expect(await run(['serve'], { BEDBOOKING_PUBLIC_URL: REMOTE.BEDBOOKING_PUBLIC_URL }, h.io)).toBe(
       EXIT_CONFIG_ERROR,
     );
-    expect(h.err.join('')).toMatch(/configuration error: BEDBOOKING_OAUTH_ISSUER is required/);
+    // Without an external identity provider "serve" uses the built-in sign-in, which needs its own settings.
+    expect(h.err.join('')).toMatch(/configuration error: BEDBOOKING_ALLOWED_USERS .* is required/);
     expect(started).toHaveLength(0);
     expect(h.http.calls).toHaveLength(0);
   });

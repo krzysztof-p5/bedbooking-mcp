@@ -13,6 +13,25 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
   podpis), przyjmuje tylko konta z listy `BEDBOOKING_OAUTH_ALLOWED_SUBJECTS`, a zakresy `bedbooking:read` /
   `bedbooking:write` / `bedbooking:destructive` zawężają tryb dla każdego żądania. Konfiguracja, model zagrożeń
   i przykład wdrożenia: [docs/REMOTE.md](docs/REMOTE.md).
+- Logowanie przez BedBooking — domyślny tryb `serve`: serwer sam prowadzi logowanie OAuth 2.1, a loguje się
+  loginem i hasłem BedBooking (sprawdzanym w BedBooking), opcjonalnie z kodem z aplikacji uwierzytelniającej
+  (`BEDBOOKING_TOTP_REQUIRED`, klucz z `bedbooking-mcp totp <login>`). Narzędzia działają w imieniu zalogowanej
+  osoby, więc serwer nie potrzebuje własnych poświadczeń BedBooking ani konta u zewnętrznego dostawcy tożsamości.
+  Wymagane: `BEDBOOKING_SERVER_SECRET` i lista loginów `BEDBOOKING_ALLOWED_USERS`. Uprawnienia (odczyt / zmiany)
+  wybiera się przy logowaniu każdego urządzenia; limity prób chronią konto BedBooking przed blokadą. Zewnętrzny
+  dostawca działa jak dotąd po ustawieniu `BEDBOOKING_OAUTH_ISSUER`.
+- `BEDBOOKING_OAUTH_ACCESS_CLAIM=permissions`: poziom dostępu z claimu `permissions` (RBAC) zamiast zakresów, dla
+  dostawców bez własnych zakresów OAuth, takich jak WorkOS AuthKit. Serwer nie ogłasza wtedy zakresów
+  `bedbooking:*`, a token bez uprawnienia dostaje `403 access_denied`.
+- Wdrożenie: `Dockerfile` (obraz z zależnościami produkcyjnymi, użytkownik bez roota) i katalog `deploy/` —
+  `compose.yaml` (system plików tylko do odczytu, konfiguracja jako sekret), konfiguracja Apache (mod_proxy) za
+  Cloudflare, jednostka systemd, wzór pliku konfiguracji.
+
+### Zmienione
+
+- `serve` bez `BEDBOOKING_OAUTH_ISSUER` uruchamia logowanie przez BedBooking zamiast kończyć się błędem
+  konfiguracji. Ustawienia jednego trybu podane razem z drugim zatrzymują start.
+- Logi redagują także wartości kluczy z `secret` w nazwie (`client_secret`, `BEDBOOKING_SERVER_SECRET`).
 
 ### Poprawione
 

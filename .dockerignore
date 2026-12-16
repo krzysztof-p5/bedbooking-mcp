@@ -1,0 +1,19 @@
+# Do obrazu trafia tylko to, co kopiuje Dockerfile; sekrety nigdy.
+node_modules
+dist
+coverage
+.git
+.github
+.claude
+.vscode
+.idea
+.env
+.env.*
+*.env
+*.pem
+*.key
+credentials*.json
+secrets*.json
+docs/api/swagger.json
+deploy
+test

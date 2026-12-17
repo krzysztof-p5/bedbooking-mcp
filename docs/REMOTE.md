@@ -1,6 +1,6 @@
 # Dostęp zdalny (Streamable HTTP + OAuth 2.1)
 
-Cel: serwer `bedbooking-mcp` na własnym serwerze właściciela obiektu, dostępny po zalogowaniu z każdego klienta MCP
+Cel: serwer BedBooking-mcp na własnym serwerze właściciela obiektu, dostępny po zalogowaniu z każdego klienta MCP
 (claude.ai w przeglądarce i aplikacji mobilnej, Claude Desktop, Claude Code, inne agenty), także spoza sieci
 lokalnej, bez instalowania czegokolwiek na urządzeniach. Tryb lokalny (stdio) zostaje bez zmian i nadal jest
 domyślny.

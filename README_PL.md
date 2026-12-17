@@ -1,4 +1,4 @@
-# bedbooking-mcp
+# BedBooking-mcp
 
 [![CI](https://github.com/krzysztof-p5/bedbooking-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/krzysztof-p5/bedbooking-mcp/actions/workflows/ci.yml)
 [![Licencja: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

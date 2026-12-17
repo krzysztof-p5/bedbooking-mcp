@@ -152,7 +152,7 @@ Change `ServerName` and the certificate paths, then:
 
 ```sh
 sudo a2enmod ssl proxy proxy_http headers
-sudo cp <repozytorium>/deploy/apache/bedbooking-mcp.conf /etc/apache2/sites-available/
+sudo cp <repository>/deploy/apache/bedbooking-mcp.conf /etc/apache2/sites-available/
 sudo a2ensite bedbooking-mcp && sudo apachectl configtest && sudo systemctl reload apache2
 ```
 
@@ -330,8 +330,8 @@ registration) should work. Add the host the client returns to after sign-in to `
 | Task | How |
 | --- | --- |
 | Logs | `docker compose -f deploy/compose.yaml logs -f` or `journalctl -u bedbooking-mcp -f`. Each tool call writes an `audit` line (who, client, tool, access level, result); passwords, tokens, tool arguments and guest data are never logged |
-| Update (Docker) | `git fetch --tags && git checkout v<nowa> && docker compose -f deploy/compose.yaml up -d --build` |
-| Update (systemd) | `sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && git fetch --tags && git checkout v<nowa> && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
+| Update (Docker) | `git fetch --tags && git checkout v<new> && docker compose -f deploy/compose.yaml up -d --build` |
+| Update (systemd) | `sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && git fetch --tags && git checkout v<new> && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
 | Restart | Devices stay signed in after a restart with the same `BEDBOOKING_SERVER_SECRET` |
 | Remove a person | Remove the login from `BEDBOOKING_ALLOWED_USERS` and restart: they are cut off at once, even with a valid token |
 | Sign out every device | Change `BEDBOOKING_SERVER_SECRET` (this also changes the authenticator keys) |

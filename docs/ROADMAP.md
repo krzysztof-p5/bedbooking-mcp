@@ -188,6 +188,9 @@ Kolejność według wartości dla użytkownika:
         zaktualizowany (bez rzekomego skanu sekretów w CI, dane osobowe w dzienniku audytu)
   - [x] Rodziny tokenów odświeżania (2026-12-16): ponowne użycie zużytego tokenu odświeżania unieważnia
         wszystkie tokeny potomne (także tokeny dostępu), a nie tylko sam zużyty token
+  - [x] Uzupełnienia po przeglądzie rodzin tokenów (2026-12-17): 30 s tolerancji na ponowienie odświeżenia,
+        unieważnianie rodziny przy powtórce kodu autoryzacyjnego z weryfikatorem PKCE, login w ostrzeżeniu,
+        opis luki dla tokenów sprzed wdrożenia
   - [ ] Sprawdzić na serwerze: konfiguracja Apache / Cloudflare (Full strict, origin niedostępny z pominięciem
         Cloudflare, limit żądań dla `POST /oauth/authorize`); od ilu nieudanych logowań BedBooking blokuje konto
 - [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela

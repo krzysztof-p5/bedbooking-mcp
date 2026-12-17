@@ -66,14 +66,29 @@ type AuthorizationRequest =
 
 const s256 = (verifier: string) => createHash('sha256').update(verifier, 'ascii').digest('base64url');
 
-/** A string-keyed set whose entries expire, for single-use codes and spent refresh tokens. */
-function expiringSet(now: () => number) {
-  const entries = new Map<string, number>();
+/**
+ * How long a spent refresh token may be presented again by its own client and
+ * still be honoured, so that a retry after a lost response or two refreshes in
+ * parallel do not sign the user out. Past this, a second use counts as theft.
+ */
+export const REFRESH_REUSE_GRACE_S = 30;
+
+/** A string-keyed map whose entries expire, for single-use codes, spent refresh tokens and revoked families. */
+function expiringMap<V>(now: () => number) {
+  const entries = new Map<string, { until: number; value: V }>();
   return {
-    has: (id: string) => (entries.get(id) ?? 0) > now(),
-    add(id: string, expiresAt: number) {
-      if (entries.size > 10_000) for (const [key, until] of entries) if (until <= now()) entries.delete(key);
-      entries.set(id, expiresAt);
+    get(id: string): V | undefined {
+      const entry = entries.get(id);
+      return entry !== undefined && entry.until > now() ? entry.value : undefined;
+    },
+    has(id: string) {
+      return this.get(id) !== undefined;
+    },
+    set(id: string, expiresAt: number, value: V) {
+      if (entries.size > 10_000) {
+        for (const [key, entry] of entries) if (entry.until <= now()) entries.delete(key);
+      }
+      entries.set(id, { until: expiresAt, value });
     },
   };
 }
@@ -87,15 +102,21 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
   const codec = createTokenCodec({ key: keys.tokens, issuer: remote.issuer, resource: remote.resource, now });
   // Logins off the list never reach BedBooking, so they do not count towards the total limit.
   const limiter = createLoginLimiter(now, (login) => auth.allowedUsers.has(login));
-  const usedCodes = expiringSet(now);
-  const spentRefreshTokens = expiringSet(now);
+  /** Used authorization codes, with the token family each one started. */
+  const usedCodes = expiringMap<string>(now);
+  /** Spent refresh tokens, with the time they were spent. */
+  const spentRefreshTokens = expiringMap<number>(now);
   /**
    * Token families revoked because a spent refresh token was presented again:
    * one of the two holders is not the rightful client, and the server cannot
    * tell which, so neither keeps access. An entry outlives every token the
    * family could still hold (no new ones are issued once it is revoked).
    */
-  const revokedFamilies = expiringSet(now);
+  const revokedFamilies = expiringMap<true>(now);
+  const revokeFamily = (reason: string, subject: string, clientName: string, family: string) => {
+    revokedFamilies.set(family, now() + REFRESH_LIFETIME_S * 1000, true);
+    logger.warn(`${reason}; its token family is revoked`, { subject, client: clientName });
+  };
   /** The last TOTP time step accepted per login: a code works once. */
   const lastTotpStep = new Map<string, number>();
   const offeredLevels: AccessLevel[] =
@@ -427,17 +448,31 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
         throw error;
       }
       // Single use (RFC 6749, section 4.1.2), checked before anything else about the code.
-      if (usedCodes.has(grant.id)) throw invalid('the authorization code has already been used');
-      usedCodes.add(grant.id, grant.expiresAt);
+      const earlierFamily = usedCodes.get(grant.id);
+      // Each sign-in starts a new token family.
+      const family = randomUUID();
+      if (earlierFamily === undefined) usedCodes.set(grant.id, grant.expiresAt, family);
+      const verifier = form.get('code_verifier') ?? '';
+      const matches =
+        grant.clientId === client.clientId &&
+        form.get('redirect_uri') === grant.redirectUri &&
+        PKCE_VERIFIER.test(verifier) &&
+        safeEqual(s256(verifier), grant.codeChallenge);
+      if (earlierFamily !== undefined) {
+        // Only someone who holds the PKCE verifier could have redeemed the code, so
+        // a replay that proves it means the tokens issued for it may be in the wrong
+        // hands (RFC 6749, section 4.1.2). A replay without it changes nothing, so a
+        // bystander who saw the code cannot sign the rightful client out.
+        if (matches) {
+          revokeFamily('authorization code reused', grant.credentials.username, client.name, earlierFamily);
+        }
+        throw invalid('the authorization code has already been used');
+      }
       if (grant.clientId !== client.clientId) throw invalid('the code was issued to another client');
       if (form.get('redirect_uri') !== grant.redirectUri) throw invalid('redirect_uri does not match');
-      const verifier = form.get('code_verifier') ?? '';
-      if (!PKCE_VERIFIER.test(verifier) || !safeEqual(s256(verifier), grant.codeChallenge)) {
-        throw invalid('the PKCE code_verifier does not match');
-      }
+      if (!matches) throw invalid('the PKCE code_verifier does not match');
       if (!isAllowed(grant.credentials.username)) throw invalid('this login is no longer allowed');
-      // Each sign-in starts a new token family.
-      await issueTokens(res, { ...grant, family: randomUUID() });
+      await issueTokens(res, { ...grant, family });
       return;
     }
 
@@ -452,13 +487,15 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
       if (grant.clientId !== client.clientId) throw invalid('the refresh token was issued to another client');
       if (revokedFamilies.has(grant.family)) throw invalid('the refresh token has been revoked');
       // Rotation: a refresh token works once; a second use means it was copied,
-      // so every token descended from it is revoked (OAuth 2.0 Security BCP, 4.14.2).
-      if (spentRefreshTokens.has(grant.id)) {
-        revokedFamilies.add(grant.family, now() + REFRESH_LIFETIME_S * 1000);
-        logger.warn('refresh token reused; its token family is revoked', { client: client.name });
+      // so every token descended from it is revoked (OAuth 2.0 Security BCP, 4.14.2),
+      // unless it comes within the grace period (a retry or a parallel refresh).
+      const spentAt = spentRefreshTokens.get(grant.id);
+      if (spentAt === undefined) {
+        spentRefreshTokens.set(grant.id, grant.expiresAt, now());
+      } else if (now() - spentAt > REFRESH_REUSE_GRACE_S * 1000) {
+        revokeFamily('refresh token reused', grant.credentials.username, client.name, grant.family);
         throw invalid('the refresh token has already been used');
       }
-      spentRefreshTokens.add(grant.id, grant.expiresAt);
       if (!isAllowed(grant.credentials.username)) throw invalid('this login is no longer allowed');
       await issueTokens(res, grant);
       return;

@@ -87,7 +87,7 @@ Decyzje:
 4. Serwer sprawdza kolejno: limit prób, login na liście `BEDBOOKING_ALLOWED_USERS`, kod TOTP — i dopiero wtedy
    loguje się do BedBooking (`sha1(hasła)`, jak `auth login`). Odrzucenie przez BedBooking to błędne hasło.
 5. Po sukcesie przekierowanie (`303`) z jednorazowym kodem (60 s), `state` i `iss`. Klient wymienia kod
-   (`POST /oauth/token`) z `code_verifier` (PKCE) na token dostępu (1 h) i token odświeżania (30 dni).
+   (`POST /oauth/token`) z `code_verifier` (PKCE) na token dostępu (1 h) i token odświeżania (do 30 dni od logowania).
 6. Wywołania narzędzi idą do BedBooking w imieniu tej osoby; sesja BedBooking z logowania jest używana dalej,
    a po jej wygaśnięciu serwer loguje się ponownie tymi samymi poświadczeniami.
 
@@ -115,8 +115,13 @@ Endpointy: `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth
 - **Ponowne użycie kodu:** kod przedstawiony drugi raz z poprawnym `code_verifier` (PKCE) unieważnia rodzinę
   tokenów wydanych za jego pierwszym użyciem (RFC 6749, 4.1.2). Powtórka bez weryfikatora jest tylko odrzucana —
   ktoś, kto zobaczył sam kod, nie może w ten sposób wylogować prawowitego klienta.
-- Te listy są w pamięci (po restarcie zużyty kod i tak już wygasł, a stary token odświeżania zadziała najwyżej
-  jeszcze raz; unieważnienie rodziny też ginie przy restarcie).
+- Te listy są w pamięci. Po restarcie zużyty kod i tak już wygasł, ale **każdy** zużyty token odświeżania z tego
+  logowania znów zostanie przyjęty i da nową parę, którą można dalej odświeżać; unieważnienie rodziny też ginie.
+  Kto ma kopię starego tokenu, po restarcie może więc korzystać z dostępu równolegle z prawowitym klientem — ale
+  najwyżej do końca logowania (niżej).
+- **Czas życia logowania (30 dni):** żaden token z rodziny nie żyje dłużej niż 30 dni od logowania, od którego
+  pochodzi (claim `sia`), choćby był odświeżany bez przerwy. Potem urządzenie musi zalogować się ponownie (z TOTP,
+  jeśli włączony). Tokeny wydane przed wprowadzeniem `sia` liczą ten czas od własnego wystawienia.
 - **Tokeny sprzed rodzin:** tokeny wydane przed wprowadzeniem claimu `fam` są każdy osobną rodziną. Unieważnienie
   takiego tokenu odświeżania obejmuje tokeny odnowione z niego, ale nie token dostępu wydany razem z nim — ten
   działa do swojego wygaśnięcia, najwyżej 1 h po wdrożeniu.

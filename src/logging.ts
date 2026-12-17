@@ -44,6 +44,11 @@ export interface Logger {
   error(message: string, meta?: unknown): void;
   /** Registers a literal value that must never appear in output from now on. */
   addSecret(value: string): void;
+  /**
+   * Forgets a value registered with addSecret, once it no longer grants anything (an expired
+   * token). Every registered value is searched for in every line, so the set must not only grow.
+   */
+  removeSecret(value: string): void;
   /** Applies the logger's redaction to arbitrary text, e.g. an error returned to the MCP client. */
   redact(text: string): string;
 }
@@ -84,6 +89,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     warn: log('warn'),
     error: log('error'),
     addSecret: (value) => void secrets.add(value),
+    removeSecret: (value) => void secrets.delete(value),
     redact: clean,
   };
 }

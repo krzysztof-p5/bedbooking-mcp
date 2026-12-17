@@ -35,6 +35,13 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ### Poprawione
 
+- Logowanie przez BedBooking: jedno logowanie trwa najwyżej 30 dni, także przy ciągłym odświeżaniu tokenów —
+  wcześniej każde odświeżenie wydłużało je o kolejne 30 dni. Zużyte tokeny odświeżania serwer pamięta tylko do
+  restartu, więc skopiowany stary token dawał po restarcie dostęp bez końca; teraz najwyżej do końca logowania.
+- Uszkodzony nagłówek `Authorization: Basic` w `POST /oauth/token` (np. `%` bez dwóch cyfr) daje
+  `401 invalid_client` zamiast `500`.
+- Logger nie przeszukuje już każdej linii pod kątem wszystkich tokenów BedBooking od startu procesu: zapamiętuje
+  dwa ostatnie, a starsze (wygasłe) zapomina, więc długo działający `serve` nie zwalnia z czasem.
 - Logowanie przez BedBooking: loginy spoza `BEDBOOKING_ALLOWED_USERS` nie liczą się już do wspólnego limitu 30 prób,
   więc nikt nie zablokuje logowania wszystkim, wysyłając formularz z wymyślonymi loginami. Nadal mają własny limit
   5 prób, a ich licznik jest prowadzony osobno od loginów z listy (przegląd bezpieczeństwa przed wdrożeniem).

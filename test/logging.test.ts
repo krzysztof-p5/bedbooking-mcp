@@ -96,6 +96,15 @@ describe('createLogger', () => {
     expect(logger.redact(`upstream said ${TOKEN}`)).toBe(`upstream said ${REDACTED}`);
   });
 
+  test('removeSecret forgets only the value it is given', () => {
+    const { logger } = capture();
+    const expired = 'e'.repeat(40);
+    logger.addSecret(TOKEN);
+    logger.addSecret(expired);
+    logger.removeSecret(expired);
+    expect(logger.redact(`old ${expired} current ${TOKEN}`)).toBe(`old ${expired} current ${REDACTED}`);
+  });
+
   test('suppresses messages below the configured level', () => {
     const { lines, logger } = capture('warn');
     logger.debug('a');

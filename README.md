@@ -41,10 +41,11 @@ reservations arriving tomorrow"*.
 | Use it on my computer with Claude Desktop or Claude Code | [docs/INSTALL.md](docs/INSTALL.md) |
 | Run my own server and connect claude.ai (web, desktop, mobile), Claude Code or ChatGPT | [docs/DEPLOY.md](docs/DEPLOY.md) |
 
-Quick look at the local setup:
+The current release is **[v0.3.0](https://github.com/krzysztof-p5/bedbooking-mcp/releases/latest)** ([all releases](https://github.com/krzysztof-p5/bedbooking-mcp/releases),
+[changes](CHANGELOG.md)). Quick look at the local setup:
 
 ```sh
-git clone https://github.com/krzysztof-p5/bedbooking-mcp.git
+git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
 cd bedbooking-mcp
 npm ci && npm run build
 node dist/cli.js auth login          # asks for the BedBooking login and password
@@ -91,9 +92,9 @@ Design and project documents (in Polish):
 
 ## Status
 
-Version 0.2.0 (local mode) is tagged. The remote server (`serve`) is on `main` and not yet in a tagged release;
-it has been tested with claude.ai and Claude Code. The full setup has been verified on Windows; macOS and Linux
-are supported but less tested. The package is not published to npm yet.
+Version 0.3.0. Local mode is in daily use; the remote server (`serve`) has been tested with claude.ai through a
+temporary tunnel. The full setup has been verified on Windows; macOS and Linux are supported but less tested. The
+package is not published to npm yet: install from a release tag as the guides show.
 
 ## Development
 

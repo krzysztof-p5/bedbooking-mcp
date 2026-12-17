@@ -20,9 +20,6 @@ klient MCP ──HTTPS :443──> reverse proxy (TLS) ──HTTP──> bedbook
                                                             └─ /.well-known/*  metadane OAuth
 ```
 
-> **Wersja.** Serwer zdalny jest na gałęzi `main` i nie ma go jeszcze w otagowanym wydaniu (`v0.2.0` nie ma
-> `serve`). Do następnego wydania wdrażaj z `main`.
-
 ## Spis treści
 
 1. [Co jest potrzebne](#co-jest-potrzebne)
@@ -55,7 +52,7 @@ lokalnej, VPN ani Tailscale im nie wystarczą; działają tylko dla klientów ur
 ## 1. Pobranie kodu
 
 ```sh
-git clone https://github.com/krzysztof-p5/bedbooking-mcp.git
+git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
 cd bedbooking-mcp
 ```
 
@@ -124,7 +121,7 @@ zmień `ExecStart` w jednostce.
 sudo useradd --system --create-home --home-dir /home/bedbooking --shell /usr/sbin/nologin bedbooking
 
 # Kod i budowanie jako ten użytkownik (jego katalog domowy może być zamknięty dla innych, więc nie wchodź do niego przez cd)
-sudo -u bedbooking -H git clone https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking/bedbooking-mcp
+sudo -u bedbooking -H git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking/bedbooking-mcp
 sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && npm ci && npm run build'
 
 # Konfiguracja: ~bedbooking/.config/bedbooking-mcp/.env, właściciel bedbooking, uprawnienia 600
@@ -326,8 +323,8 @@ rejestracją klientów). Host, na który klient wraca po logowaniu, dopisz do `B
 | Zadanie | Jak |
 | --- | --- |
 | Logi | `docker compose -f deploy/compose.yaml logs -f` albo `journalctl -u bedbooking-mcp -f`. Każde wywołanie narzędzia zapisuje linię `audit` (kto, klient, narzędzie, poziom dostępu, wynik); haseł, tokenów, argumentów narzędzi ani danych gości nie logujemy |
-| Aktualizacja (Docker) | `git pull && docker compose -f deploy/compose.yaml up -d --build` |
-| Aktualizacja (systemd) | `sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && git pull && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
+| Aktualizacja (Docker) | `git fetch --tags && git checkout v<nowa> && docker compose -f deploy/compose.yaml up -d --build` |
+| Aktualizacja (systemd) | `sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && git fetch --tags && git checkout v<nowa> && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
 | Restart | Urządzenia pozostają zalogowane po restarcie z tym samym `BEDBOOKING_SERVER_SECRET` |
 | Odebranie dostępu osobie | Usuń login z `BEDBOOKING_ALLOWED_USERS` i zrestartuj — odcina od razu, także z ważnym tokenem |
 | Wylogowanie wszystkich urządzeń | Zmień `BEDBOOKING_SERVER_SECRET` (zmienia też klucze aplikacji uwierzytelniającej) |

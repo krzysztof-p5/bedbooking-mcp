@@ -3,7 +3,7 @@
 **English** | [Polski](INSTALL_PL.md) · [README](../README.md)
 
 This guide covers local mode: the MCP client on your computer (Claude Desktop, Claude Code) starts the server.
-Version 0.2.0 runs from a local copy of the repository; the package is not on npm yet (`npx bedbooking-mcp`).
+Version 0.3.0 runs from a local copy of the repository; the package is not on npm yet (`npx bedbooking-mcp`).
 By default the server is **read-only**; writes and deletions must be enabled explicitly
 ([Writes and deletions](#writes-and-deletions)).
 
@@ -15,14 +15,14 @@ claude.ai in the browser and on mobile, and ChatGPT, do not start local servers.
 - Node.js 22.12 or newer (`node --version`)
 - A BedBooking account with API access (premium plan)
 - Windows, macOS or Linux; see [Notes per operating system](#notes-per-operating-system). The whole setup has been
-  verified on Windows; macOS and Linux are supported but not yet verified live.
+  verified on Windows; macOS and Linux are supported but not yet verified live. The newest release and its notes:
+  [Releases](https://github.com/krzysztof-p5/bedbooking-mcp/releases).
 
 ## 1. Download and build
 
 ```sh
-git clone https://github.com/krzysztof-p5/bedbooking-mcp.git
+git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
 cd bedbooking-mcp
-git checkout v0.2.0
 npm ci
 npm run build
 ```

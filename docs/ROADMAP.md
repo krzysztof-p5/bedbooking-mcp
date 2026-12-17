@@ -4,7 +4,7 @@ Aktualizowane razem z kodem. Postęp na poziomie pojedynczych operacji API: [API
 Zadania do wykonania mają odpowiedniki w zgłoszeniach GitHuba, pogrupowanych w kamienie milowe M1–M5
 (M6 — dostęp zdalny — dodany 2026-12-04, jeszcze bez zgłoszeń).
 
-**Stan na 2026-12-16:** M0–M4 ukończone — **wydano 0.2.0**: 59 narzędzi (34 odczytu, 21 zapisu, 4 destrukcyjne)
+**Stan na 2026-12-17:** M0–M4 ukończone, **wydano 0.3.0** (dostęp zdalny). W 0.2.0: 59 narzędzi (34 odczytu, 21 zapisu, 4 destrukcyjne)
 w trybach `read-only` / `read-write` / `--allow-destructive`, z trybem „na sucho". Zapisy sprawdzone na prawdziwym
 koncie za zgodą właściciela, poza 3 narzędziami oznaczonymi `NOT_VERIFIED_LIVE` (stan w
 [TESTING.md](TESTING.md#praca-na-koncie-produkcyjnym)). Odłożone: ceny Airbnb, propagacja zmian pokoju do kanałów,
@@ -244,6 +244,8 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 - [x] Instrukcja wdrożenia i łączenia klientów (2026-12-17): [DEPLOY.md](DEPLOY.md) / [DEPLOY_PL.md](DEPLOY_PL.md) —
       Docker i systemd krok po kroku, Apache / Caddy / nginx, Cloudflare, TOTP, claude.ai (także Team/Enterprise
       i telefon), Claude Code, ChatGPT; ścieżki w aplikacjach sprawdzone z centrami pomocy Claude i OpenAI 2026-12-17
+- [x] **Wydanie 0.3.0 — dostęp zdalny** (2026-12-17, tag `v0.3.0`, [CHANGELOG](../CHANGELOG.md)); instrukcje
+      instalują z tagu wydania
 - [ ] Wdrożenie na serwerze właściciela (Debian, Apache, Cloudflare) z logowaniem przez BedBooking i TOTP
 - [ ] Połączenie z aplikacji mobilnej Claude i z Claude Code po wdrożeniu (stały adres)
 

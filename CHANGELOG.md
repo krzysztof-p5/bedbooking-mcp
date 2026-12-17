@@ -29,6 +29,10 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ### Zmienione
 
+- Dokumentacja dla użytkownika po angielsku: [README.md](README.md), [docs/INSTALL.md](docs/INSTALL.md) i nowa
+  instrukcja serwera zdalnego [docs/DEPLOY.md](docs/DEPLOY.md) (Docker lub systemd, reverse proxy, Cloudflare,
+  TOTP, łączenie claude.ai, Claude Code i ChatGPT). Polskie wersje: `README_PL.md`, `docs/INSTALL_PL.md`,
+  `docs/DEPLOY_PL.md`. Część wdrożeniowa [docs/REMOTE.md](docs/REMOTE.md) przeniesiona do DEPLOY.
 - `serve` bez `BEDBOOKING_OAUTH_ISSUER` uruchamia logowanie przez BedBooking zamiast kończyć się błędem
   konfiguracji. Ustawienia jednego trybu podane razem z drugim zatrzymują start.
 - Logi redagują także wartości kluczy z `secret` w nazwie (`client_secret`, `BEDBOOKING_SERVER_SECRET`).

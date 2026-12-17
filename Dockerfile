@@ -1,4 +1,4 @@
-# Obraz zdalnego serwera (`bedbooking-mcp serve`), docs/REMOTE.md.
+# Obraz zdalnego serwera (`bedbooking-mcp serve`), docs/DEPLOY.md.
 # Budowanie: docker build -t bedbooking-mcp .
 
 FROM node:22-bookworm-slim AS build

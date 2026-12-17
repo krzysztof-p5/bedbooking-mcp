@@ -34,7 +34,9 @@ npm run build
 - Node.js 22.12+ (wymóg vitest). Testy uruchamiaj przez `npm test`, nie `npx vitest` — wrapper
   `scripts/run-vitest.mjs` omija błąd vitest przy małej literze dysku w ścieżce na Windows.
 - Formatowanie: `npm run format` (prettier).
-- Dokumentacja po polsku; kod, identyfikatory, nazwy narzędzi i komunikaty commitów po angielsku.
+- Dokumentacja dla użytkownika (`README.md`, `docs/INSTALL.md`, `docs/DEPLOY.md`) po angielsku, z polskimi
+  odpowiednikami `*_PL.md` — zmieniaj obie wersje w tym samym commicie, a każda linkuje do zasobów w swoim języku.
+  Pozostała dokumentacja po polsku; kod, identyfikatory, nazwy narzędzi i komunikaty commitów po angielsku.
 - Nazwy narzędzi: `bedbooking_<grupa>_<akcja>`, snake_case.
 - Specyfikacji dostawcy nie trzymamy w repozytorium. `npm run spec:fetch` pobiera ją lokalnie do
   `docs/api/swagger.json` (ignorowany przez git), a `npm run catalog` odświeża z niej

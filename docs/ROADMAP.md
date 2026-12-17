@@ -180,7 +180,7 @@ Kolejność według wartości dla użytkownika:
 
 ## M5 — Utwardzenie i dystrybucja
 
-- [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia przy wydaniu w npm)
+- [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL_PL.md](INSTALL_PL.md) / [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia przy wydaniu w npm)
 - [ ] Przegląd bezpieczeństwa całości (`/security-review`)
   - [x] Przegląd kodu przed wdrożeniem zdalnym (2026-12-16): logowanie wbudowane, HTTP, tokeny, plik `.env`,
         pliki wdrożenia, zgodność SECURITY.md z kodem. Poprawione: blokada logowania wszystkim wymyślonymi loginami,
@@ -202,6 +202,8 @@ Kolejność według wartości dla użytkownika:
         listy powiadomień (API liczy od 0)
   - [ ] Szablony (najpierw żądanie panelu przy zapisie szablonu), `calendar_days_remove` / `_replace`
 - [x] Licencja: MIT (`LICENSE`, pole `license` w `package.json`, sekcja w README)
+- [x] Dokumentacja dla publicznego repozytorium (2026-12-17): README, INSTALL i DEPLOY po angielsku z wersjami
+      `_PL.md` i odnośnikami między językami; dokumenty projektowe zostają po polsku
 - [x] Decyzja: publikacja w npm, bez paczki `.mcpb` (2026-12-04) — pierwsze wydanie w npm razem z upublicznieniem
       repozytorium po zakończeniu prac
 - [ ] Publikacja w npm: upublicznienie repozytorium, pola `files` / `bin` / `repository` w `package.json`,
@@ -238,7 +240,10 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 - [x] Pierwsze połączenie z claude.ai (2026-12-16), przez tymczasowy tunel Cloudflare do serwera na komputerze
       właściciela: rejestracja przez DCR (opcja „Automatic registration (DCR)”), logowanie kontem BedBooking
       z „Tylko odczyt”, narzędzia odczytu działają, w dzienniku audytu login i klient. ChatGPT: własne serwery MCP
-      tylko w planach Business/Enterprise i bez aplikacji mobilnej — opisane w REMOTE.md, nie sprawdzane do końca
+      tylko w planach Business/Enterprise i bez aplikacji mobilnej — opisane w DEPLOY.md, nie sprawdzane do końca
+- [x] Instrukcja wdrożenia i łączenia klientów (2026-12-17): [DEPLOY.md](DEPLOY.md) / [DEPLOY_PL.md](DEPLOY_PL.md) —
+      Docker i systemd krok po kroku, Apache / Caddy / nginx, Cloudflare, TOTP, claude.ai (także Team/Enterprise
+      i telefon), Claude Code, ChatGPT; ścieżki w aplikacjach sprawdzone z centrami pomocy Claude i OpenAI 2026-12-17
 - [ ] Wdrożenie na serwerze właściciela (Debian, Apache, Cloudflare) z logowaniem przez BedBooking i TOTP
 - [ ] Połączenie z aplikacji mobilnej Claude i z Claude Code po wdrożeniu (stały adres)
 
@@ -292,3 +297,4 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 | 2026-12-09 | Dostawca tożsamości: WorkOS AuthKit (usługa w chmurze, wspiera MCP: CIMD/DCR, Resource Indicators). Poziom dostępu z claimu `permissions` (RBAC), bo AuthKit nie ma własnych zakresów — uprawnienia są per konto, nie per klient. Wdrożenie: Docker za Apache (mod_proxy) i Cloudflare (TLS Full strict) |
 | 2026-12-16 | Przegląd bezpieczeństwa przed wdrożeniem: TOTP obowiązkowy przy serwerze dostępnym z internetu (w kodzie nadal opcja, bo lokalne próby go nie potrzebują); loginy spoza listy nie liczą się do wspólnego limitu prób; blokowanie znanego loginu (5 prób / 15 min) przyjęte jako cena ochrony konta BedBooking |
 | 2026-12-04 | Nowa zależność produkcyjna `jose` (weryfikacja JWT i JWKS) — kryptografii tokenów nie piszemy sami; była już w drzewie zależności przez SDK MCP |
+| 2026-12-17 | Dokumentacja dla użytkownika (README, INSTALL, DEPLOY) po angielsku, z polskimi odpowiednikami `_PL.md` utrzymywanymi razem; dokumenty projektowe (REMOTE, SECURITY, ACCESS-MODES, ROADMAP…) i CHANGELOG po polsku. Powód: publiczne repozytorium |

@@ -5,6 +5,11 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
+## [0.3.0] — 2026-12-17
+
+Dostęp zdalny: jeden własny serwer dla claude.ai (także na telefonie), Claude Desktop, Claude Code i ChatGPT,
+z logowaniem kontem BedBooking. Wdrożenie: [docs/DEPLOY_PL.md](docs/DEPLOY_PL.md).
+
 ### Dodane
 
 - Dostęp zdalny: `bedbooking-mcp serve` uruchamia serwer MCP przez Streamable HTTP z autoryzacją OAuth 2.1 według
@@ -29,6 +34,10 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ### Zmienione
 
+- Dokumentacja dla użytkownika po angielsku: [README.md](README.md), [docs/INSTALL.md](docs/INSTALL.md) i nowa
+  instrukcja serwera zdalnego [docs/DEPLOY.md](docs/DEPLOY.md) (Docker lub systemd, reverse proxy, Cloudflare,
+  TOTP, łączenie claude.ai, Claude Code i ChatGPT). Polskie wersje: `README_PL.md`, `docs/INSTALL_PL.md`,
+  `docs/DEPLOY_PL.md`. Część wdrożeniowa [docs/REMOTE.md](docs/REMOTE.md) przeniesiona do DEPLOY.
 - `serve` bez `BEDBOOKING_OAUTH_ISSUER` uruchamia logowanie przez BedBooking zamiast kończyć się błędem
   konfiguracji. Ustawienia jednego trybu podane razem z drugim zatrzymują start.
 - Logi redagują także wartości kluczy z `secret` w nazwie (`client_secret`, `BEDBOOKING_SERVER_SECRET`).
@@ -163,6 +172,7 @@ Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku
 - Plik `.env` musi należeć do użytkownika i mieć uprawnienia `600`; hasło jawne i nieznane klucze są odrzucane.
 - Logi na stderr z redakcją sekretów; treści żądań i odpowiedzi nie są logowane.
 
-[Nieopublikowane]: https://github.com/krzysztof-p5/bedbooking-mcp/compare/v0.2.0...HEAD
+[Nieopublikowane]: https://github.com/krzysztof-p5/bedbooking-mcp/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.1.0

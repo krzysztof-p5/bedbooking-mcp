@@ -35,7 +35,7 @@ const HELP = `bedbooking-mcp — MCP server for the BedBooking API
 Usage:
   bedbooking-mcp [options]      start the server on stdio
   bedbooking-mcp serve [options]
-                                start the remote server (Streamable HTTP + OAuth), see docs/REMOTE.md
+                                start the remote server (Streamable HTTP + OAuth), see docs/DEPLOY.md
   bedbooking-mcp auth login     save BedBooking credentials in the system credential store
   bedbooking-mcp auth status    show whether credentials are configured
   bedbooking-mcp auth logout    remove saved credentials

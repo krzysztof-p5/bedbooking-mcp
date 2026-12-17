@@ -1,60 +1,123 @@
-# bedbooking-mcp
+# BedBooking-mcp
 
-Serwer [MCP](https://modelcontextprotocol.io) udostępniający asystentom AI (m.in. Claude Desktop i Claude Code)
-[API BedBooking](https://api.bed-booking.com/docs/) — rezerwacje, kalendarze, pokoje, cenniki, faktury.
+[![CI](https://github.com/krzysztof-p5/bedbooking-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/krzysztof-p5/bedbooking-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: wersja 0.2.0 — odczyt i zapis.** Działa wszystkich 59 narzędzi z zakresu: 34 odczytu (rezerwacje, pokoje,
-> kalendarze, cenniki, obiekty, faktury, słowniki i inne), 21 zapisu (`--mode read-write`) i 4 destrukcyjne
-> (`--allow-destructive`); domyślnie serwer tylko czyta.
-> Instalacja: [docs/INSTALL.md](docs/INSTALL.md). Zmiany: [CHANGELOG.md](CHANGELOG.md). Zakres i postęp:
-> [docs/ROADMAP.md](docs/ROADMAP.md) oraz [docs/API-CATALOG.md](docs/API-CATALOG.md).
+**English** | [Polski](README_PL.md)
 
-## Założenia w skrócie
+An [MCP](https://modelcontextprotocol.io) server that gives AI assistants (Claude, ChatGPT and other MCP clients)
+access to the [BedBooking API](https://api.bed-booking.com/docs/): reservations, calendars, rooms, price lists,
+invoices and more. Ask in plain language, for example *"Which rooms are free next weekend?"* or *"Show the
+reservations arriving tomorrow"*.
 
-- **Dane logowania poza konfiguracją** — login i skrót hasła trzymane w systemowym magazynie poświadczeń
-  (Windows Credential Manager / macOS Keychain / Secret Service), nigdy w pliku konfiguracyjnym klienta MCP.
-  Na Linuksie bez pulpitu — w pliku `~/.config/bedbooking-mcp/.env` z uprawnieniami `600` (tylko skrót hasła).
-- **Domyślnie tylko odczyt** — zapis i operacje destrukcyjne trzeba włączyć jawnie.
-- **Ograniczanie do grup** — serwer można zawęzić np. do samych rezerwacji i pokoi.
-- **Model nigdy nie widzi poświadczeń** i nie ma narzędzi do zmiany hasła ani konta.
+> **Unofficial project.** It is not affiliated with, endorsed or supported by BedBooking. The name "BedBooking"
+> only identifies the API this server works with.
 
-## Dokumentacja
+## Features
 
-| Dokument | Zawartość |
+- **59 tools**: 34 read, 21 write and 4 destructive, covering reservations, rooms, calendars, prices, objects,
+  invoices, notifications, templates and dictionaries ([full list](docs/API-CATALOG.md)).
+- **Read-only by default.** Writes need `--mode read-write`; deletions also need `--allow-destructive`.
+  `--dry-run` shows a write request instead of sending it.
+- **Narrow scope on demand**: limit the server to some tool groups (for example only reservations and rooms) or
+  deny single tools.
+- **The model never sees your credentials.** Locally they live in the system credential store (Windows Credential
+  Manager, macOS Keychain, Secret Service); there are no tools for passwords or account settings.
+- **Two ways to run it:**
+  - **local** (stdio): the MCP client on your computer starts the server (Claude Desktop, Claude Code);
+  - **remote** (Streamable HTTP + OAuth 2.1): one server of your own for all devices, including claude.ai on the
+    web and on your phone, and ChatGPT. You sign in with your BedBooking login, optionally with an
+    authenticator app code.
+
+## Requirements
+
+- Node.js 22.12 or newer (or Docker for the remote server)
+- A BedBooking account with API access (premium plan)
+
+## Getting started
+
+| I want to… | Guide |
 |---|---|
-| [docs/INSTALL.md](docs/INSTALL.md) | Instalacja i konfiguracja w Claude Desktop i Claude Code |
-| [docs/REMOTE.md](docs/REMOTE.md) | Dostęp zdalny: serwer HTTP z logowaniem kontem BedBooking (OAuth 2.1) dla wszystkich urządzeń |
-| [docs/SCOPE.md](docs/SCOPE.md) | Cel, zakres v1, co jest poza zakresem |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stos technologiczny, warstwy, specyfika API |
-| [docs/SECURITY.md](docs/SECURITY.md) | Przechowywanie loginu i hasła, model zagrożeń |
-| [docs/ACCESS-MODES.md](docs/ACCESS-MODES.md) | Tryby read-only / read-write, grupy, konfiguracja |
-| [docs/TESTING.md](docs/TESTING.md) | Strategia testów |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Kamienie milowe i postęp prac |
-| [docs/API-CATALOG.md](docs/API-CATALOG.md) | Każda operacja API: narzędzie, poziom dostępu, status (generowany) |
+| Use it on my computer with Claude Desktop or Claude Code | [docs/INSTALL.md](docs/INSTALL.md) |
+| Run my own server and connect claude.ai (web, desktop, mobile), Claude Code or ChatGPT | [docs/DEPLOY.md](docs/DEPLOY.md) |
 
-## Praca z repozytorium
-
-Wymagany Node.js 22.12+.
+The current release is **[v0.3.0](https://github.com/krzysztof-p5/bedbooking-mcp/releases/latest)** ([all releases](https://github.com/krzysztof-p5/bedbooking-mcp/releases),
+[changes](CHANGELOG.md)). Quick look at the local setup:
 
 ```sh
-npm install
-npm test               # testy
-npm run test:live      # testy na żywym API, tylko odczyt (po `auth login`; nie w CI) — docs/TESTING.md
-npm run check          # lint, formatowanie, typy, testy, katalog, build — to samo co CI
-npm run build          # kompilacja do dist/
-node dist/cli.js --help
-npm run catalog        # regeneracja docs/API-CATALOG.md po zmianie docs/api/operation-policy.json
-npm run spec:fetch     # lokalna kopia specyfikacji API dostawcy (ignorowana przez git)
-npm run catalog:check  # weryfikacja polityki i aktualności katalogu
+git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
+cd bedbooking-mcp
+npm ci && npm run build
+node dist/cli.js auth login          # asks for the BedBooking login and password
+claude mcp add bedbooking --scope user -- node "$(pwd)/dist/cli.js"
 ```
 
-## Licencja
+Then ask: *"Show the BedBooking server status."*
 
-Kod projektu jest udostępniony na licencji [MIT](LICENSE).
+> **Production data.** A BedBooking account usually holds real reservations and guest data. Start read-only, and
+> when you enable writes, try `--dry-run` first. Guest data that the assistant reads is sent to your AI provider.
 
-- To **nieoficjalny** projekt, niezwiązany z BedBooking ani przez nich nie wspierany. Nazwa „BedBooking"
-  służy wyłącznie do wskazania API, z którym serwer współpracuje.
-- Specyfikacja API należy do dostawcy i nie jest częścią repozytorium (`npm run spec:fetch` pobiera ją lokalnie).
-  `docs/api/operations-index.json` zawiera tylko listę operacji (metoda, ścieżka, krótki opis) potrzebną do
-  współpracy z API.
-- Zależności mają własne licencje (MIT, ISC, BSD) — patrz `node_modules/*/LICENSE`.
+## Which client supports what
+
+| Client | Local (stdio) | Remote server |
+|---|---|---|
+| Claude Desktop | yes | yes (custom connector) |
+| claude.ai in the browser | no | yes |
+| Claude mobile apps | no | yes, using connectors added on the web or in Claude Desktop |
+| Claude Code | yes | yes |
+| ChatGPT | no | Business and Enterprise/Edu plans, web only (see [DEPLOY.md](docs/DEPLOY.md#chatgpt)) |
+
+## Documentation
+
+User guides (English, with Polish versions):
+
+| Document | Contents |
+|---|---|
+| [docs/INSTALL.md](docs/INSTALL.md) | Local installation, Claude Desktop and Claude Code, access options, troubleshooting |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Remote server: Docker or systemd, reverse proxy, Cloudflare, connecting Claude and ChatGPT |
+| [CHANGELOG.md](CHANGELOG.md) | Changes between versions (in Polish) |
+
+Design and project documents (in Polish):
+
+| Document | Contents |
+|---|---|
+| [docs/REMOTE.md](docs/REMOTE.md) | Remote access design: OAuth 2.1, tokens, sign-in protection, threat model |
+| [docs/SECURITY.md](docs/SECURITY.md) | Credential storage and threat model |
+| [docs/ACCESS-MODES.md](docs/ACCESS-MODES.md) | Access levels, modes, groups, enforcement |
+| [docs/SCOPE.md](docs/SCOPE.md) | Goals and scope |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technology stack, layers, API specifics |
+| [docs/TESTING.md](docs/TESTING.md) | Test strategy |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones and progress |
+| [docs/API-CATALOG.md](docs/API-CATALOG.md) | Every API operation: tool, access level, status (generated) |
+
+## Status
+
+Version 0.3.0. Local mode is in daily use; the remote server (`serve`) has been tested with claude.ai through a
+temporary tunnel. The full setup has been verified on Windows; macOS and Linux are supported but less tested. The
+package is not published to npm yet: install from a release tag as the guides show.
+
+## Development
+
+```sh
+npm ci
+npm test               # unit tests (never touch the real API)
+npm run test:live      # read-only tests against the live API, after `auth login` (not in CI)
+npm run check          # lint, formatting, types, tests, catalog, build: the same as CI
+npm run build          # compile to dist/
+npm run catalog        # regenerate docs/API-CATALOG.md after editing docs/api/operation-policy.json
+npm run spec:fetch     # local copy of the vendor's API specification (ignored by git)
+```
+
+Contributions are welcome. Every behaviour change needs a test that would catch it breaking
+([docs/TESTING.md](docs/TESTING.md)). Report security problems privately through
+[GitHub security advisories](https://github.com/krzysztof-p5/bedbooking-mcp/security/advisories/new), not in public
+issues.
+
+## License
+
+The code is available under the [MIT](LICENSE) license.
+
+- The API specification belongs to its vendor and is not part of this repository (`npm run spec:fetch` downloads
+  it locally). `docs/api/operations-index.json` holds only the list of operations (method, path, short
+  description) needed to work with the API.
+- Dependencies have their own licenses (MIT, ISC, BSD); see `node_modules/*/LICENSE`.

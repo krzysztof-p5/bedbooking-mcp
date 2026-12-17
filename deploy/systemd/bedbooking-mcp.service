@@ -1,4 +1,4 @@
-# Bez Dockera: /etc/systemd/system/bedbooking-mcp.service (docs/REMOTE.md, „systemd").
+# Bez Dockera: /etc/systemd/system/bedbooking-mcp.service (docs/DEPLOY.md, "Option B: systemd").
 [Unit]
 Description=BedBooking MCP server (remote)
 After=network-online.target

@@ -91,7 +91,7 @@ Druga warstwa powoduje, że błąd w rejestracji nie wystarczy do wykonania zapi
 
 ## Przykłady
 
-Przykłady zakładają publikację w npm (decyzja w M5). Przy instalacji z repozytorium ([INSTALL.md](INSTALL.md))
+Przykłady zakładają publikację w npm (decyzja w M5). Przy instalacji z repozytorium ([INSTALL_PL.md](INSTALL_PL.md))
 zamiast `"command": "npx", "args": ["bedbooking-mcp", …]` wpisz `"command": "node", "args": ["<pełna ścieżka>/dist/cli.js", …]`.
 
 Podgląd dla recepcji — nic nie da się zmienić:

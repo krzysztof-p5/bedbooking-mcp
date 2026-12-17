@@ -111,7 +111,7 @@ function loadKeyring(): KeyringEntryFactory {
 }
 
 const NO_STORE_HINT =
-  'without one, keep the credentials in an env file instead (docs/INSTALL.md, "Linux bez pulpitu")';
+  'without one, keep the credentials in an env file instead (docs/INSTALL.md, "Linux without a desktop")';
 
 /** Credential store backed by the operating system (Credential Manager, Keychain, Secret Service). */
 export function createKeyringStore(entryFactory?: KeyringEntryFactory): CredentialStore {

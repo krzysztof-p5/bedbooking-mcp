@@ -191,6 +191,9 @@ Kolejność według wartości dla użytkownika:
   - [x] Uzupełnienia po przeglądzie rodzin tokenów (2026-12-17): 30 s tolerancji na ponowienie odświeżenia,
         unieważnianie rodziny przy powtórce kodu autoryzacyjnego z weryfikatorem PKCE, login w ostrzeżeniu,
         opis luki dla tokenów sprzed wdrożenia
+  - [x] Przegląd jakości i bezpieczeństwa całości (2026-12-17): logowanie trwa najwyżej 30 dni mimo odświeżania
+        (zużyte tokeny odświeżania są pamiętane tylko do restartu), `401` zamiast `500` przy uszkodzonym nagłówku
+        Basic, logger zapomina wygasłe tokeny BedBooking
   - [ ] Sprawdzić na serwerze: konfiguracja Apache / Cloudflare (Full strict, origin niedostępny z pominięciem
         Cloudflare, limit żądań dla `POST /oauth/authorize`); od ilu nieudanych logowań BedBooking blokuje konto
 - [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela

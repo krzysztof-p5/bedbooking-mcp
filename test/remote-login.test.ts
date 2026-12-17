@@ -8,6 +8,7 @@ import { boundPort } from '../src/remote/http.js';
 import { deriveKeys } from '../src/remote/login/keys.js';
 import { REFRESH_REUSE_GRACE_S } from '../src/remote/login/server.js';
 import { TOTAL_FAILURES, USER_FAILURES } from '../src/remote/login/limiter.js';
+import { ACCESS_LIFETIME_S, SIGN_IN_LIFETIME_S } from '../src/remote/login/tokens.js';
 import { hotp, totpCounter } from '../src/remote/login/totp.js';
 import { json, memoryStore, tokenResponse, type RecordedCall } from './helpers.js';
 
@@ -518,6 +519,68 @@ describe('built-in sign-in: the whole flow', () => {
     expect((await rpc(s.port, kept.access_token, 'tools/list')).status).toBe(401);
   });
 
+  test('a sign-in ends after SIGN_IN_LIFETIME_S, however often it is refreshed', async () => {
+    freezeClock();
+    const s = await start();
+    const signedInAt = Date.now();
+    const first = await connect(s.port);
+    const refresh = (token: string) =>
+      raw(s.port, {
+        method: 'POST',
+        path: '/oauth/token',
+        headers: FORM,
+        body: form({ grant_type: 'refresh_token', refresh_token: token, client_id: first.clientId }),
+      });
+    type Pair = { access_token: string; refresh_token: string; expires_in: number };
+
+    // Well inside the sign-in: an ordinary refresh with a full hour.
+    vi.setSystemTime(signedInAt + (SIGN_IN_LIFETIME_S - 24 * 3600) * 1000);
+    const day = (await refresh(first.refresh_token)).json() as Pair;
+    expect(day.expires_in).toBe(ACCESS_LIFETIME_S);
+
+    // Half an hour before the end: the new access token lasts only until then.
+    vi.setSystemTime(signedInAt + (SIGN_IN_LIFETIME_S - 1800) * 1000);
+    const last = (await refresh(day.refresh_token)).json() as Pair;
+    expect(last.expires_in).toBeLessThanOrEqual(1800);
+    expect(last.expires_in).toBeGreaterThan(1790);
+    expect((await rpc(s.port, last.access_token, 'tools/list')).status).toBe(200);
+
+    // Past the end: neither the fresh refresh token nor the access token works.
+    vi.setSystemTime(signedInAt + (SIGN_IN_LIFETIME_S + 1) * 1000);
+    expect((await refresh(last.refresh_token)).json()).toMatchObject({ error: 'invalid_grant' });
+    expect((await rpc(s.port, last.access_token, 'tools/list')).status).toBe(401);
+    // Signing in again starts a new sign-in.
+    const again = await connect(s.port);
+    expect((await rpc(s.port, again.access_token, 'tools/list')).status).toBe(200);
+  });
+
+  test('a spent refresh token honoured again after a restart still ends with its sign-in', async () => {
+    freezeClock();
+    const a = await start();
+    const signedInAt = Date.now();
+    const victim = await connect(a.port);
+    const refreshAt = (port: number, token: string) =>
+      raw(port, {
+        method: 'POST',
+        path: '/oauth/token',
+        headers: FORM,
+        body: form({ grant_type: 'refresh_token', refresh_token: token, client_id: victim.clientId }),
+      });
+    // The rightful client refreshes; the spent token is remembered only in memory.
+    expect((await refreshAt(a.port, victim.refresh_token)).status).toBe(200);
+    // After a restart the server no longer knows it was spent (docs/REMOTE.md): someone holding
+    // a copy gets a new pair, and can keep refreshing...
+    vi.setSystemTime(signedInAt + 3600 * 1000);
+    const b = await start();
+    const copied = (await refreshAt(b.port, victim.refresh_token)).json() as { refresh_token: string };
+    expect(copied.refresh_token).toEqual(expect.any(String));
+    // ...but not past the end of the sign-in it was copied from.
+    vi.setSystemTime(signedInAt + (SIGN_IN_LIFETIME_S + 1) * 1000);
+    expect((await refreshAt(b.port, copied.refresh_token)).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+  });
+
   test('replaying a redeemed authorization code with its PKCE verifier revokes the tokens issued for it', async () => {
     const s = await start();
     const client = (await register(s.port)).json();
@@ -671,6 +734,22 @@ describe('built-in sign-in: the code exchange', () => {
       }),
     });
     expect(withSecret.status).toBe(200);
+  });
+
+  test("a malformed Basic header is the client's error (401), not a server failure", async () => {
+    const s = await start();
+    for (const credentials of ['%:secret', 'bbm_x:%zz']) {
+      const res = await raw(s.port, {
+        method: 'POST',
+        path: '/oauth/token',
+        headers: { ...FORM, Authorization: `Basic ${Buffer.from(credentials).toString('base64')}` },
+        body: form({ grant_type: 'refresh_token', refresh_token: 'x' }),
+      });
+      expect(res.status).toBe(401);
+      expect(res.json()).toMatchObject({ error: 'invalid_client' });
+      expect(res.headers['www-authenticate']).toContain('Basic');
+    }
+    expect(s.err.some((line) => line.includes('request failed'))).toBe(false);
   });
 
   test('an access token is not a refresh token and the other way round', async () => {

@@ -11,7 +11,13 @@ import { createClientRegistry, redirectMatches, RegistrationError, type Client }
 import { deriveKeys, safeEqual } from './keys.js';
 import { createLoginLimiter } from './limiter.js';
 import { errorPage, signInPage } from './page.js';
-import { ACCESS_LIFETIME_S, createTokenCodec, InvalidTokenError, REFRESH_LIFETIME_S } from './tokens.js';
+import {
+  ACCESS_LIFETIME_S,
+  createTokenCodec,
+  InvalidTokenError,
+  REFRESH_LIFETIME_S,
+  SIGN_IN_LIFETIME_S,
+} from './tokens.js';
 import { verifyTotp } from './totp.js';
 
 /**
@@ -365,7 +371,16 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
       const colon = decoded.indexOf(':');
       if (colon < 0) throw new HttpError(401, 'invalid_client', 'malformed client credentials');
       // RFC 6749, section 2.3.1: both parts are form-urlencoded before being joined.
-      const decode = (part: string) => decodeURIComponent(part.replace(/\+/g, ' '));
+      const decode = (part: string) => {
+        try {
+          return decodeURIComponent(part.replace(/\+/g, ' '));
+        } catch {
+          // A stray "%" is a malformed header from the client, not a server failure.
+          throw new HttpError(401, 'invalid_client', 'malformed client credentials', {
+            'WWW-Authenticate': 'Basic realm="bedbooking-mcp"',
+          });
+        }
+      };
       const fromHeader = decode(decoded.slice(0, colon));
       if (clientId !== null && clientId !== fromHeader) {
         throw new HttpError(400, 'invalid_request', 'client_id differs from the Authorization header');
@@ -390,6 +405,7 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
       clientId: string;
       clientName: string;
       family: string;
+      signedInAt: number;
     },
   ) {
     // The server's configuration may have shrunk since the sign-in.
@@ -407,18 +423,24 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
       clientId: grant.clientId,
       clientName: grant.clientName,
       family: grant.family,
+      signedInAt: grant.signedInAt,
     };
     const [accessToken, refreshToken] = await Promise.all([
       codec.issue('access', narrowed),
       codec.issue('refresh', narrowed),
     ]);
+    // The access token may end before its usual hour when the sign-in itself is about to end.
+    const expiresIn = Math.min(
+      ACCESS_LIFETIME_S,
+      Math.floor((grant.signedInAt + SIGN_IN_LIFETIME_S * 1000 - now()) / 1000),
+    );
     send(
       res,
       200,
       {
         access_token: accessToken,
         token_type: 'Bearer',
-        expires_in: ACCESS_LIFETIME_S,
+        expires_in: expiresIn,
         refresh_token: refreshToken,
         scope: scopesUpTo(level).join(' '),
       },
@@ -472,7 +494,7 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
       if (form.get('redirect_uri') !== grant.redirectUri) throw invalid('redirect_uri does not match');
       if (!matches) throw invalid('the PKCE code_verifier does not match');
       if (!isAllowed(grant.credentials.username)) throw invalid('this login is no longer allowed');
-      await issueTokens(res, { ...grant, family });
+      await issueTokens(res, { ...grant, family, signedInAt: now() });
       return;
     }
 
@@ -486,6 +508,10 @@ export function createBuiltinLogin(options: BuiltinLoginOptions): BuiltinLogin {
       }
       if (grant.clientId !== client.clientId) throw invalid('the refresh token was issued to another client');
       if (revokedFamilies.has(grant.family)) throw invalid('the refresh token has been revoked');
+      // The refresh token already expires with its sign-in; this also covers tokens issued before that.
+      if (now() >= grant.signedInAt + SIGN_IN_LIFETIME_S * 1000) {
+        throw invalid('the sign-in has expired; sign in again');
+      }
       // Rotation: a refresh token works once; a second use means it was copied,
       // so every token descended from it is revoked (OAuth 2.0 Security BCP, 4.14.2),
       // unless it comes within the grace period (a retry or a parallel refresh).

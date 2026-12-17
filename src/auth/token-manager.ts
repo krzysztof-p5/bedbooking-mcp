@@ -54,6 +54,12 @@ export function createTokenManager(options: TokenManagerOptions): TokenManager {
   let pending: Promise<string> | null = null;
   /** Credentials the API has refused. They are not sent again: repeated failures could lock the account. */
   let rejected: string | null = null;
+  /**
+   * The two most recent tokens, both still redacted from the log: the one before the current
+   * one may be in use for up to REFRESH_MARGIN_MS. Anything older has expired and is forgotten,
+   * so a long-running server does not search its log lines for every token it ever had.
+   */
+  const recentTokens: string[] = [];
 
   async function signIn(): Promise<string> {
     const credentials = getCredentials();
@@ -116,6 +122,10 @@ export function createTokenManager(options: TokenManagerOptions): TokenManager {
 
     const token = body.access_token;
     logger.addSecret(token);
+    if (!recentTokens.includes(token)) {
+      recentTokens.push(token);
+      if (recentTokens.length > 2) logger.removeSecret(recentTokens.shift() as string);
+    }
     const lifetimeSeconds =
       typeof body.expires_in === 'number' && body.expires_in > 0 ? body.expires_in : DEFAULT_LIFETIME_SECONDS;
     current = { token, refreshAt: now() + Math.max(0, lifetimeSeconds * 1000 - REFRESH_MARGIN_MS) };

@@ -107,8 +107,19 @@ Endpointy: `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth
   jest odrzucane. Tokeny dostępu i odświeżania z jednego logowania tworzą **rodzinę** (claim `fam`); ponowne
   użycie zużytego tokenu odświeżania unieważnia całą rodzinę, także tokeny potomne wydane wcześniej (serwer nie
   wie, który z dwóch posiadaczy jest prawowity, więc oba muszą zalogować się ponownie). Inne logowania tego samego
-  loginu działają dalej. Te listy są w pamięci (po restarcie zużyty kod i tak już wygasł, a stary token
-  odświeżania zadziała najwyżej jeszcze raz; unieważnienie rodziny też ginie przy restarcie).
+  loginu działają dalej. Ostrzeżenie w logu podaje login, którego to dotyczy.
+- **Okres tolerancji (30 s):** ten sam klient może ponownie przedstawić zużyty token odświeżania przez 30 s od
+  pierwszego użycia i dostaje nową parę w tej samej rodzinie, bez unieważniania. Chroni to przed wylogowaniem po
+  zgubionej odpowiedzi (ponowienie) albo przy dwóch równoległych odświeżeniach. Cena: złodziej, który użyje
+  tokenu w ciągu 30 s od prawowitego klienta (lub odwrotnie), nie zostanie wykryty przy tej wymianie.
+- **Ponowne użycie kodu:** kod przedstawiony drugi raz z poprawnym `code_verifier` (PKCE) unieważnia rodzinę
+  tokenów wydanych za jego pierwszym użyciem (RFC 6749, 4.1.2). Powtórka bez weryfikatora jest tylko odrzucana —
+  ktoś, kto zobaczył sam kod, nie może w ten sposób wylogować prawowitego klienta.
+- Te listy są w pamięci (po restarcie zużyty kod i tak już wygasł, a stary token odświeżania zadziała najwyżej
+  jeszcze raz; unieważnienie rodziny też ginie przy restarcie).
+- **Tokeny sprzed rodzin:** tokeny wydane przed wprowadzeniem claimu `fam` są każdy osobną rodziną. Unieważnienie
+  takiego tokenu odświeżania obejmuje tokeny odnowione z niego, ale nie token dostępu wydany razem z nim — ten
+  działa do swojego wygaśnięcia, najwyżej 1 h po wdrożeniu.
 - **Wylogowanie wszystkich urządzeń:** zmiana `BEDBOOKING_SERVER_SECRET` (unieważnia też klucze TOTP). Usunięcie
   loginu z `BEDBOOKING_ALLOWED_USERS` odcina go od razu, także z ważnym tokenem. Zmiana hasła w BedBooking
   sprawia, że stare tokeny przestają działać przy następnym logowaniu serwera do BedBooking.

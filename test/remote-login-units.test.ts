@@ -2,7 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { createClientRegistry, redirectMatches, redirectProblem } from '../src/remote/login/clients.js';
 import { deriveKeys } from '../src/remote/login/keys.js';
 import { createLoginLimiter, TOTAL_FAILURES, USER_FAILURES, WINDOW_MS } from '../src/remote/login/limiter.js';
-import { createTokenCodec, InvalidTokenError, type CodeGrant } from '../src/remote/login/tokens.js';
+import {
+  ACCESS_LIFETIME_S,
+  createTokenCodec,
+  InvalidTokenError,
+  SIGN_IN_LIFETIME_S,
+  type CodeGrant,
+} from '../src/remote/login/tokens.js';
 import { base32, hotp, otpauthUri, totpCounter, verifyTotp } from '../src/remote/login/totp.js';
 
 const RFC_SECRET = Buffer.from('12345678901234567890', 'ascii');
@@ -229,6 +235,23 @@ describe('token codec', () => {
     // so revoking it still reaches the tokens later refreshed from it.
     const legacy = await codec.open('refresh', await codec.issue('refresh', { ...grant, family: undefined }));
     expect(legacy.family).toBe(legacy.id);
+  });
+
+  test('access and refresh tokens never outlive their sign-in; older tokens count from their issue time', async () => {
+    const signedInAt = clock - (SIGN_IN_LIFETIME_S - 600) * 1000;
+    const late = { ...grant, family: 'fam-1', signedInAt };
+    const refresh = await codec.open('refresh', await codec.issue('refresh', late));
+    expect(refresh.signedInAt).toBe(Math.floor(signedInAt / 1000) * 1000);
+    // Ten minutes left: both end then, not after their usual lifetime.
+    expect(refresh.expiresAt).toBe(refresh.signedInAt + SIGN_IN_LIFETIME_S * 1000);
+    const access = await codec.open('access', await codec.issue('access', late));
+    expect(access.expiresAt).toBe(refresh.expiresAt);
+    // Early in a sign-in the usual lifetime applies.
+    const fresh = await codec.open('access', await codec.issue('access', { ...late, signedInAt: clock }));
+    expect(fresh.expiresAt).toBe(Math.floor(clock / 1000) * 1000 + ACCESS_LIFETIME_S * 1000);
+    // A token issued before the claim existed counts its sign-in from its own issue time.
+    const legacy = await codec.open('refresh', await codec.issue('refresh', grant));
+    expect(legacy.signedInAt).toBe(Math.floor(clock / 1000) * 1000);
   });
 
   test('one kind never passes for another', async () => {

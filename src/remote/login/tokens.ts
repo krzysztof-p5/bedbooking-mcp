@@ -12,12 +12,18 @@ import { ACCESS_LEVELS, type AccessLevel } from '../../operation-policy.js';
  *
  * Access and refresh tokens also carry a family: the id of the sign-in they
  * descend from, kept through every refresh, so that the server can revoke the
- * whole chain when a spent refresh token comes back.
+ * whole chain when a spent refresh token comes back, and the time of that
+ * sign-in: no token of a family outlives SIGN_IN_LIFETIME_S from it, however
+ * often it is refreshed. The server keeps spent and revoked tokens in memory
+ * only, so after a restart an old refresh token is honoured again; this bound
+ * keeps such a token from opening access that never ends.
  */
 
 export const CODE_LIFETIME_S = 60;
 export const ACCESS_LIFETIME_S = 3600;
 export const REFRESH_LIFETIME_S = 30 * 24 * 3600;
+/** How long one sign-in lasts, refreshes included; then the user signs in again. */
+export const SIGN_IN_LIFETIME_S = 30 * 24 * 3600;
 
 export type TokenKind = 'code' | 'access' | 'refresh';
 const TYP: Record<TokenKind, string> = {
@@ -33,6 +39,8 @@ export interface Grant {
   clientName: string;
   /** The sign-in this token descends from; access and refresh tokens only. */
   family?: string;
+  /** When that sign-in happened (ms); access and refresh tokens end SIGN_IN_LIFETIME_S after it. */
+  signedInAt?: number;
 }
 
 export interface CodeGrant extends Grant {
@@ -45,11 +53,14 @@ export interface TokenCodec {
   issue(kind: 'access' | 'refresh', grant: Grant): Promise<string>;
   /** Throws for anything that is not a current token of this kind. */
   open(kind: 'code', token: string): Promise<CodeGrant & { id: string; expiresAt: number }>;
-  /** `family` falls back to the token's own id for tokens issued before families existed. */
+  /**
+   * `family` falls back to the token's own id, and `signedInAt` to its issue time, for
+   * tokens issued before those claims existed.
+   */
   open(
     kind: 'access' | 'refresh',
     token: string,
-  ): Promise<Grant & { id: string; expiresAt: number; family: string }>;
+  ): Promise<Grant & { id: string; expiresAt: number; family: string; signedInAt: number }>;
 }
 
 export class InvalidTokenError extends Error {
@@ -81,7 +92,13 @@ export function createTokenCodec(options: {
       client_id: grant.clientId,
       cn: grant.clientName,
     };
+    let expiresAt = issuedAt + LIFETIME[kind];
     if (kind !== 'code' && grant.family !== undefined) claims.fam = grant.family;
+    if (kind !== 'code' && grant.signedInAt !== undefined) {
+      const signedIn = Math.floor(grant.signedInAt / 1000);
+      claims.sia = signedIn;
+      expiresAt = Math.min(expiresAt, signedIn + SIGN_IN_LIFETIME_S);
+    }
     if (kind === 'code' && 'redirectUri' in grant) {
       claims.ru = grant.redirectUri;
       claims.cc = grant.codeChallenge;
@@ -93,7 +110,7 @@ export function createTokenCodec(options: {
       .setSubject(grant.credentials.username)
       .setJti(randomUUID())
       .setIssuedAt(issuedAt)
-      .setExpirationTime(issuedAt + LIFETIME[kind])
+      .setExpirationTime(expiresAt)
       .encrypt(options.key);
   };
 
@@ -112,7 +129,7 @@ export function createTokenCodec(options: {
     } catch (error) {
       throw new InvalidTokenError(`not a valid ${kind}`, { cause: error });
     }
-    const { u, p, lvl, client_id: clientId, cn, ru, cc, fam } = payload;
+    const { u, p, lvl, client_id: clientId, cn, ru, cc, fam, sia } = payload;
     if (
       typeof u !== 'string' ||
       typeof p !== 'string' ||
@@ -129,7 +146,13 @@ export function createTokenCodec(options: {
       id: payload.jti as string,
       expiresAt: (payload.exp as number) * 1000,
     };
-    if (kind !== 'code') return { ...grant, family: typeof fam === 'string' ? fam : grant.id };
+    if (kind !== 'code') {
+      return {
+        ...grant,
+        family: typeof fam === 'string' ? fam : grant.id,
+        signedInAt: (typeof sia === 'number' ? sia : (payload.iat ?? 0)) * 1000,
+      };
+    }
     if (typeof ru !== 'string' || typeof cc !== 'string') throw new InvalidTokenError('not a valid code');
     return { ...grant, redirectUri: ru, codeChallenge: cc };
   };

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Credentials } from '../src/auth/credentials.js';
 import { AuthError, createTokenManager, REFRESH_MARGIN_MS } from '../src/auth/token-manager.js';
 import { captureLogger, fakeFetch, json, tokenResponse, type Responder } from './helpers.js';
@@ -160,6 +160,29 @@ describe('secrets', () => {
     expect(output).not.toContain(TOKEN_A);
     expect(output).not.toContain(HASH);
     expect(output).not.toContain('b3duZXJAZXhhbXBsZS5jb20');
+  });
+
+  test('only the two latest tokens stay registered, so the redaction set does not grow forever', async () => {
+    const TOKEN_C = 'c'.repeat(40);
+    const { log, clock, manager } = setup([
+      tokenResponse(TOKEN_A, 3600),
+      tokenResponse(TOKEN_B, 3600),
+      tokenResponse(TOKEN_C, 3600),
+    ]);
+    const removed = vi.spyOn(log.logger, 'removeSecret');
+    const renew = async () => {
+      clock.now += 3600_000;
+      await manager.getToken();
+    };
+    await manager.getToken();
+    await renew();
+    // The previous token may still be in use for the refresh margin: it stays redacted.
+    expect(removed).not.toHaveBeenCalled();
+    await renew();
+    expect(removed.mock.calls).toEqual([[TOKEN_A]]);
+    expect(log.logger.redact(`${TOKEN_B} ${TOKEN_C}`)).not.toMatch(/[bc]{40}/);
+    // The credentials themselves are never forgotten.
+    expect(log.logger.redact(`sent ${HASH}`)).not.toContain(HASH);
   });
 
   test('error messages do not carry credentials, even if the transport error quotes the request', async () => {

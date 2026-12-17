@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   CredentialError,
@@ -262,6 +263,25 @@ describe('createKeyringStore', () => {
     });
     expect(() => store.probe?.()).toThrow(CredentialError);
     expect(() => store.probe?.()).toThrow(/Secret Service is not available; .*env file.*INSTALL.md/);
+  });
+
+  test('the hint names a section that exists in docs/INSTALL.md', () => {
+    const store = createKeyringStore(() => {
+      throw new Error('Secret Service is not available');
+    });
+    let message = '';
+    try {
+      store.probe?.();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    const section = /docs\/INSTALL\.md, "([^"]+)"/.exec(message)?.[1];
+    expect(section).toBeDefined();
+    const headings = readFileSync(new URL('../docs/INSTALL.md', import.meta.url), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('#'))
+      .map((line) => line.replace(/^#+\s*/, '').trim());
+    expect(headings).toContain(section);
   });
 
   test('probe passes when the store works', () => {

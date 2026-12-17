@@ -5,6 +5,11 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
+## [0.3.0] — 2026-12-17
+
+Dostęp zdalny: jeden własny serwer dla claude.ai (także na telefonie), Claude Desktop, Claude Code i ChatGPT,
+z logowaniem kontem BedBooking. Wdrożenie: [docs/DEPLOY_PL.md](docs/DEPLOY_PL.md).
+
 ### Dodane
 
 - Dostęp zdalny: `bedbooking-mcp serve` uruchamia serwer MCP przez Streamable HTTP z autoryzacją OAuth 2.1 według
@@ -167,6 +172,7 @@ Pierwsze wydanie: serwer tylko do odczytu, nadający się do codziennego użytku
 - Plik `.env` musi należeć do użytkownika i mieć uprawnienia `600`; hasło jawne i nieznane klucze są odrzucane.
 - Logi na stderr z redakcją sekretów; treści żądań i odpowiedzi nie są logowane.
 
-[Nieopublikowane]: https://github.com/krzysztof-p5/bedbooking-mcp/compare/v0.2.0...HEAD
+[Nieopublikowane]: https://github.com/krzysztof-p5/bedbooking-mcp/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/krzysztof-p5/bedbooking-mcp/releases/tag/v0.1.0

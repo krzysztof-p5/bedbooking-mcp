@@ -3,7 +3,7 @@
 [English](INSTALL.md) | **Polski** · [README](../README_PL.md)
 
 Ta instrukcja opisuje tryb lokalny: serwer uruchamia klient MCP na Twoim komputerze (Claude Desktop, Claude Code).
-Wersja 0.2.0 uruchamiana jest z lokalnej kopii repozytorium; pakietu nie ma jeszcze w npm (`npx bedbooking-mcp`).
+Wersja 0.3.0 uruchamiana jest z lokalnej kopii repozytorium; pakietu nie ma jeszcze w npm (`npx bedbooking-mcp`).
 Domyślnie serwer działa w trybie **tylko do odczytu**; zapis i usuwanie włącza się jawnie
 ([Zapis i usuwanie](#zapis-i-usuwanie)).
 
@@ -20,9 +20,8 @@ zdalnego (jeden serwer dla wszystkich urządzeń, z logowaniem kontem BedBooking
 ## 1. Pobranie i zbudowanie
 
 ```sh
-git clone https://github.com/krzysztof-p5/bedbooking-mcp.git
+git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
 cd bedbooking-mcp
-git checkout v0.2.0
 npm ci
 npm run build
 ```
@@ -86,7 +85,7 @@ claude mcp list
 ## 4. Sprawdzenie
 
 Poproś asystenta: *„Pokaż status serwera BedBooking”*. Narzędzie `bedbooking_server_info` pokaże wersję
-(`0.2.0`), tryb (domyślnie `read-only`), włączone grupy i to, czy serwer jest zalogowany. Potem np.:
+(`0.3.0`), tryb (domyślnie `read-only`), włączone grupy i to, czy serwer jest zalogowany. Potem np.:
 *„Jakie mam rezerwacje w przyszłym tygodniu?”*
 
 ## Uwagi dla systemów

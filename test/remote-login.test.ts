@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { request as httpRequest, type Server } from 'node:http';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { sha1Hex } from '../src/auth/credentials.js';
 import { EXIT_CONFIG_ERROR, EXIT_OK, run, type CliIo } from '../src/cli.js';
 import { boundPort } from '../src/remote/http.js';
 import { deriveKeys } from '../src/remote/login/keys.js';
+import { REFRESH_REUSE_GRACE_S } from '../src/remote/login/server.js';
 import { TOTAL_FAILURES, USER_FAILURES } from '../src/remote/login/limiter.js';
 import { hotp, totpCounter } from '../src/remote/login/totp.js';
 import { json, memoryStore, tokenResponse, type RecordedCall } from './helpers.js';
@@ -64,6 +65,7 @@ function bedbooking() {
 
 const servers: Server[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
 });
 
@@ -198,6 +200,16 @@ function signIn(
       ...extra,
     }),
   });
+}
+
+/** Freezes `Date.now` (only) at the real time, so that a test can move it on. */
+function freezeClock() {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+}
+
+/** Moves the frozen clock past the window in which a spent refresh token is still honoured. */
+function pastReuseGrace() {
+  vi.setSystemTime(Date.now() + (REFRESH_REUSE_GRACE_S + 1) * 1000);
 }
 
 const redirectOf = (res: RawResponse) => new URL(res.headers.location as string);
@@ -418,6 +430,7 @@ describe('built-in sign-in: the whole flow', () => {
   });
 
   test('refresh tokens rotate: a new pair works, the spent one is refused', async () => {
+    freezeClock();
     const s = await start();
     const first = await connect(s.port);
     const refresh = (token: string) =>
@@ -432,12 +445,14 @@ describe('built-in sign-in: the whole flow', () => {
     const next = renewed.json() as { access_token: string; refresh_token: string };
     expect(await toolNames(s.port, next.access_token)).toContain('bedbooking_calendars_list');
     expect((await refresh(next.refresh_token)).status).toBe(200);
+    pastReuseGrace();
     expect((await refresh(first.refresh_token)).json()).toMatchObject({ error: 'invalid_grant' });
     // Refreshing does not sign in to BedBooking again.
     expect(s.bb.signIns()).toHaveLength(1);
   });
 
   test('replaying a spent refresh token revokes every token descended from it', async () => {
+    freezeClock();
     const s = await start();
     const victim = await connect(s.port);
     const other = await connect(s.port);
@@ -453,7 +468,8 @@ describe('built-in sign-in: the whole flow', () => {
     expect(stolen.status).toBe(200);
     const thief = stolen.json() as { access_token: string; refresh_token: string };
     expect((await rpc(s.port, thief.access_token, 'tools/list')).status).toBe(200);
-    // The rightful client then presents R0: the replay is refused...
+    // The rightful client then presents R0, after the grace period: the replay is refused...
+    pastReuseGrace();
     expect((await refresh(victim.refresh_token, victim.clientId)).json()).toMatchObject({
       error: 'invalid_grant',
     });
@@ -465,6 +481,79 @@ describe('built-in sign-in: the whole flow', () => {
     // Another sign-in of the same login is a separate family and keeps working.
     expect((await rpc(s.port, other.access_token, 'tools/list')).status).toBe(200);
     expect((await refresh(other.refresh_token, other.clientId)).status).toBe(200);
+    // The log says whose tokens were revoked, without the tokens themselves.
+    const warning = s.err.find((line) => line.includes('refresh token reused'));
+    expect(warning).toContain(OWNER.login);
+    expect(warning).not.toContain(victim.refresh_token);
+  });
+
+  test('a spent refresh token presented again within the grace period is honoured without revoking', async () => {
+    freezeClock();
+    const s = await start();
+    const first = await connect(s.port);
+    const refresh = (token: string) =>
+      raw(s.port, {
+        method: 'POST',
+        path: '/oauth/token',
+        headers: FORM,
+        body: form({ grant_type: 'refresh_token', refresh_token: token, client_id: first.clientId }),
+      });
+    const lost = (await refresh(first.refresh_token)).json() as {
+      access_token: string;
+      refresh_token: string;
+    };
+    // The response was lost (or two refreshes raced): the client tries again with the same token.
+    vi.setSystemTime(Date.now() + (REFRESH_REUSE_GRACE_S - 1) * 1000);
+    const retried = await refresh(first.refresh_token);
+    expect(retried.status).toBe(200);
+    const kept = retried.json() as { access_token: string; refresh_token: string };
+    // Nothing is revoked: both pairs still work.
+    expect((await rpc(s.port, lost.access_token, 'tools/list')).status).toBe(200);
+    expect((await rpc(s.port, kept.access_token, 'tools/list')).status).toBe(200);
+    expect((await refresh(kept.refresh_token)).status).toBe(200);
+    expect(s.err.some((line) => line.includes('token family is revoked'))).toBe(false);
+    // The grace period counts from the first use, not from the retry.
+    vi.setSystemTime(Date.now() + 2000);
+    expect((await refresh(first.refresh_token)).json()).toMatchObject({ error: 'invalid_grant' });
+    expect((await rpc(s.port, kept.access_token, 'tools/list')).status).toBe(401);
+  });
+
+  test('replaying a redeemed authorization code with its PKCE verifier revokes the tokens issued for it', async () => {
+    const s = await start();
+    const client = (await register(s.port)).json();
+    const clientId = client.client_id as string;
+    const { verifier, challenge } = pkce();
+    const signedIn = await signIn(s.port, authorizationParams(clientId, challenge), OWNER);
+    const code = redirectOf(signedIn).searchParams.get('code') as string;
+    const tokens = (await exchange(s.port, clientId, code, verifier)).json() as {
+      access_token: string;
+      refresh_token: string;
+    };
+    expect((await rpc(s.port, tokens.access_token, 'tools/list')).status).toBe(200);
+    const other = await connect(s.port);
+
+    // A replay without the verifier is refused and changes nothing: someone who only
+    // saw the code cannot sign the rightful client out.
+    expect((await exchange(s.port, clientId, code, 'x'.repeat(43))).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+    expect((await rpc(s.port, tokens.access_token, 'tools/list')).status).toBe(200);
+
+    // A replay that proves the verifier means the code was redeemed twice by its holder.
+    expect((await exchange(s.port, clientId, code, verifier)).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+    expect((await rpc(s.port, tokens.access_token, 'tools/list')).status).toBe(401);
+    const refreshed = await raw(s.port, {
+      method: 'POST',
+      path: '/oauth/token',
+      headers: FORM,
+      body: form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId }),
+    });
+    expect(refreshed.json()).toMatchObject({ error: 'invalid_grant' });
+    // Only that sign-in's tokens.
+    expect((await rpc(s.port, other.access_token, 'tools/list')).status).toBe(200);
+    expect(s.err.find((line) => line.includes('authorization code reused'))).toContain(OWNER.login);
   });
 
   test('tokens survive a restart with the same secret, and stop working when the login is removed', async () => {

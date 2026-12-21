@@ -5,8 +5,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=bedbooking
-WorkingDirectory=/home/bedbooking/bedbooking-mcp
+User=bedbooking-mcp
+WorkingDirectory=/home/bedbooking-mcp/bedbooking-mcp
 ExecStart=/usr/bin/node dist/cli.js serve
 Restart=on-failure
 RestartSec=10

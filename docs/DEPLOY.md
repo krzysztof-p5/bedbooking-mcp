@@ -117,19 +117,19 @@ change `ExecStart` in the unit.
 
 ```sh
 # A system user without a login shell
-sudo useradd --system --create-home --home-dir /home/bedbooking --shell /usr/sbin/nologin bedbooking
+sudo useradd --system --create-home --home-dir /home/bedbooking-mcp --shell /usr/sbin/nologin bedbooking-mcp
 
 # Code and build, as that user (its home folder may be closed to others, so do not cd into it)
-sudo -u bedbooking -H git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking/bedbooking-mcp
-sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && npm ci && npm run build'
+sudo -u bedbooking-mcp -H git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking-mcp/bedbooking-mcp
+sudo -u bedbooking-mcp -H sh -c 'cd ~/bedbooking-mcp && npm ci && npm run build'
 
-# Configuration: ~bedbooking/.config/bedbooking-mcp/.env, owned by bedbooking, mode 600
-sudo -u bedbooking -H mkdir -p /home/bedbooking/.config/bedbooking-mcp
-sudo install -o bedbooking -g bedbooking -m 600 /home/bedbooking/bedbooking-mcp/deploy/bedbooking.env.example /home/bedbooking/.config/bedbooking-mcp/.env
-sudoedit /home/bedbooking/.config/bedbooking-mcp/.env
+# Configuration: ~bedbooking-mcp/.config/bedbooking-mcp/.env, owned by bedbooking-mcp, mode 600
+sudo -u bedbooking-mcp -H mkdir -p /home/bedbooking-mcp/.config/bedbooking-mcp
+sudo install -o bedbooking-mcp -g bedbooking-mcp -m 600 /home/bedbooking-mcp/bedbooking-mcp/deploy/bedbooking.env.example /home/bedbooking-mcp/.config/bedbooking-mcp/.env
+sudoedit /home/bedbooking-mcp/.config/bedbooking-mcp/.env
 
 # Service
-sudo cp /home/bedbooking/bedbooking-mcp/deploy/systemd/bedbooking-mcp.service /etc/systemd/system/
+sudo cp /home/bedbooking-mcp/bedbooking-mcp/deploy/systemd/bedbooking-mcp.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now bedbooking-mcp
 journalctl -u bedbooking-mcp -f                           # expect "remote server started"
@@ -224,7 +224,7 @@ With `BEDBOOKING_TOTP_REQUIRED=true`, each allowed login needs a key in an authe
 # Docker
 docker compose -f deploy/compose.yaml run --rm bedbooking-mcp totp your-login@example.com --config-file /run/secrets/bedbooking_env
 # systemd
-sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && node dist/cli.js totp your-login@example.com'
+sudo -u bedbooking-mcp -H sh -c 'cd ~/bedbooking-mcp && node dist/cli.js totp your-login@example.com'
 ```
 
 Type the key into the app, or show the `otpauth://` address as a QR code (for example
@@ -331,7 +331,7 @@ registration) should work. Add the host the client returns to after sign-in to `
 | --- | --- |
 | Logs | `docker compose -f deploy/compose.yaml logs -f` or `journalctl -u bedbooking-mcp -f`. Each tool call writes an `audit` line (who, client, tool, access level, result); passwords, tokens, tool arguments and guest data are never logged |
 | Update (Docker) | `git fetch --tags && git checkout v<new> && docker compose -f deploy/compose.yaml up -d --build` |
-| Update (systemd) | `sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && git fetch --tags && git checkout v<new> && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
+| Update (systemd) | `sudo -u bedbooking-mcp -H sh -c 'cd ~/bedbooking-mcp && git fetch --tags && git checkout v<new> && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
 | Restart | Devices stay signed in after a restart with the same `BEDBOOKING_SERVER_SECRET` |
 | Remove a person | Remove the login from `BEDBOOKING_ALLOWED_USERS` and restart: they are cut off at once, even with a valid token |
 | Sign out every device | Change `BEDBOOKING_SERVER_SECRET` (this also changes the authenticator keys) |
@@ -391,7 +391,7 @@ both modes together stop the server from starting.
 | Symptom | Cause and fix |
 | --- | --- |
 | The server stops at start with exit code 2 | A missing or invalid setting; the log names it |
-| "env file … must belong to the current user" / "can be read by other users" | Docker: `sudo chown 1000:1000` and `chmod 600` on `deploy/bedbooking.env`; systemd: the file must belong to `bedbooking` with mode `600` |
+| "env file … must belong to the current user" / "can be read by other users" | Docker: `sudo chown 1000:1000` and `chmod 600` on `deploy/bedbooking.env`; systemd: the file must belong to `bedbooking-mcp` with mode `600` |
 | Every request gets `403`, the log shows `request rejected` with `Host` | The proxy does not keep `Host` (Apache: `ProxyPreserveHost On`, nginx: `proxy_set_header Host $host`), or `BEDBOOKING_PUBLIC_URL` has another host |
 | `404` on `/oauth/…` or `/.well-known/…` | The proxy forwards only `/mcp`; forward the whole host |
 | Claude cannot connect at all | The URL has a port other than 443, the server is not reachable from the internet, or Cloudflare shows a challenge to Anthropic's servers (WAF exception) |

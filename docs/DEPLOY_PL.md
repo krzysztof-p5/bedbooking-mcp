@@ -118,19 +118,19 @@ zmień `ExecStart` w jednostce.
 
 ```sh
 # Użytkownik systemowy bez powłoki logowania
-sudo useradd --system --create-home --home-dir /home/bedbooking --shell /usr/sbin/nologin bedbooking
+sudo useradd --system --create-home --home-dir /home/bedbooking-mcp --shell /usr/sbin/nologin bedbooking-mcp
 
 # Kod i budowanie jako ten użytkownik (jego katalog domowy może być zamknięty dla innych, więc nie wchodź do niego przez cd)
-sudo -u bedbooking -H git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking/bedbooking-mcp
-sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && npm ci && npm run build'
+sudo -u bedbooking-mcp -H git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking-mcp/bedbooking-mcp
+sudo -u bedbooking-mcp -H sh -c 'cd ~/bedbooking-mcp && npm ci && npm run build'
 
-# Konfiguracja: ~bedbooking/.config/bedbooking-mcp/.env, właściciel bedbooking, uprawnienia 600
-sudo -u bedbooking -H mkdir -p /home/bedbooking/.config/bedbooking-mcp
-sudo install -o bedbooking -g bedbooking -m 600 /home/bedbooking/bedbooking-mcp/deploy/bedbooking.env.example /home/bedbooking/.config/bedbooking-mcp/.env
-sudoedit /home/bedbooking/.config/bedbooking-mcp/.env
+# Konfiguracja: ~bedbooking-mcp/.config/bedbooking-mcp/.env, właściciel bedbooking-mcp, uprawnienia 600
+sudo -u bedbooking-mcp -H mkdir -p /home/bedbooking-mcp/.config/bedbooking-mcp
+sudo install -o bedbooking-mcp -g bedbooking-mcp -m 600 /home/bedbooking-mcp/bedbooking-mcp/deploy/bedbooking.env.example /home/bedbooking-mcp/.config/bedbooking-mcp/.env
+sudoedit /home/bedbooking-mcp/.config/bedbooking-mcp/.env
 
 # Usługa
-sudo cp /home/bedbooking/bedbooking-mcp/deploy/systemd/bedbooking-mcp.service /etc/systemd/system/
+sudo cp /home/bedbooking-mcp/bedbooking-mcp/deploy/systemd/bedbooking-mcp.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now bedbooking-mcp
 journalctl -u bedbooking-mcp -f                           # oczekiwane „remote server started”
@@ -223,7 +223,7 @@ jest wyprowadzony z `BEDBOOKING_SERVER_SECRET`, więc nic nie jest przechowywane
 # Docker
 docker compose -f deploy/compose.yaml run --rm bedbooking-mcp totp twoj-login@example.com --config-file /run/secrets/bedbooking_env
 # systemd
-sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && node dist/cli.js totp twoj-login@example.com'
+sudo -u bedbooking-mcp -H sh -c 'cd ~/bedbooking-mcp && node dist/cli.js totp twoj-login@example.com'
 ```
 
 Wpisz klucz w aplikacji albo pokaż adres `otpauth://` jako kod QR (np. `qrencode -t ansiutf8 "<adres>"`) i go
@@ -324,7 +324,7 @@ rejestracją klientów). Host, na który klient wraca po logowaniu, dopisz do `B
 | --- | --- |
 | Logi | `docker compose -f deploy/compose.yaml logs -f` albo `journalctl -u bedbooking-mcp -f`. Każde wywołanie narzędzia zapisuje linię `audit` (kto, klient, narzędzie, poziom dostępu, wynik); haseł, tokenów, argumentów narzędzi ani danych gości nie logujemy |
 | Aktualizacja (Docker) | `git fetch --tags && git checkout v<nowa> && docker compose -f deploy/compose.yaml up -d --build` |
-| Aktualizacja (systemd) | `sudo -u bedbooking -H sh -c 'cd ~/bedbooking-mcp && git fetch --tags && git checkout v<nowa> && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
+| Aktualizacja (systemd) | `sudo -u bedbooking-mcp -H sh -c 'cd ~/bedbooking-mcp && git fetch --tags && git checkout v<nowa> && npm ci && npm run build' && sudo systemctl restart bedbooking-mcp` |
 | Restart | Urządzenia pozostają zalogowane po restarcie z tym samym `BEDBOOKING_SERVER_SECRET` |
 | Odebranie dostępu osobie | Usuń login z `BEDBOOKING_ALLOWED_USERS` i zrestartuj — odcina od razu, także z ważnym tokenem |
 | Wylogowanie wszystkich urządzeń | Zmień `BEDBOOKING_SERVER_SECRET` (zmienia też klucze aplikacji uwierzytelniającej) |
@@ -384,7 +384,7 @@ zatrzymują start.
 | Objaw | Przyczyna i rozwiązanie |
 | --- | --- |
 | Serwer kończy się przy starcie z kodem 2 | Brakujące lub błędne ustawienie; log podaje które |
-| „env file … must belong to the current user” / „can be read by other users” | Docker: `sudo chown 1000:1000` i `chmod 600` na `deploy/bedbooking.env`; systemd: plik musi należeć do `bedbooking` i mieć `600` |
+| „env file … must belong to the current user” / „can be read by other users” | Docker: `sudo chown 1000:1000` i `chmod 600` na `deploy/bedbooking.env`; systemd: plik musi należeć do `bedbooking-mcp` i mieć `600` |
 | Każde żądanie dostaje `403`, w logu `request rejected` z `Host` | Proxy nie zachowuje `Host` (Apache: `ProxyPreserveHost On`, nginx: `proxy_set_header Host $host`) albo `BEDBOOKING_PUBLIC_URL` ma inny host |
 | `404` na `/oauth/…` lub `/.well-known/…` | Proxy przekazuje tylko `/mcp`; przekaż cały host |
 | Claude w ogóle się nie łączy | Adres ma port inny niż 443, serwer nie jest osiągalny z internetu albo Cloudflare stawia serwerom Anthropic wyzwanie (wyjątek w WAF) |

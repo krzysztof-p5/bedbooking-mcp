@@ -181,7 +181,8 @@ Kolejność według wartości dla użytkownika:
 ## M5 — Utwardzenie i dystrybucja
 
 - [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL_PL.md](INSTALL_PL.md) / [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia przy wydaniu w npm)
-- [ ] Przegląd bezpieczeństwa całości (`/security-review`)
+- [x] Przegląd bezpieczeństwa całości (`/security-review`, 2026-12-16 – 2026-12-17); kolejny przegląd w GitHubie
+      po upublicznieniu repozytorium (wcześniej niedostępny)
   - [x] Przegląd kodu przed wdrożeniem zdalnym (2026-12-16): logowanie wbudowane, HTTP, tokeny, plik `.env`,
         pliki wdrożenia, zgodność SECURITY.md z kodem. Poprawione: blokada logowania wszystkim wymyślonymi loginami,
         `deploy/bedbooking.env` nieignorowany przez git; TOTP wymagany przy serwerze z internetu; SECURITY.md
@@ -194,10 +195,10 @@ Kolejność według wartości dla użytkownika:
   - [x] Przegląd jakości i bezpieczeństwa całości (2026-12-17): logowanie trwa najwyżej 30 dni mimo odświeżania
         (zużyte tokeny odświeżania są pamiętane tylko do restartu), `401` zamiast `500` przy uszkodzonym nagłówku
         Basic, logger zapomina wygasłe tokeny BedBooking
-  - [ ] Sprawdzić na serwerze: konfiguracja Apache / Cloudflare (Full strict, origin niedostępny z pominięciem
-        Cloudflare, limit żądań dla `POST /oauth/authorize`); od ilu nieudanych logowań BedBooking blokuje konto
-- [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela
-- [ ] Weryfikacja na żywo zapisów oznaczonych `NOT_VERIFIED_LIVE`, gdy będzie okazja
+- [ ] Pytanie 11: przeznaczenie dni oznaczonych (support BedBooking) — przeniesione z 0.2.0 decyzją właściciela;
+      **odłożone** decyzją właściciela (2026-12-28), nie blokuje 1.0.0
+- [ ] Weryfikacja na żywo zapisów oznaczonych `NOT_VERIFIED_LIVE`, gdy będzie okazja — **odłożone** decyzją
+      właściciela (2026-12-28), nie blokuje 1.0.0
   - [x] Powiadomienia: `mark_seen`, `mark_read`, `delete` (2026-12-04); przy okazji poprawiona numeracja stron
         listy powiadomień (API liczy od 0)
   - [ ] Szablony (najpierw żądanie panelu przy zapisie szablonu), `calendar_days_remove` / `_replace`
@@ -208,7 +209,18 @@ Kolejność według wartości dla użytkownika:
       repozytorium po zakończeniu prac
 - [ ] Publikacja w npm: upublicznienie repozytorium, pola `files` / `bin` / `repository` w `package.json`,
       `npm publish --provenance` z CI, konto npm z 2FA; INSTALL i ACCESS-MODES na `npx bedbooking-mcp@<wersja>`
-- [ ] Ograniczenie do wybranych kalendarzy (`BEDBOOKING_CALENDARS`)
+  - [x] Przygotowanie w repozytorium (2026-12-17): `package.json` bez `private`, z `mcpName` i słowami kluczowymi;
+        `server.json` dla oficjalnego rejestru MCP (`io.github.krzysztof-p5/bedbooking-mcp`); workflow `release.yml`
+        (tag → npm z provenance przez OIDC → rejestr MCP przez `login github-oidc`); testy spójności manifestu
+        i zgodności tagu z wersją; procedura w [RELEASE.md](RELEASE.md)
+  - [x] Sprawdzenie historii i porządki przed upublicznieniem (2026-12-28): adres e-mail autora w commitach scalających
+    zastąpiony adresem noreply (przepisanie `main` i tagu `v0.3.0`), scalone gałęzie usunięte, ukończone zgłoszenia i
+    kamienie milowe M1–M4 zamknięte, tematy repozytorium dodane
+  - [x] `SECURITY.md` w katalogu głównym (2026-12-28): zgłaszanie podatności przez GitHub security advisories, zakres
+  - [ ] Upublicznienie repozytorium; potem włączenie *Private vulnerability reporting* i ochrony gałęzi `main`
+  - [ ] Przegląd bezpieczeństwa w GitHubie (po upublicznieniu)
+  - [ ] Pierwsza publikacja ręcznie (npm i rejestr MCP), potem zaufany wydawca w npm (RELEASE.md)
+  - [ ] Zgłoszenie w katalogach społecznościowych (awesome-mcp-servers, Smithery, Glama)
 - [ ] **Wydanie 1.0.0**
 
 ## M6 — Dostęp zdalny
@@ -247,7 +259,18 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 - [x] **Wydanie 0.3.0 — dostęp zdalny** (2026-12-17, tag `v0.3.0`, [CHANGELOG](../CHANGELOG.md)); instrukcje
       instalują z tagu wydania
 - [ ] Wdrożenie na serwerze właściciela (Debian, Apache, Cloudflare) z logowaniem przez BedBooking i TOTP
+  - [ ] Sprawdzić na serwerze: konfiguracja Apache / Cloudflare (Full strict, origin niedostępny z pominięciem
+        Cloudflare, limit żądań dla `POST /oauth/authorize`); od ilu nieudanych logowań BedBooking blokuje konto
+        (przeniesione z przeglądu bezpieczeństwa w M5)
 - [ ] Połączenie z aplikacji mobilnej Claude i z Claude Code po wdrożeniu (stały adres)
+
+## Po 1.0.0
+
+Pomysły bez terminu; wracamy do nich, gdy ktoś zgłosi potrzebę.
+
+- [ ] Ograniczenie do wybranych kalendarzy / obiektów (`BEDBOOKING_CALENDARS`) dla kont z wieloma obiektami —
+      przeniesione z M5 decyzją właściciela (2026-12-28): konto właściciela ma jeden kalendarz
+      ([ACCESS-MODES.md](ACCESS-MODES.md), „Rozszerzenia po v1")
 
 ## Otwarte pytania
 
@@ -257,13 +280,13 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 | 2 | ~~Jak API traktuje pominięte opcjonalne segmenty ścieżki?~~ **Rozstrzygnięte 2026-11-12:** pominięty segment usuwamy razem z kluczem; filtry działają (ARCHITECTURE.md). | — |
 | 3 | ~~W jakiej strefie czasowej są znaczniki `start_time` / `end_time` / `modify_date`?~~ **Rozstrzygnięte 2026-11-12:** daty rezerwacji to północ UTC (ARCHITECTURE.md). | — |
 | 4 | ~~Który wariant edycji rezerwacji zostaje: `PUT reservation/index` czy `POST reservation/update`?~~ **Rozstrzygnięte 2026-11-16: `PUT`.** Sprawdzone na rezerwacji testowej za zgodą właściciela: `PUT` zmienia tylko przesłane pola, `POST update` zastępuje całą rezerwację — czyści pominięte pola opcjonalne, a bez `start_time` odpowiada 409 (ARCHITECTURE.md). | — |
-| 5 | Czy API ma limity żądań? Specyfikacja ich nie opisuje. | M2 |
+| 5 | Czy API ma limity żądań? Specyfikacja ich nie opisuje. | odłożone (2026-12-28) |
 | 6 | Które funkcje zależą od planu abonamentowego (odpowiedzi 403 w `pricemulti`)? Wiadomo, że całe API wymaga konta premium. Na planie właściciela odczyty `pricemulti` działają (2026-11-12). | M3 |
-| 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. **Częściowo rozstrzygnięte 2026-11-16:** utworzenie, edycja (`PUT` i `POST update`) i usunięcie rezerwacji wstępnej (`stage` 2) przez API nie wysłały gościowi e-maila ani SMS-a. Otwarte: inne statusy (np. potwierdzona), synchronizacja z kanałami, pozostałe grupy zapisów. | przy kolejnych zapisach M4 |
-| 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | M2 |
+| 8 | Które zapisy wywołują skutki poza kontem: e-mail/SMS do gościa, synchronizację z booking.com i iCalendar? Od tego zależy, które narzędzia wolno weryfikować na żywo. **Częściowo rozstrzygnięte 2026-11-16:** utworzenie, edycja (`PUT` i `POST update`) i usunięcie rezerwacji wstępnej (`stage` 2) przez API nie wysłały gościowi e-maila ani SMS-a. Otwarte: inne statusy (np. potwierdzona), synchronizacja z kanałami, pozostałe grupy zapisów. | odłożone (2026-12-28) |
+| 7 | Czy konto BedBooking pozwala utworzyć osobnego użytkownika o ograniczonych prawach dla integracji? | odłożone (2026-12-28) |
 | 10 | ~~Co robi `POST calendar/index/` (nowy kalendarz)?~~ **Rozstrzygnięte 2026-11-19: pomijamy.** Właściciel ma jeden kalendarz i nie widzi potrzeby tworzenia drugiego; operacja `excluded`. Pierwotne pytanie: Pola `security_code` i `identifier` są w specyfikacji opisane jako „???”, API nie ma operacji usunięcia kalendarza (pomyłki nie da się cofnąć), a dodatkowy kalendarz może mieć skutki abonamentowe. Do ustalenia z dokumentacją dostawcy lub właścicielem, zanim powstanie narzędzie. | — |
-| 11 | Do czego służą dni oznaczone w kalendarzu i co się zmienia w zaznaczone dni (ceny, dostępność, kanały sprzedaży, widok gościa)? API i specyfikacja tego nie opisują; 2026-11-19 dodanie 3 dni przez API dało tylko zaznaczenie widoczne w panelu, właściciel nie zauważył innych skutków. **Do wyjaśnienia z supportem BedBooking**; od odpowiedzi zależą opisy narzędzi `bedbooking_calendar_days_*` (albo ich wycofanie, jeśli funkcja okaże się bezużyteczna). 2026-12-03: decyzją właściciela nie blokuje 0.2.0 — narzędzia mówią, że przeznaczenie jest nieznane. | M5 |
-| 9 | ~~Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium?~~ **Rozstrzygnięte 2026-11-15: nie.** Plik usunięty z repozytorium i z historii; zastępuje go `npm run spec:fetch` i indeks operacji. | — |
+| 11 | Do czego służą dni oznaczone w kalendarzu i co się zmienia w zaznaczone dni (ceny, dostępność, kanały sprzedaży, widok gościa)? API i specyfikacja tego nie opisują; 2026-11-19 dodanie 3 dni przez API dało tylko zaznaczenie widoczne w panelu, właściciel nie zauważył innych skutków. **Do wyjaśnienia z supportem BedBooking**; od odpowiedzi zależą opisy narzędzi `bedbooking_calendar_days_*` (albo ich wycofanie, jeśli funkcja okaże się bezużyteczna). 2026-12-03: decyzją właściciela nie blokuje 0.2.0 — narzędzia mówią, że przeznaczenie jest nieznane. | odłożone (2026-12-28) |
+| 9 | ~~Czy `docs/api/swagger.json` (migawka specyfikacji dostawcy) można rozpowszechniać w publicznym repozytorium?~~ **Rozstrzygnięte 2026-11-15: nie.** Plik usunięty z repozytorium i z historii gałęzi i tagów (stara historia zostaje w referencjach zamkniętych PR-ów — dziennik decyzji, 2026-12-28); zastępuje go `npm run spec:fetch` i indeks operacji. | — |
 
 ## Dziennik decyzji
 
@@ -300,3 +323,6 @@ z każdego klienta MCP, także z telefonu spoza sieci lokalnej.
 | 2026-12-16 | Przegląd bezpieczeństwa przed wdrożeniem: TOTP obowiązkowy przy serwerze dostępnym z internetu (w kodzie nadal opcja, bo lokalne próby go nie potrzebują); loginy spoza listy nie liczą się do wspólnego limitu prób; blokowanie znanego loginu (5 prób / 15 min) przyjęte jako cena ochrony konta BedBooking |
 | 2026-12-04 | Nowa zależność produkcyjna `jose` (weryfikacja JWT i JWKS) — kryptografii tokenów nie piszemy sami; była już w drzewie zależności przez SDK MCP |
 | 2026-12-17 | Dokumentacja dla użytkownika (README, INSTALL, DEPLOY) po angielsku, z polskimi odpowiednikami `_PL.md` utrzymywanymi razem; dokumenty projektowe (REMOTE, SECURITY, ACCESS-MODES, ROADMAP…) i CHANGELOG po polsku. Powód: publiczne repozytorium |
+| 2026-12-28 | Repozytorium upubliczniamy bez usuwania starej historii z referencji zamkniętych PR-ów (`refs/pull/*` #26–#46 — usunąć je może tylko support GitHuba, a formularz nie ma takiej opcji). Tam zostają: migawka specyfikacji dostawcy (PR #26, #27) i prywatne adresy e-mail autora. Decyzja właściciela: ryzyko niewielkie, nie uzasadnia zakładania repozytorium od nowa i utraty historii PR-ów |
+| 2026-12-28 | Otwarte pytania 5, 7, 8 i 11 oraz weryfikacja na żywo zapisów `NOT_VERIFIED_LIVE` odłożone bez terminu; nie blokują 1.0.0. Zgłoszenia #11 i #18 zamknięte |
+| 2026-12-28 | Ograniczenie do wybranych kalendarzy (`BEDBOOKING_CALENDARS`) przeniesione za 1.0.0, zgodnie z ACCESS-MODES.md; 1.0.0 to publikacja bez nowych funkcji. Zgłoszenie #25 zamknięte |

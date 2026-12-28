@@ -1,0 +1,74 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.krzysztof-p5/bedbooking-mcp",
+  "title": "BedBooking-mcp",
+  "description": "Unofficial BedBooking MCP server: reservations, rooms, calendars and prices for AI assistants",
+  "repository": {
+    "url": "https://github.com/krzysztof-p5/bedbooking-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/krzysztof-p5/bedbooking-mcp#readme",
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "bedbooking-mcp",
+      "version": "0.3.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BEDBOOKING_USERNAME",
+          "description": "BedBooking login, with BEDBOOKING_PASSWORD_SHA1. Used only when `bedbooking-mcp auth login` saved nothing in the system credential store (preferred).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "BEDBOOKING_PASSWORD_SHA1",
+          "description": "SHA-1 of the BedBooking password (40 hex characters), with BEDBOOKING_USERNAME.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "BEDBOOKING_MODE",
+          "description": "read-only (default) or read-write.",
+          "isRequired": false,
+          "format": "string",
+          "default": "read-only",
+          "choices": ["read-only", "read-write"]
+        },
+        {
+          "name": "BEDBOOKING_ALLOW_DESTRUCTIVE",
+          "description": "Allow deletions and bulk overwrites; needs read-write.",
+          "isRequired": false,
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "BEDBOOKING_DRY_RUN",
+          "description": "Describe write requests instead of sending them.",
+          "isRequired": false,
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "BEDBOOKING_GROUPS",
+          "description": "Only these tool groups, optionally with :ro or :rw, e.g. reservations:rw,prices:ro.",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "BEDBOOKING_DENY_TOOLS",
+          "description": "Comma-separated tools to remove, e.g. bedbooking_rooms_delete.",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

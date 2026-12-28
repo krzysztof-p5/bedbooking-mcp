@@ -5,6 +5,13 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
+### Dodane
+
+- Przygotowanie do publikacji w npm i w oficjalnym rejestrze MCP: `server.json`, pole `mcpName` i słowa kluczowe
+  w `package.json`, workflow `release.yml` publikujący wypchnięty tag wersji. Procedura:
+  [docs/RELEASE.md](docs/RELEASE.md).
+- Zasady zgłaszania podatności: [SECURITY.md](SECURITY.md).
+
 ## [0.3.0] — 2026-12-17
 
 Dostęp zdalny: jeden własny serwer dla claude.ai (także na telefonie), Claude Desktop, Claude Code i ChatGPT,

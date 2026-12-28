@@ -88,6 +88,7 @@ Design and project documents (in Polish):
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technology stack, layers, API specifics |
 | [docs/TESTING.md](docs/TESTING.md) | Test strategy |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones and progress |
+| [docs/RELEASE.md](docs/RELEASE.md) | Publishing a release to npm and the MCP Registry |
 | [docs/API-CATALOG.md](docs/API-CATALOG.md) | Every API operation: tool, access level, status (generated) |
 
 ## Status

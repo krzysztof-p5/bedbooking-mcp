@@ -88,6 +88,7 @@ Dokumenty projektowe:
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stos technologiczny, warstwy, specyfika API |
 | [docs/TESTING.md](docs/TESTING.md) | Strategia testów |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Kamienie milowe i postęp prac |
+| [docs/RELEASE.md](docs/RELEASE.md) | Publikacja wydania w npm i w rejestrze MCP |
 | [docs/API-CATALOG.md](docs/API-CATALOG.md) | Każda operacja API: narzędzie, poziom dostępu, status (generowany) |
 
 ## Stan

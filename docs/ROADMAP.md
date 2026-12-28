@@ -217,8 +217,10 @@ Kolejność według wartości dla użytkownika:
     zastąpiony adresem noreply (przepisanie `main` i tagu `v0.3.0`), scalone gałęzie usunięte, ukończone zgłoszenia i
     kamienie milowe M1–M4 zamknięte, tematy repozytorium dodane
   - [x] `SECURITY.md` w katalogu głównym (2026-12-28): zgłaszanie podatności przez GitHub security advisories, zakres
-  - [ ] Upublicznienie repozytorium; potem włączenie *Private vulnerability reporting* i ochrony gałęzi `main`
-  - [ ] Przegląd bezpieczeństwa w GitHubie (po upublicznieniu)
+  - [x] Upublicznienie repozytorium (2026-12-28); włączone *Private vulnerability reporting*, secret scanning
+        z push protection, reguły dla `main` (bez usuwania i force-push; wymagane CI, z obejściem dla właściciela)
+  - [x] Przegląd bezpieczeństwa w GitHubie: CodeQL w trybie domyślnym (2026-12-28); 4 ostrzeżenia zamknięte jako
+        fałszywe — `sha1(hasła)` wymagany przez API BedBooking (SECURITY.md), filtry adresów w testach
   - [ ] Pierwsza publikacja ręcznie (npm i rejestr MCP), potem zaufany wydawca w npm (RELEASE.md)
   - [ ] Zgłoszenie w katalogach społecznościowych (awesome-mcp-servers, Smithery, Glama)
 - [ ] **Wydanie 1.0.0**

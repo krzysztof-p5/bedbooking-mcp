@@ -152,10 +152,13 @@ Serwer nasłuchuje tylko na `127.0.0.1:8787`; TLS kończy reverse proxy. Wymagan
 Zmień `ServerName` i ścieżki certyfikatu, potem:
 
 ```sh
-sudo a2enmod ssl proxy proxy_http headers
+sudo a2enmod ssl proxy proxy_http
 sudo cp <repozytorium>/deploy/apache/bedbooking-mcp.conf /etc/apache2/sites-available/
-sudo a2ensite bedbooking-mcp && sudo apachectl configtest && sudo systemctl reload apache2
+sudo a2ensite bedbooking-mcp && sudo apachectl configtest && sudo systemctl restart apache2
 ```
+
+Zalecane: włącz też HSTS, aby przeglądarki łączyły się z tym hostem tylko przez HTTPS. Wykonaj `sudo a2enmod headers`,
+odkomentuj w skopiowanym pliku linię `Header always set Strict-Transport-Security` i zrestartuj Apache.
 
 **Caddy** (sam pobiera certyfikat Let's Encrypt i domyślnie zachowuje `Host`):
 

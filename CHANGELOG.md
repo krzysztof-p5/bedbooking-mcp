@@ -5,13 +5,6 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
-### Dodane
-
-- Przygotowanie do publikacji w npm i w oficjalnym rejestrze MCP: `server.json`, pole `mcpName` i słowa kluczowe
-  w `package.json`, workflow `release.yml` publikujący wypchnięty tag wersji. Procedura:
-  [docs/RELEASE.md](docs/RELEASE.md).
-- Zasady zgłaszania podatności: [SECURITY.md](SECURITY.md).
-
 ## [0.3.0] — 2026-12-17
 
 Dostęp zdalny: jeden własny serwer dla claude.ai (także na telefonie), Claude Desktop, Claude Code i ChatGPT,
@@ -38,6 +31,10 @@ z logowaniem kontem BedBooking. Wdrożenie: [docs/DEPLOY_PL.md](docs/DEPLOY_PL.m
 - Wdrożenie: `Dockerfile` (obraz z zależnościami produkcyjnymi, użytkownik bez roota) i katalog `deploy/` —
   `compose.yaml` (system plików tylko do odczytu, konfiguracja jako sekret), konfiguracja Apache (mod_proxy) za
   Cloudflare, jednostka systemd, wzór pliku konfiguracji.
+- Przygotowanie do publikacji w npm i w oficjalnym rejestrze MCP: `server.json`, pole `mcpName` i słowa kluczowe
+  w `package.json`, workflow `release.yml` publikujący wypchnięty tag wersji. Procedura:
+  [docs/RELEASE.md](docs/RELEASE.md).
+- Zasady zgłaszania podatności: [SECURITY.md](SECURITY.md).
 
 ### Zmienione
 
@@ -48,6 +45,8 @@ z logowaniem kontem BedBooking. Wdrożenie: [docs/DEPLOY_PL.md](docs/DEPLOY_PL.m
 - `serve` bez `BEDBOOKING_OAUTH_ISSUER` uruchamia logowanie przez BedBooking zamiast kończyć się błędem
   konfiguracji. Ustawienia jednego trybu podane razem z drugim zatrzymują start.
 - Logi redagują także wartości kluczy z `secret` w nazwie (`client_secret`, `BEDBOOKING_SERVER_SECRET`).
+- Przykładowa konfiguracja Apache nie wymaga modułu `headers`: nagłówek HSTS jest zakomentowany, a DEPLOY opisuje,
+  jak go włączyć.
 
 ### Poprawione
 

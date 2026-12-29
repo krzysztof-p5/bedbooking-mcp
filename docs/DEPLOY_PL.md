@@ -52,7 +52,7 @@ lokalnej, VPN ani Tailscale im nie wystarczą; działają tylko dla klientów ur
 ## 1. Pobranie kodu
 
 ```sh
-git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
+git clone --branch v1.0.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
 cd bedbooking-mcp
 ```
 
@@ -121,7 +121,7 @@ zmień `ExecStart` w jednostce.
 sudo useradd --system --create-home --home-dir /home/bedbooking-mcp --shell /usr/sbin/nologin bedbooking-mcp
 
 # Kod i budowanie jako ten użytkownik (jego katalog domowy może być zamknięty dla innych, więc nie wchodź do niego przez cd)
-sudo -u bedbooking-mcp -H git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking-mcp/bedbooking-mcp
+sudo -u bedbooking-mcp -H git clone --branch v1.0.0 https://github.com/krzysztof-p5/bedbooking-mcp.git /home/bedbooking-mcp/bedbooking-mcp
 sudo -u bedbooking-mcp -H sh -c 'cd ~/bedbooking-mcp && npm ci && npm run build'
 
 # Konfiguracja: ~bedbooking-mcp/.config/bedbooking-mcp/.env, właściciel bedbooking-mcp, uprawnienia 600

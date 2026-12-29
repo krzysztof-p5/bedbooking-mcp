@@ -2,10 +2,10 @@
 
 **English** | [Polski](INSTALL_PL.md) · [README](../README.md)
 
-This guide covers local mode: the MCP client on your computer (Claude Desktop, Claude Code) starts the server.
-Version 0.3.0 runs from a local copy of the repository; the package is not on npm yet (`npx bedbooking-mcp`).
-By default the server is **read-only**; writes and deletions must be enabled explicitly
-([Writes and deletions](#writes-and-deletions)).
+This guide covers local mode: the MCP client on your computer (Claude Desktop, Claude Code) starts the server
+from the npm package [`bedbooking-mcp`](https://www.npmjs.com/package/bedbooking-mcp) with `npx`. There is nothing
+to download or build by hand. By default the server is **read-only**; writes and deletions must be enabled
+explicitly ([Writes and deletions](#writes-and-deletions)).
 
 claude.ai in the browser and on mobile, and ChatGPT, do not start local servers. They need the remote server
 (one server for all devices, with sign-in using your BedBooking login): [DEPLOY.md](DEPLOY.md).
@@ -18,26 +18,17 @@ claude.ai in the browser and on mobile, and ChatGPT, do not start local servers.
   verified on Windows; macOS and Linux are supported but not yet verified live. The newest release and its notes:
   [Releases](https://github.com/krzysztof-p5/bedbooking-mcp/releases).
 
-## 1. Download and build
+## 1. Save your BedBooking credentials
 
 ```sh
-git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
-cd bedbooking-mcp
-npm ci
-npm run build
+npx -y bedbooking-mcp@1.0.0 auth login     # asks for the BedBooking login and password
+npx -y bedbooking-mcp@1.0.0 auth status    # checks that the credentials are saved
 ```
 
-The commands are the same in PowerShell, the macOS Terminal and a Linux shell. You will enter the path to
-`dist/cli.js` in this folder in the client configuration below. Always use the **full** path, for example
-`C:\Users\jan\bedbooking-mcp\dist\cli.js`, `/Users/jan/bedbooking-mcp/dist/cli.js` or
-`/home/jan/bedbooking-mcp/dist/cli.js`.
-
-## 2. Save your BedBooking credentials
-
-```sh
-node dist/cli.js auth login     # asks for the BedBooking login and password
-node dist/cli.js auth status    # checks that the credentials are saved
-```
+The commands are the same in PowerShell, the macOS Terminal and a Linux shell. The first one downloads the package
+into npm's cache; later starts use the cached copy. The version is pinned on purpose: the client runs exactly the
+version you chose, and you decide when to update ([Updating](#updating)). The newest version is on the
+[Releases](https://github.com/krzysztof-p5/bedbooking-mcp/releases) page.
 
 The login and the SHA-1 hash of the password go to the system credential store (Windows Credential Manager, macOS
 Keychain, Secret Service on Linux). Do not put them in the MCP client's configuration file. Details (in Polish):
@@ -47,7 +38,7 @@ Keychain, Secret Service on Linux). Do not put them in the MCP client's configur
 
 `auth logout` removes the saved credentials.
 
-## 3a. Claude Desktop
+## 2a. Claude Desktop
 
 Open the configuration file (in the app: *Settings → Developer → Edit Config*):
 
@@ -60,31 +51,30 @@ Open the configuration file (in the app: *Settings → Developer → Edit Config
 {
   "mcpServers": {
     "bedbooking": {
-      "command": "node",
-      "args": ["C:\\Users\\jan\\bedbooking-mcp\\dist\\cli.js"]
+      "command": "npx",
+      "args": ["-y", "bedbooking-mcp@1.0.0"]
     }
   }
 }
 ```
 
-In JSON, backslashes must be doubled (`C:\\Users\\…`). On macOS the path looks normal
-(`"/Users/jan/bedbooking-mcp/dist/cli.js"`), and `"command"` should be the **full path to node**; see
+On macOS, Claude Desktop does not see the Terminal's PATH, so set `"command"` to the full path to `npx`; see
 [macOS](#macos). Restart Claude Desktop. The `bedbooking_*` tools appear in the tool list.
 
-## 3b. Claude Code
+## 2b. Claude Code
 
 ```sh
 # macOS / Linux
-claude mcp add bedbooking --scope user -- node /home/jan/bedbooking-mcp/dist/cli.js
-# Windows (PowerShell)
-claude mcp add bedbooking --scope user -- node C:\Users\jan\bedbooking-mcp\dist\cli.js
+claude mcp add bedbooking --scope user -- npx -y bedbooking-mcp@1.0.0
+# Windows (PowerShell): npx is a batch file, so it runs through cmd
+claude mcp add bedbooking --scope user -- cmd /c npx -y bedbooking-mcp@1.0.0
 
 claude mcp list
 ```
 
 `--scope user` makes the server available in all projects; without it, only in the current folder.
 
-## 4. Check
+## 3. Check
 
 Ask the assistant: *"Show the BedBooking server status"*. The `bedbooking_server_info` tool shows the version, the
 mode (`read-only` by default), the enabled groups and whether the server is signed in. Then try, for example:
@@ -105,9 +95,18 @@ mode (`read-only` by default), the enabled groups and whether the server is sign
 
 - Credentials: the keychain (*Keychain Access* app, entry `bedbooking-mcp`). If macOS asks whether `node` may use
   the keychain item (for example after a Node update), choose *Always Allow*.
-- **Claude Desktop does not see the Terminal's PATH**, so `node` installed with Homebrew or nvm may not be found
-  ("spawn node ENOENT"). In `"command"`, put the output of `which node`, for example `"/opt/homebrew/bin/node"` or
-  `"/Users/jan/.nvm/versions/node/v22.12.0/bin/node"` (the nvm path changes with the Node version).
+- **Claude Desktop does not see the Terminal's PATH**, so `npx` installed with Homebrew or nvm may not be found
+  ("spawn npx ENOENT"). In `"command"`, put the output of `which npx`, for example `"/opt/homebrew/bin/npx"`.
+  With nvm, `npx` also needs `node` on the PATH, so add it to the server's environment (the nvm path changes with
+  the Node version):
+
+  ```json
+  "bedbooking": {
+    "command": "/Users/jan/.nvm/versions/node/v22.12.0/bin/npx",
+    "args": ["-y", "bedbooking-mcp@1.0.0"],
+    "env": { "PATH": "/Users/jan/.nvm/versions/node/v22.12.0/bin:/usr/bin:/bin" }
+  }
+  ```
 
 ### Linux with a desktop
 
@@ -133,7 +132,7 @@ read -rs -p 'BedBooking password: ' P; echo
 } > ~/.config/bedbooking-mcp/.env
 unset P
 chmod 600 ~/.config/bedbooking-mcp/.env
-node dist/cli.js auth status    # "source: env file"
+npx -y bedbooking-mcp@1.0.0 auth status    # "source: env file"
 ```
 
 `read -s` neither shows the password nor saves it in the shell history. The file holds only the SHA-1 hash: the
@@ -142,20 +141,20 @@ server rejects `BEDBOOKING_PASSWORD` (a plain password). It also refuses to star
 `BEDBOOKING_GROUPS` (see [Limiting the scope](#limiting-the-scope)); variables set in the process environment take
 precedence.
 
-Point to a file elsewhere with `--config-file`, for example `"args": ["/opt/bedbooking-mcp/dist/cli.js",
-"--config-file", "/home/jan/bedbooking.env"]` (also `node dist/cli.js auth status --config-file …`).
+Point to a file elsewhere with `--config-file`, for example `"args": ["-y", "bedbooking-mcp@1.0.0",
+"--config-file", "/home/jan/bedbooking.env"]` (also `npx -y bedbooking-mcp@1.0.0 auth status --config-file …`).
 
 ## Writes and deletions
 
 By default the server only reads. Write tools (reservations, prices, rooms, amenities, the object, dictionaries…)
 are enabled with `--mode read-write`, and deletions and irreversible operations additionally with
-`--allow-destructive`, for example `"args": ["…\\dist\\cli.js", "--mode", "read-write"]`. A BedBooking account is
+`--allow-destructive`, for example `"args": ["-y", "bedbooking-mcp@1.0.0", "--mode", "read-write"]`. A BedBooking account is
 usually production data: start with `--dry-run`, which shows the request instead of sending it.
 
 ## Limiting the scope
 
-Arguments go after the path to `cli.js`, for example
-`"args": ["…\\dist\\cli.js", "--groups", "reservations,rooms,calendars"]`. Each option has an environment variable
+Arguments go after the package name, for example
+`"args": ["-y", "bedbooking-mcp@1.0.0", "--groups", "reservations,rooms,calendars"]`. Each option has an environment variable
 that can also be set in the `.env` file:
 
 | Option | Variable | Meaning |
@@ -194,28 +193,42 @@ Use `Stop-Process -Id <pid>` / `kill <pid>` only as a last resort, when the clie
 
 ## Updating
 
-First **quit the MCP clients** that use the server. On Windows a running instance keeps the credential store's
-native module (`node_modules\@napi-rs\keyring-win32-x64-msvc\*.node`) open, and `npm ci` stops with an `EPERM` error,
-leaving `node_modules` incomplete (then quit the client and run `npm ci` again).
+Read the release notes on the [Releases](https://github.com/krzysztof-p5/bedbooking-mcp/releases) page, then change
+the version in the client configuration:
+
+- Claude Desktop: `bedbooking-mcp@<new version>` in `"args"`, then restart the app;
+- Claude Code: `claude mcp remove bedbooking --scope user`, then the `claude mcp add` command from
+  [2b](#2b-claude-code) with the new version.
+
+You do not need to save the credentials again: they stay in the system credential store.
+
+## Running from the source code
+
+To try unreleased changes or to work on the server, build it from the repository instead
+([README](../README.md#development)):
 
 ```sh
-git fetch --tags
-git checkout v<new version>
+git clone https://github.com/krzysztof-p5/bedbooking-mcp.git
+cd bedbooking-mcp
 npm ci
 npm run build
 ```
 
-Then start the MCP client again. You do not need to save the credentials again.
+Then use `node <full path>/dist/cli.js` wherever this guide has `npx -y bedbooking-mcp@1.0.0`, for example
+`"command": "node", "args": ["C:\\Users\\jan\\bedbooking-mcp\\dist\\cli.js"]` (in JSON, backslashes are
+doubled). Before `npm ci` on Windows, quit the MCP clients that run this copy: a running instance keeps the
+credential store's native module (`node_modules\@napi-rs\keyring-win32-x64-msvc\*.node`) open, and `npm ci` stops
+with an `EPERM` error.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| "BedBooking credentials are not configured. Run "bedbooking-mcp auth login"…" | No saved credentials: step 2 (`bedbooking-mcp` in messages means `node <path>/dist/cli.js`) |
+| "BedBooking credentials are not configured. Run "bedbooking-mcp auth login"…" | No saved credentials: step 1 (`bedbooking-mcp` in messages means `npx -y bedbooking-mcp@1.0.0`) |
 | "BedBooking rejected the login or password…" | Wrong login or password. The server does not retry until you change them (to avoid locking the account). Run `auth login` again |
 | "the system credential store is unavailable…" (Linux) | No Secret Service: [Linux without a desktop](#linux-without-a-desktop) |
 | "env file … can be read by other users" | `chmod 600` on the `.env` file |
 | HTTP 403 from the price list tools | Your BedBooking subscription plan does not include this feature |
-| "spawn node ENOENT" (macOS) | Claude Desktop did not find `node`: use the full path in `"command"`, see [macOS](#macos) |
-| `npm ci` fails with `EPERM … keyring….node` (Windows) | The server still runs in an MCP client: quit the client and repeat `npm ci`, see [Updating](#updating) |
-| The client does not see the server | Check the full path to `dist/cli.js` and that `npm run build` was run. Server logs go to stderr (Claude Desktop: *Settings → Developer*; Claude Code: `claude mcp list`) |
+| "spawn npx ENOENT" (macOS) | Claude Desktop did not find `npx`: use the full path in `"command"`, see [macOS](#macos) |
+| "spawn npx ENOENT" (Windows) | Use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "bedbooking-mcp@1.0.0"]` |
+| The client does not see the server | Run `npx -y bedbooking-mcp@1.0.0 --version` in a terminal: it should print the version. Server logs go to stderr (Claude Desktop: *Settings → Developer*; Claude Code: `claude mcp list`) |

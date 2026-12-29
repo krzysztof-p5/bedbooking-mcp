@@ -44,7 +44,9 @@ w `package.json` musi być równe `name` w `server.json`. Spójność obu plikó
 ## Kolejne wydania
 
 1. Podnieś wersję w trzech miejscach: `package.json` (`npm version <wersja> --no-git-tag-version`, co zmienia
-   też `package-lock.json`), `version` oraz `packages[0].version` w `server.json`. Uzupełnij `CHANGELOG.md`.
+   też `package-lock.json`), `version` oraz `packages[0].version` w `server.json`. Zmień też wersję w instrukcjach
+   dla użytkownika (`bedbooking-mcp@<wersja>` w README i INSTALL, `--branch v<wersja>` w DEPLOY — obie wersje
+   językowe; lista plików: `PINNED_DOCS` w `scripts/check-release.mjs`). Uzupełnij `CHANGELOG.md`.
 2. `npm run check`, commit, PR, scalenie.
 3. Utwórz tag na `main` i wypchnij go: `git tag v<wersja> && git push origin v<wersja>`.
 

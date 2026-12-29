@@ -1,6 +1,6 @@
 {
   "name": "bedbooking-mcp",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "mcpName": "io.github.krzysztof-p5/bedbooking-mcp",
   "description": "MCP server for the BedBooking API: reservations, rooms, calendars and prices for AI assistants",
   "keywords": [
@@ -41,6 +41,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write src test scripts \"*.{js,ts,json}\"",

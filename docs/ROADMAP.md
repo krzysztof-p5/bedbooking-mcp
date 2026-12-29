@@ -180,7 +180,7 @@ Kolejność według wartości dla użytkownika:
 
 ## M5 — Utwardzenie i dystrybucja
 
-- [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL_PL.md](INSTALL_PL.md) / [INSTALL.md](INSTALL.md) (z repozytorium; do odświeżenia przy wydaniu w npm)
+- [x] Instrukcje instalacji: Claude Desktop, Claude Code — [INSTALL_PL.md](INSTALL_PL.md) / [INSTALL.md](INSTALL.md); od 1.0.0 przez `npx` z przypiętą wersją
 - [x] Przegląd bezpieczeństwa całości (`/security-review`, 2026-12-16 – 2026-12-17); kolejny przegląd w GitHubie
       po upublicznieniu repozytorium (wcześniej niedostępny)
   - [x] Przegląd kodu przed wdrożeniem zdalnym (2026-12-16): logowanie wbudowane, HTTP, tokeny, plik `.env`,
@@ -221,9 +221,10 @@ Kolejność według wartości dla użytkownika:
         z push protection, reguły dla `main` (bez usuwania i force-push; wymagane CI, z obejściem dla właściciela)
   - [x] Przegląd bezpieczeństwa w GitHubie: CodeQL w trybie domyślnym (2026-12-28); 4 ostrzeżenia zamknięte jako
         fałszywe — `sha1(hasła)` wymagany przez API BedBooking (SECURITY.md), filtry adresów w testach
-  - [ ] Pierwsza publikacja ręcznie (npm i rejestr MCP), potem zaufany wydawca w npm (RELEASE.md)
+  - [x] Pierwsza publikacja ręcznie (2026-12-29): 0.3.0 w npm i w rejestrze MCP; zaufany wydawca w npm, środowisko
+        `release` w GitHubie ograniczone do tagów `v*`
   - [ ] Zgłoszenie w katalogach społecznościowych (awesome-mcp-servers, Smithery, Glama)
-- [ ] **Wydanie 1.0.0**
+- [ ] **Wydanie 1.0.0** — pierwsze publikowane przez workflow; instrukcje instalacji przez `npx`, `prepack`
 
 ## M6 — Dostęp zdalny
 
@@ -329,3 +330,4 @@ Pomysły bez terminu; wracamy do nich, gdy ktoś zgłosi potrzebę.
 | 2026-12-28 | Otwarte pytania 5, 7, 8 i 11 oraz weryfikacja na żywo zapisów `NOT_VERIFIED_LIVE` odłożone bez terminu; nie blokują 1.0.0. Zgłoszenia #11 i #18 zamknięte |
 | 2026-12-28 | Ograniczenie do wybranych kalendarzy (`BEDBOOKING_CALENDARS`) przeniesione za 1.0.0, zgodnie z ACCESS-MODES.md; 1.0.0 to publikacja bez nowych funkcji. Zgłoszenie #25 zamknięte |
 | 2026-12-28 | Tag `v0.3.0` przesunięty na `main` z przygotowaniem publikacji (npm, rejestr MCP, SECURITY.md) — bez zmian funkcjonalnych; ze starego tagu instalował tylko właściciel, testowo. Dzięki temu 0.3.0 jest pierwszą wersją do ręcznej publikacji w npm |
+| 2026-12-29 | Instrukcje instalują przypiętą wersję (`npx -y bedbooking-mcp@<wersja>`), nie najnowszą: klient uruchamia dokładnie wybraną wersję, a przejęcie konta npm nie trafia automatycznie do użytkowników. Zgodność wersji w instrukcjach z tagiem sprawdza `check-release.mjs` |

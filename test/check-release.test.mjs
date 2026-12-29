@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { releaseProblems } from '../scripts/check-release.mjs';
+import { PINNED_DOCS, docsProblems, releaseProblems } from '../scripts/check-release.mjs';
 
 const pkg = { name: 'bedbooking-mcp', version: '1.2.3', mcpName: 'io.github.owner/bedbooking-mcp' };
 const server = {
@@ -51,5 +51,44 @@ describe('releaseProblems', () => {
     const read = (file) => JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
     const realPkg = read('package.json');
     expect(releaseProblems(`v${realPkg.version}`, realPkg, read('server.json'))).toEqual([]);
+  });
+});
+
+describe('docsProblems', () => {
+  test('a guide that installs the tagged version passes', () => {
+    const docs = {
+      'docs/INSTALL.md': 'npx -y bedbooking-mcp@1.2.3 auth login\n"args": ["-y", "bedbooking-mcp@1.2.3"]',
+      'docs/DEPLOY.md': 'git clone --branch v1.2.3 https://github.com/krzysztof-p5/bedbooking-mcp.git',
+    };
+    expect(docsProblems('1.2.3', docs)).toEqual([]);
+  });
+
+  test('each stale version is reported once per guide', () => {
+    const docs = {
+      'README.md':
+        'npx -y bedbooking-mcp@1.2.2 auth login\nclaude mcp add bedbooking -- npx -y bedbooking-mcp@1.2.2',
+      'docs/DEPLOY.md': 'git clone --branch v1.0.0 https://github.com/krzysztof-p5/bedbooking-mcp.git',
+      'docs/INSTALL.md': 'npx -y bedbooking-mcp@1.2.3 and later bedbooking-mcp@2.0.0-rc.1.',
+    };
+    expect(docsProblems('1.2.3', docs)).toEqual([
+      'README.md installs version 1.2.2, the tag is v1.2.3',
+      'docs/DEPLOY.md installs version 1.0.0, the tag is v1.2.3',
+      'docs/INSTALL.md installs version 2.0.0-rc.1, the tag is v1.2.3',
+    ]);
+  });
+
+  test('mentions without a pinned version are not checked', () => {
+    const docs = {
+      'README.md': 'The bedbooking-mcp package; `npx bedbooking-mcp --help`; git clone --depth 1',
+    };
+    expect(docsProblems('1.2.3', docs)).toEqual([]);
+  });
+
+  test('the guides in the repository install the version in package.json', () => {
+    const text = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    const { version } = JSON.parse(text('package.json'));
+    const docs = Object.fromEntries(PINNED_DOCS.map((file) => [file, text(file)]));
+    expect(docsProblems(version, docs)).toEqual([]);
+    expect(Object.values(docs).some((t) => t.includes(`bedbooking-mcp@${version}`))).toBe(true);
   });
 });

@@ -5,6 +5,19 @@ Format według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje 
 
 ## [Nieopublikowane]
 
+## [1.0.0] — 2026-12-29
+
+Pierwsze wydanie w npm z publikacją przez GitHub Actions. Funkcje bez zmian względem 0.3.0.
+
+### Zmienione
+
+- Instalacja lokalna przez `npx -y bedbooking-mcp@<wersja>` zamiast klonowania i budowania repozytorium
+  ([docs/INSTALL_PL.md](docs/INSTALL_PL.md)); aktualizacja to zmiana wersji w konfiguracji klienta. Uruchamianie
+  z kodu źródłowego opisane osobno.
+- Wydania publikuje workflow `release.yml` — w npm z atestacją pochodzenia (provenance), bez tokenów.
+- Sprawdzenie wydania zatrzymuje publikację, gdy instrukcje dla użytkownika instalują inną wersję niż tag.
+- `npm pack` i `npm publish` same budują `dist/`, więc pakiet nie może wyjść bez CLI.
+
 ## [0.3.0] — 2026-12-17
 
 Dostęp zdalny: jeden własny serwer dla claude.ai (także na telefonie), Claude Desktop, Claude Code i ChatGPT,

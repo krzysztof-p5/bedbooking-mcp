@@ -64,6 +64,12 @@ describe('server.json agrees with package.json', () => {
     expect(pkg.files).toContain('dist');
   });
 
+  test('npm pack and npm publish build dist first, so the package never ships without the CLI', () => {
+    // dist/ is not in git: a publish from a fresh clone without a build would ship a package whose bin is missing.
+    expect(pkg.bin[pkg.name]).toMatch(/^dist\//);
+    expect(pkg.scripts.prepack).toBe('npm run build');
+  });
+
   test('it fits the registry limits', () => {
     expect(server.description.length).toBeLessThanOrEqual(100);
     expect(server.title.length).toBeLessThanOrEqual(100);

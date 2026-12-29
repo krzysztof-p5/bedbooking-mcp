@@ -40,15 +40,13 @@ Pytasz zwykłym językiem, np. *„Które pokoje są wolne w przyszły weekend?�
 | Używać go na swoim komputerze z Claude Desktop lub Claude Code | [docs/INSTALL_PL.md](docs/INSTALL_PL.md) |
 | Postawić własny serwer i połączyć claude.ai (przeglądarka, Desktop, telefon), Claude Code lub ChatGPT | [docs/DEPLOY_PL.md](docs/DEPLOY_PL.md) |
 
-Aktualne wydanie to **[v0.3.0](https://github.com/krzysztof-p5/bedbooking-mcp/releases/latest)** ([wszystkie wydania](https://github.com/krzysztof-p5/bedbooking-mcp/releases),
-[zmiany](CHANGELOG.md)). Instalacja lokalna w skrócie:
+Pakiet jest w npm: [`bedbooking-mcp`](https://www.npmjs.com/package/bedbooking-mcp)
+([wydania](https://github.com/krzysztof-p5/bedbooking-mcp/releases), [zmiany](CHANGELOG.md)). Instalacja lokalna
+z Claude Code w skrócie (Windows: patrz [INSTALL_PL](docs/INSTALL_PL.md#2b-claude-code)):
 
 ```sh
-git clone --branch v0.3.0 https://github.com/krzysztof-p5/bedbooking-mcp.git
-cd bedbooking-mcp
-npm ci && npm run build
-node dist/cli.js auth login          # pyta o login i hasło BedBooking
-claude mcp add bedbooking --scope user -- node "$(pwd)/dist/cli.js"
+npx -y bedbooking-mcp@1.0.0 auth login     # pyta o login i hasło BedBooking
+claude mcp add bedbooking --scope user -- npx -y bedbooking-mcp@1.0.0
 ```
 
 Potem zapytaj: *„Pokaż status serwera BedBooking”*.
@@ -93,9 +91,8 @@ Dokumenty projektowe:
 
 ## Stan
 
-Wersja 0.3.0. Tryb lokalny jest w codziennym użyciu; serwer zdalny (`serve`) sprawdzono z claude.ai przez
-tymczasowy tunel. Całość sprawdzono na Windows; macOS i Linux są obsługiwane, ale mniej przetestowane. Pakietu nie
-ma jeszcze w npm — instaluj z tagu wydania, jak w instrukcjach.
+Tryb lokalny jest w codziennym użyciu; serwer zdalny (`serve`) sprawdzono z claude.ai przez tymczasowy tunel.
+Całość sprawdzono na Windows; macOS i Linux są obsługiwane, ale mniej przetestowane.
 
 ## Praca z repozytorium
 
